@@ -7,7 +7,7 @@ public interface GeofenceService {
 
     /**
      * 지오펜스 진입 이벤트 처리
-     * 
+     *
      * @param userId  사용자 ID
      * @param request 진입 이벤트 요청 정보 (지오펜스 ID 등)
      */
