@@ -91,7 +91,7 @@ public interface GifticonControllerDocs {
                         @io.swagger.v3.oas.annotations.responses.ApiResponse(responseCode = "400", description = "이미 취소된 이력", content = @Content)
         })
         ApiResponse<Void> cancelUseGifticon(
-                        @Parameter(description = "사용 이력 ID (Log ID)", required = true) @PathVariable Long logId,
+                        @Parameter(description = "사용 이력 ID (Log ID) (상품권이라면, 기프티콘 ID)", required = true) @PathVariable Long logId,
                         @RequestBody(description = "취소 요청 정보(금액권 = false, 상품권 = true)", required = true) GifticonCancelRequest request,
                         @AuthUser Long userId);
 
