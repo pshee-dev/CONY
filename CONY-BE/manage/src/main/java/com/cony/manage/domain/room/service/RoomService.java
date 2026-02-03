@@ -15,6 +15,9 @@ import com.cony.manage.domain.room.repository.RoomMemberRepository;
 import com.cony.manage.domain.room.repository.RoomRepository;
 import com.cony.manage.domain.user.entity.User;
 import com.cony.manage.domain.user.repository.UserRepository;
+import com.cony.manage.domain.gifticon.repository.GifticonImageRepository;
+import com.cony.manage.domain.gifticon.enums.ImageType;
+import com.cony.manage.infrastructure.image.FileUploader;
 import com.cony.manage.global.error.CustomException;
 import com.cony.manage.global.error.ErrorCode;
 import jakarta.persistence.criteria.Predicate;
@@ -42,6 +45,8 @@ public class RoomService {
     private final RoomMemberRepository roomMemberRepository;
     private final UserRepository userRepository;
     private final GifticonRepository gifticonRepository;
+    private final GifticonImageRepository gifticonImageRepository;
+    private final FileUploader fileUploader;
 
     // 내 방 목록 조회
     public List<RoomResponseDto> getMyRooms(Long userId) {
@@ -160,7 +165,25 @@ public class RoomService {
         };
 
         Page<Gifticon> gifticons = gifticonRepository.findAll(spec, pageable);
-        return gifticons.map(GifticonRoomResponseDto::from);
+
+        if (gifticons.isEmpty()) {
+            return Page.empty(pageable);
+        }
+
+        List<Long> gifticonIds = gifticons.getContent().stream()
+                .map(Gifticon::getId)
+                .collect(Collectors.toList());
+
+        // THUMBNAIL 이미지 조회
+        Map<Long, String> imageMap = gifticonImageRepository.findAllByGifticonIdIn(gifticonIds, ImageType.THUMBNAIL)
+                .stream()
+                .filter(img -> img.getS3Key() != null && !img.getS3Key().isEmpty())
+                .collect(Collectors.toMap(
+                        img -> img.getGifticon().getId(),
+                        img -> fileUploader.getPresignedUrl(img.getS3Key()),
+                        (existing, replacement) -> existing));
+
+        return gifticons.map(g -> GifticonRoomResponseDto.from(g, imageMap.get(g.getId())));
     }
 
     private RoomMember checkRoomAccess(Long userId, Long roomId) {
