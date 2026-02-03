@@ -185,7 +185,7 @@ const CommonCouponCard = ({
           <View style={styles.priceContainer}>
             {displayDiscountRate > 0 && (
               <>
-                <StyledText fontSize={16} fontWeight={700} color={COLORS.primary}>{displayDiscountRate}%</StyledText>
+                <StyledText fontSize={16} fontWeight={700} color={COLORS.primary}>{`${displayDiscountRate}%`}</StyledText>
                 {hasValidPrice && (
                   <StyledText fontSize={18} fontWeight={700} color={COLORS.text.primary}>{formattedPrice}원</StyledText>
                 )}
