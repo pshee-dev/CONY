@@ -47,7 +47,7 @@ const AvailableFilter = ({
         style={styles.tabButton(selectedType === 'all')}
         onPress={() => handleTabClick('all')}
       >
-        <StyledText fontSize={16} fontWeight={500} color={COLORS.text.primary}>
+        <StyledText fontSize={14} fontWeight={500} color={COLORS.text.primary}>
           전체보기
         </StyledText>
       </TouchableOpacity>
@@ -55,7 +55,7 @@ const AvailableFilter = ({
         style={styles.tabButton(selectedType === 'available')}
         onPress={() => handleTabClick('available')}
       >
-        <StyledText fontSize={16} fontWeight={500} color={COLORS.text.primary}>
+        <StyledText fontSize={14} fontWeight={500} color={COLORS.text.primary}>
           사용가능
         </StyledText>
       </TouchableOpacity>
@@ -63,7 +63,7 @@ const AvailableFilter = ({
         style={styles.tabButton(selectedType === 'used')}
         onPress={() => handleTabClick('used')}
       >
-        <StyledText fontSize={16} fontWeight={500} color={COLORS.text.primary}>
+        <StyledText fontSize={14} fontWeight={500} color={COLORS.text.primary}>
           사용완료
         </StyledText>
       </TouchableOpacity>

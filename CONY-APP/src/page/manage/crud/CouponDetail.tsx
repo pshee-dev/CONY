@@ -7,7 +7,7 @@ import RemainMoneyCard from '@/components/InfoDetail/RemainMoneyCard';
 import AutoSellInfoCard from '@/components/InfoDetail/atomic/AutoSellInfoCard';
 import { GifticonDetailResponseDto } from '@/types/gifticon/gifticon';
 import { COLORS } from '@/constants/colors';
-import { getGifticonDetail, useGifticon, cancelUseGifticon } from '@/api/gifticon/gifticonApi';
+import { getGifticonDetail, useGifticon, cancelUseGifticon, deleteGifticon } from '@/api/gifticon/gifticonApi';
 import { createSale } from '@/api/sale/saleApi';
 import ContentLayout from '@/components/layout/ContentLayout';
 import { StyledText } from '@/utils/StyledText';
@@ -403,6 +403,48 @@ const CouponDetail = () => {
     }
   };
 
+  const handleDelete = async () => {
+    if (!coupon || !id) return;
+
+    Alert.alert(
+      '삭제 확인',
+      '정말 이 기프티콘을 삭제하시겠습니까?\n삭제된 기프티콘은 복구할 수 없습니다.',
+      [
+        {
+          text: '취소',
+          style: 'cancel',
+        },
+        {
+          text: '삭제',
+          style: 'destructive',
+          onPress: async () => {
+            try {
+              await deleteGifticon(id);
+              
+              Alert.alert('알림', '기프티콘이 삭제되었습니다.', [
+                {
+                  text: '확인',
+                  onPress: () => {
+                    // 이전 화면으로 돌아가기
+                    if ((navigation as any).canGoBack()) {
+                      (navigation as any).goBack();
+                    }
+                  },
+                },
+              ]);
+            } catch (error: any) {
+              console.error('기프티콘 삭제 실패:', error);
+              Alert.alert(
+                '오류',
+                `기프티콘 삭제에 실패했습니다.\n${error?.message || '알 수 없는 오류가 발생했습니다.'}`
+              );
+            }
+          },
+        },
+      ]
+    );
+  };
+
   return (
     <ContentLayout headerType="back" headerTitle="쿠폰 상세" onBack={handleBack}>
       <ScrollView>
@@ -415,7 +457,7 @@ const CouponDetail = () => {
             />
           ) : null}
 
-          <InfoDetailCard coupon={coupon} onEdit={handleEdit} />
+          <InfoDetailCard coupon={coupon} onEdit={handleEdit} onDelete={handleDelete} />
 
           <ButtonGroup>
             <ActionButton

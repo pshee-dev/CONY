@@ -5,7 +5,7 @@ import { StyledText } from '@/utils/StyledText';
 import { getRoomDetail } from '@/api/room/roomApi';
 import { RoomResponseDto } from '@/types/room/room';
 import { Svg, Path, Circle } from 'react-native-svg';
-import * as Clipboard from '@react-native-clipboard/clipboard';
+import Clipboard from '@react-native-clipboard/clipboard';
 
 const styles = StyleSheet.create({
   modalOverlay: {
@@ -172,7 +172,7 @@ const RoomDetailModal = ({ visible, roomId, onClose }: RoomDetailModalProps) => 
           onPress={(e) => e.stopPropagation()}
         >
           <View style={styles.modalHeader}>
-            <StyledText fontSize={20} fontWeight={700} color={COLORS.text.primary}>
+            <StyledText fontSize={18} fontWeight={700} color={COLORS.text.primary}>
               공유방 정보
             </StyledText>
             <TouchableOpacity onPress={onClose}>
@@ -202,12 +202,12 @@ const RoomDetailModal = ({ visible, roomId, onClose }: RoomDetailModalProps) => 
                 {/* 초대 코드 섹션 */}
                 <View style={styles.section}>
                   <View style={styles.sectionTitle}>
-                    <StyledText fontSize={16} fontWeight={600} color={COLORS.text.primary}>
+                    <StyledText fontSize={14} fontWeight={600} color={COLORS.text.primary}>
                       초대 코드
                     </StyledText>
                   </View>
                   <View style={styles.inviteCodeContainer}>
-                    <StyledText fontSize={18} fontWeight={700} color={COLORS.text.primary} style={styles.inviteCode}>
+                    <StyledText fontSize={16} fontWeight={700} color={COLORS.text.primary} style={styles.inviteCode}>
                       {roomDetail.roomCode || '코드 없음'}
                     </StyledText>
                     {roomDetail.roomCode && (
@@ -223,7 +223,7 @@ const RoomDetailModal = ({ visible, roomId, onClose }: RoomDetailModalProps) => 
                 {/* 멤버 정보 섹션 */}
                 <View style={styles.section}>
                   <View style={styles.sectionTitle}>
-                    <StyledText fontSize={16} fontWeight={600} color={COLORS.text.primary}>
+                    <StyledText fontSize={14} fontWeight={600} color={COLORS.text.primary}>
                       멤버 ({roomDetail.memberCount}명)
                     </StyledText>
                   </View>
@@ -231,15 +231,15 @@ const RoomDetailModal = ({ visible, roomId, onClose }: RoomDetailModalProps) => 
                     {/* TODO: 실제 멤버 목록 API가 있으면 여기에 표시 */}
                     <View style={styles.memberItem}>
                       <View style={styles.memberAvatar}>
-                        <StyledText fontSize={16} fontWeight={600} color={COLORS.text.secondary}>
+                        <StyledText fontSize={14} fontWeight={600} color={COLORS.text.secondary}>
                           ?
                         </StyledText>
                       </View>
                       <View style={styles.memberInfo}>
-                        <StyledText fontSize={14} fontWeight={600} color={COLORS.text.primary}>
+                        <StyledText fontSize={12} fontWeight={600} color={COLORS.text.primary}>
                           멤버 정보
                         </StyledText>
-                        <StyledText fontSize={12} fontWeight={400} color={COLORS.text.secondary} style={styles.memberRole}>
+                        <StyledText fontSize={11} fontWeight={400} color={COLORS.text.secondary} style={styles.memberRole}>
                           멤버 목록 API가 필요합니다
                         </StyledText>
                       </View>

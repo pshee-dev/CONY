@@ -1,5 +1,6 @@
 import React, { useEffect, useState, useCallback, useRef } from 'react';
-import { View, StyleSheet, ScrollView } from 'react-native';
+import { ScrollView } from 'react-native';
+import styled from 'styled-components/native';
 import { useRoute, useFocusEffect } from '@react-navigation/native';
 import ContentLayout from '@/components/layout/ContentLayout';
 import FolderList from '@/components/couponBox/FolderList';
@@ -14,24 +15,35 @@ import { GifticonListResponseDto, GifticonSearchCondition } from '@/types/giftic
 import { RoomResponseDto } from '@/types/room/room';
 import RoomDetailModal from '@/components/couponBox/RoomDetailModal';
 
-const styles = StyleSheet.create({
-  sharedCouponContainer: {
-    alignItems: 'center',
-  },
-  couponsContainer: {
-    width: '100%',
-    gap: 20,
-    alignItems: 'center',
-    justifyContent: 'center',
-    paddingTop: '6%',
-    paddingBottom: '6%',
-  },
-  stickyHeader: {
-    position: 'relative',
-    zIndex: 10,
-    backgroundColor: '#f5f5f5',
-  },
-});
+const StyledScrollView = styled.ScrollView`
+  margin-top: 5%;
+  flex: 1;
+`;
+
+const ContentContainer = styled.View`
+  gap: 20px;
+  width: 100%;
+`;
+
+const StickyHeader = styled.View`
+  position: relative;
+  z-index: 10;
+  background-color: #f5f5f5;
+`;
+
+const SharedCouponContainer = styled.View`
+  align-items: center;
+  width: 100%;
+`;
+
+const CouponsContainer = styled.View`
+  width: 100%;
+  gap: 20px;
+  align-items: center;
+  justify-content: center;
+  padding-top: 6%;
+  padding-bottom: 6%;
+`;
 
 const CouponList = () => {
   const route = useRoute();
@@ -87,6 +99,7 @@ const CouponList = () => {
             gifticonId: item.gifticonId,
             brandName: item.brandName,
             productName: item.productName,
+            barcodeNumber: '', // Room API에서는 바코드 정보가 없음
             imageUrl: item.imageUrl,
             expiryDate: item.expiryDate,
             dDay: item.dDay,
@@ -304,61 +317,63 @@ const CouponList = () => {
 
   return (
     <ContentLayout headerTitle="내 쿠폰함">
-      <ScrollView >
-        <View style={styles.stickyHeader}>
-          <FolderList 
-            folders={folders} 
-            onFolderClick={handleFolderClick}
-            onFolderLongPress={handleFolderLongPress}
-            onRoomCreated={fetchRooms}
-          />
-        </View>
-        <View style={styles.sharedCouponContainer}>
-          <ShareCoupon 
-            invitationCode={selectedRoomId ? rooms.find(r => r.roomId === selectedRoomId)?.roomCode : undefined}
-            invitedCount={selectedRoomId ? rooms.find(r => r.roomId === selectedRoomId)?.memberCount : 0}
-            onShareClick={() => {
-              if (selectedRoomId) {
-                const room = rooms.find(r => r.roomId === selectedRoomId);
-                if (room) {
-                  setSelectedRoomForDetail(room.roomId);
-                  setRoomDetailModalVisible(true);
-                }
-              }
-            }}
-            onEditClick={() => {
-              if (selectedRoomId) {
-                const room = rooms.find(r => r.roomId === selectedRoomId);
-                if (room) {
-                  setSelectedRoomForDetail(room.roomId);
-                  setRoomDetailModalVisible(true);
-                }
-              }
-            }}
-            onCopyClick={() => {
-              // 복사 완료 알림은 ShareCoupon 내부에서 처리
-            }}
-          />
-        </View>
-        <Filter 
-          key={`filter-${selectedSort}`}
-          selectedSort={selectedSort}
-          onSortChange={setSelectedSort}
-        />
-        <AvailableFilter 
-          selectedType={selectedType}
-          onTypeChange={setSelectedType}
-        />
-        <View style={styles.couponsContainer}>
-          {coupons.map((coupon) => (
-            <HorizontalGiftCard 
-              key={coupon.gifticonId} 
-              coupon={coupon}
-              filter={routeFilter}
+      <StyledScrollView>
+        <ContentContainer>
+          <StickyHeader>
+            <FolderList 
+              folders={folders} 
+              onFolderClick={handleFolderClick}
+              onFolderLongPress={handleFolderLongPress}
+              onRoomCreated={fetchRooms}
             />
-          ))}
-        </View>
-      </ScrollView>
+          </StickyHeader>
+          <SharedCouponContainer>
+            <ShareCoupon 
+              invitationCode={selectedRoomId ? rooms.find(r => r.roomId === selectedRoomId)?.roomCode : undefined}
+              invitedCount={selectedRoomId ? rooms.find(r => r.roomId === selectedRoomId)?.memberCount : 0}
+              onShareClick={() => {
+                if (selectedRoomId) {
+                  const room = rooms.find(r => r.roomId === selectedRoomId);
+                  if (room) {
+                    setSelectedRoomForDetail(room.roomId);
+                    setRoomDetailModalVisible(true);
+                  }
+                }
+              }}
+              onEditClick={() => {
+                if (selectedRoomId) {
+                  const room = rooms.find(r => r.roomId === selectedRoomId);
+                  if (room) {
+                    setSelectedRoomForDetail(room.roomId);
+                    setRoomDetailModalVisible(true);
+                  }
+                }
+              }}
+              onCopyClick={() => {
+                // 복사 완료 알림은 ShareCoupon 내부에서 처리
+              }}
+            />
+          </SharedCouponContainer>
+          <Filter 
+            key={`filter-${selectedSort}`}
+            selectedSort={selectedSort}
+            onSortChange={setSelectedSort}
+          />
+          <AvailableFilter 
+            selectedType={selectedType}
+            onTypeChange={setSelectedType}
+          />
+          <CouponsContainer>
+            {coupons.map((coupon) => (
+              <HorizontalGiftCard 
+                key={coupon.gifticonId} 
+                coupon={coupon}
+                filter={routeFilter}
+              />
+            ))}
+          </CouponsContainer>
+        </ContentContainer>
+      </StyledScrollView>
       <RoomDetailModal
         visible={roomDetailModalVisible}
         roomId={selectedRoomForDetail}

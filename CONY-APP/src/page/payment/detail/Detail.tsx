@@ -1,5 +1,6 @@
 import React, { useEffect, useState } from 'react';
-import { View, StyleSheet, ScrollView, BackHandler, Alert, ActivityIndicator } from 'react-native';
+import { ScrollView, BackHandler, Alert, ActivityIndicator } from 'react-native';
+import styled from 'styled-components/native';
 import { useRoute, useNavigation } from '@react-navigation/native';
 import DetailInfoCard from '@/components/payment/common/detail/DetailInfoCard';
 import { DefaultButton } from '@/components/common/atomic/Button';
@@ -11,20 +12,32 @@ import { purchaseGifticon } from '@/api/purchase/purchaseApi';
 import { getPointBalance } from '@/api/point/pointApi';
 import { readyPayment } from '@/api/payment/paymentApi';
 
-const styles = StyleSheet.create({
-  container: {
-    alignItems: 'center',
-    justifyContent: 'center',
-    width: '100%',
-    padding: '10%',
-  },
-  buttonWrapper: {
-    justifyContent: 'center',
-    alignItems: 'center',
-    width: '50%',
-    padding: 24,
-  },
-});
+const StyledScrollView = styled.ScrollView`
+  flex: 1;
+`;
+
+const ContentContainer = styled.View`
+  gap: 20px;
+`;
+
+const Container = styled.View`
+  align-items: center;
+  justify-content: center;
+  width: 100%;
+  padding-horizontal: 10%;
+`;
+
+const ButtonWrapper = styled.View`
+  justify-content: center;
+  align-items: center;
+  width: 50%;
+  padding: 24px;
+`;
+
+const LoadingContainer = styled.View`
+  padding: 24px;
+  align-items: center;
+`;
 
 const PaymentDetail = () => {
   const route = useRoute();
@@ -184,32 +197,47 @@ const PaymentDetail = () => {
   if (!coupon) {
     return (
       <ContentLayout headerType="back" headerTitle="쿠폰 구매" onBack={handleBack}>
-        <View style={styles.container}>
+        <Container>
           <DefaultButton onPress={handleBack}>쿠폰 정보가 없습니다</DefaultButton>
-        </View>
+        </Container>
       </ContentLayout>
     );
   }
 
+  // 할인율 계산
+  const salePrice = 'salePrice' in coupon ? coupon.salePrice : coupon.originalPrice;
+  const originalPrice = 'originalPrice' in coupon ? coupon.originalPrice : coupon.originalPrice;
+  const discountRate = originalPrice > 0 && salePrice < originalPrice 
+    ? Math.round((1 - salePrice / originalPrice) * 100) 
+    : 0;
+
   return (
     <ContentLayout headerType="back" headerTitle="쿠폰 구매" onBack={handleBack}>
-      <ScrollView>
-        <View style={styles.container}>
-          <DetailInfoCard coupon={coupon as GifticonDetailResponseDto} />
-          <View style={styles.buttonWrapper}>
-            {isPurchasing ? (
-              <View style={{ padding: 24, alignItems: 'center' }}>
-                <ActivityIndicator size="large" color="#007AFF" />
-              </View>
-            ) : (
-              <DefaultButton onPress={handlePurchase}>
-                구매하기
-              </DefaultButton>
-            )}
-          </View>
-        </View>
-        <CouponList coupons={recommendedCoupons} title="추천 쿠폰" />
-      </ScrollView>
+      <StyledScrollView>
+        <ContentContainer>
+          <Container>
+            <DetailInfoCard 
+              coupon={coupon as GifticonDetailResponseDto}
+              originalPrice={originalPrice}
+              discountRate={discountRate}
+              salePrice={salePrice}
+            />
+            <ButtonWrapper>
+              {isPurchasing ? (
+                <LoadingContainer>
+                  <ActivityIndicator size="large" color="#007AFF" />
+                </LoadingContainer>
+              ) : (
+                <DefaultButton onPress={handlePurchase}>
+                  구매하기
+                </DefaultButton>
+              )}
+            </ButtonWrapper>
+          </Container>
+
+          <CouponList coupons={recommendedCoupons} title="추천 쿠폰" />
+        </ContentContainer>
+      </StyledScrollView>
     </ContentLayout>
   );
 };

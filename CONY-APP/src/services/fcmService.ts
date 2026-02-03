@@ -39,10 +39,19 @@ export async function registerFcmTokenToBackend(token: string): Promise<void> {
 export async function requestFcmPermission(): Promise<boolean> {
   if (Platform.OS === 'android') {
     try {
-      const granted = await PermissionsAndroid.request(
-        PermissionsAndroid.PERMISSIONS.POST_NOTIFICATIONS
-      );
-      return granted === PermissionsAndroid.RESULTS.GRANTED;
+      // Android 13 이상에서만 POST_NOTIFICATIONS 권한 필요
+      if (Platform.Version >= 33) {
+        const granted = await PermissionsAndroid.request(
+          PermissionsAndroid.PERMISSIONS.POST_NOTIFICATIONS
+        );
+        const isGranted = granted === PermissionsAndroid.RESULTS.GRANTED;
+        if (!isGranted) {
+          console.warn('[FCM] 알림 권한이 거부되었습니다. 설정에서 수동으로 허용해주세요.');
+        }
+        return isGranted;
+      }
+      // Android 12 이하는 자동으로 권한 있음
+      return true;
     } catch (err) {
       console.error('[FCM] 권한 요청 오류:', err);
       return false;
@@ -50,6 +59,30 @@ export async function requestFcmPermission(): Promise<boolean> {
   }
   // iOS는 자동으로 권한 요청
   const authStatus = await messaging().requestPermission();
+  const isAuthorized = authStatus === messaging.AuthorizationStatus.AUTHORIZED ||
+                       authStatus === messaging.AuthorizationStatus.PROVISIONAL;
+  if (!isAuthorized) {
+    console.warn('[FCM] 알림 권한이 거부되었습니다. 설정에서 수동으로 허용해주세요.');
+  }
+  return isAuthorized;
+}
+
+/**
+ * 현재 알림 권한 상태 확인
+ */
+export async function checkNotificationPermission(): Promise<boolean> {
+  if (Platform.OS === 'android') {
+    if (Platform.Version >= 33) {
+      const result = await PermissionsAndroid.check(
+        PermissionsAndroid.PERMISSIONS.POST_NOTIFICATIONS
+      );
+      return result;
+    }
+    // Android 12 이하는 항상 true
+    return true;
+  }
+  // iOS
+  const authStatus = await messaging().hasPermission();
   return authStatus === messaging.AuthorizationStatus.AUTHORIZED ||
          authStatus === messaging.AuthorizationStatus.PROVISIONAL;
 }

@@ -22,7 +22,7 @@ interface DefaultButtonProps {
 const DefaultButton = ({ onPress, children }: DefaultButtonProps) => {
   return (
     <TouchableOpacity style={styles.container} onPress={onPress}>
-      <StyledText fontSize={18} fontWeight={800} color={COLORS.white}>
+      <StyledText fontSize={15} fontWeight={800} color={COLORS.white}>
         {children}
       </StyledText>
     </TouchableOpacity>

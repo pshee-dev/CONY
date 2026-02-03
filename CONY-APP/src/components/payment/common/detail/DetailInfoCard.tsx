@@ -1,85 +1,91 @@
 import React from 'react';
-import { View, StyleSheet, Image } from 'react-native';
+import styled from 'styled-components/native';
 import { GifticonDetailResponseDto } from '@/types/gifticon/gifticon';
 import { COLORS } from '@/constants/colors';
 import { StyledText } from '@/utils/StyledText';
 import { calculateDaysUntilExpiration } from '@/utils/DayUtils';
 import DdayView from '@/components/common/card/atomic/DdayView';
 
-const styles = StyleSheet.create({
-  container: {
-    backgroundColor: COLORS.white,
-    borderRadius: 20,
-    paddingVertical: '20%',
-    paddingHorizontal: 24,
-    alignItems: 'center',
-    gap: 16,
-    shadowColor: '#000',
-    shadowOffset: {
-      width: 0,
-      height: 4,
-    },
-    shadowOpacity: 0.1,
-    shadowRadius: 12,
-    elevation: 5,
-    width: '100%',
-  },
-  imageContainer: {
-    position: 'relative',
-    width: '50%',
-    maxWidth: 300,
-    aspectRatio: 1,
-    borderRadius: 16,
-    overflow: 'hidden',
-    backgroundColor: COLORS.background.lightGray,
-    alignItems: 'center',
-    justifyContent: 'center',
-  },
-  productImage: {
-    width: '100%',
-    height: '100%',
-    resizeMode: 'cover',
-    borderRadius: 16,
-  },
-  ddayWrapper: {
-    position: 'absolute',
-    top: 8,
-    right: 8,
-    zIndex: 10,
-  },
-  infoContainer: {
-    alignItems: 'center',
-    gap: 30,
-    width: '100%',
-  },
-  priceBanner: {
-    flexDirection: 'row',
-    alignItems: 'center',
-    justifyContent: 'space-between',
-    width: '60%',
-    height: 50,
-    backgroundColor: '#f5f5f5',
-    borderRadius: 12,
-    paddingHorizontal: 16,
-    paddingVertical: 12,
-    position: 'relative',
-  },
-  priceLeftSection: {
-    flexDirection: 'row',
-    alignItems: 'center',
-    gap: 12,
-    flex: 1,
-  },
-  discountBadge: {
-    backgroundColor: COLORS.primary,
-    paddingVertical: 4,
-    paddingHorizontal: 10,
-    borderRadius: 12,
-    position: 'absolute',
-    right: 0,
-    top: 0,
-  },
-});
+const Container = styled.View`
+  background-color: ${COLORS.white};
+  border-radius: 20px;
+  padding-vertical: 20%;
+  padding-horizontal: 24px;
+  align-items: center;
+  gap: 16px;
+  shadow-color: #000;
+  shadow-offset: 0px 4px;
+  shadow-opacity: 0.1;
+  shadow-radius: 12px;
+  elevation: 5;
+  width: 100%;
+`;
+
+const ImageContainer = styled.View`
+  position: relative;
+  width: 50%;
+  max-width: 300px;
+  aspect-ratio: 1;
+  border-radius: 16px;
+  overflow: hidden;
+  background-color: ${COLORS.background.lightGray};
+  align-items: center;
+  justify-content: center;
+`;
+
+const ProductImage = styled.Image`
+  width: 100%;
+  height: 100%;
+  resize-mode: cover;
+  border-radius: 16px;
+`;
+
+const DdayWrapper = styled.View`
+  position: absolute;
+  top: 8px;
+  right: 8px;
+  z-index: 10;
+`;
+
+const InfoContainer = styled.View`
+  align-items: center;
+  gap: 30px;
+  width: 100%;
+`;
+
+const InfoTextContainer = styled.View`
+  align-items: center;
+  gap: 5px;
+`;
+
+const PriceBanner = styled.View`
+  flex-direction: row;
+  align-items: center;
+  justify-content: space-between;
+  width: 60%;
+  background-color: #f5f5f5;
+  border-radius: 12px;
+  padding: 18px 18px;
+  position: relative;
+`;
+
+const PriceLeftSection = styled.View`
+  flex-direction: row;
+  align-items: flex-end;
+  
+  gap: 12px;
+  flex: 1;
+`;
+
+const DiscountBadge = styled.View`
+  background-color: ${COLORS.primary};
+  padding-vertical: 4px;
+  padding-horizontal: 10px;
+  border-radius: 0 12px 0 12px;
+  position: absolute;
+  right: 0;
+  top: 0;
+`;
 
 const formatExpirationDate = (dateString: string): string => {
   const date = new Date(dateString);
@@ -93,61 +99,70 @@ interface DetailInfoCardProps {
   coupon: GifticonDetailResponseDto;
   originalPrice?: number;
   discountRate?: number;
+  salePrice?: number;
 }
 
 const DetailInfoCard = ({
   coupon,
   originalPrice,
   discountRate,
+  salePrice,
 }: DetailInfoCardProps) => {
   const daysUntilExpiration = calculateDaysUntilExpiration(coupon.expiryDate);
   const formattedExpiration = formatExpirationDate(coupon.expiryDate);
-  const formattedPrice = coupon.originalPrice.toLocaleString('ko-KR');
+  // salePrice가 있으면 할인된 가격, 없으면 coupon.originalPrice 사용
+  const displaySalePrice = salePrice || coupon.originalPrice;
+  const formattedPrice = displaySalePrice.toLocaleString('ko-KR');
   const formattedOriginalPrice = originalPrice ? originalPrice.toLocaleString('ko-KR') : '';
   const displayDiscountRate = discountRate || 0;
 
   return (
-    <View style={styles.container}>
-      <View style={styles.imageContainer}>
-        <View style={styles.ddayWrapper}>
+    <Container>
+      <ImageContainer>
+        <DdayWrapper>
           <DdayView type="gift" dday={daysUntilExpiration} size="Medium" />
-        </View>
-        <Image source={{ uri: coupon.imageUrl }} style={styles.productImage} />
-      </View>
+        </DdayWrapper>
+        <ProductImage source={{ uri: coupon.imageUrl }} resizeMode="cover" />
+      </ImageContainer>
 
-      <View style={styles.infoContainer}>
-        <View style={{ alignItems: 'center', gap: 5 }}>
-          <StyledText fontSize={18} fontWeight={400} color={COLORS.text.secondary}>
+      <InfoContainer>
+        <InfoTextContainer>
+          <StyledText fontSize={15} fontWeight={400} color={COLORS.text.secondary}>
             {coupon.brandName}
           </StyledText>
-          <StyledText fontSize={25} fontWeight={700} color={COLORS.text.primary}>
+          <StyledText fontSize={20} fontWeight={900} color={COLORS.text.primary}>
             {coupon.productName}
           </StyledText>
-          <StyledText fontSize={15} fontWeight={400} color={COLORS.text.primary}>
+          <StyledText fontSize={13} fontWeight={400} color={COLORS.text.primary}>
             {formattedExpiration}
           </StyledText>
-        </View>
-        <View style={styles.priceBanner}>
-          <View style={styles.priceLeftSection}>
-            <StyledText fontSize={15} fontWeight={700} color={COLORS.text.primary}>
+        </InfoTextContainer>
+        <PriceBanner>
+          <PriceLeftSection>
+            <StyledText fontSize={18} fontWeight={700} color={COLORS.text.primary}>
               {formattedPrice}원
             </StyledText>
             {formattedOriginalPrice && (
-              <StyledText fontSize={12} fontWeight={400} color={COLORS.text.secondary}>
+              <StyledText 
+                fontSize={12} 
+                fontWeight={400} 
+                color={COLORS.text.secondary}
+                style={{ textDecorationLine: 'line-through' }}
+              >
                 {formattedOriginalPrice}원
               </StyledText>
             )}
-          </View>
+          </PriceLeftSection>
           {displayDiscountRate > 0 && (
-            <View style={styles.discountBadge}>
-              <StyledText fontSize={12} fontWeight={600} color={COLORS.white}>
+            <DiscountBadge>
+              <StyledText fontSize={10} fontWeight={600} color={COLORS.white}>
                 {displayDiscountRate}%
               </StyledText>
-            </View>
+            </DiscountBadge>
           )}
-        </View>
-      </View>
-    </View>
+        </PriceBanner>
+      </InfoContainer>
+    </Container>
   );
 };
 

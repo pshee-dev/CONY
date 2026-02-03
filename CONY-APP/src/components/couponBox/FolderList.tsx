@@ -11,7 +11,7 @@ import { Svg, Path } from 'react-native-svg';
 const Container = styled.View`
   flex-direction: row;
   gap: 20px;
-  padding-vertical: 20px;
+  padding-top: 20px;
 `;
 
 const AddButton = styled.TouchableOpacity`
@@ -65,27 +65,43 @@ const ButtonGroup = styled.View`
 `;
 
 const ModalButton = styled.TouchableOpacity<{ variant?: 'cancel' | 'confirm' }>`
-  padding-vertical: 10px;
-  padding-horizontal: 20px;
-  border-radius: 8px;
-  min-width: 80px;
+  padding-vertical: 5px;
+  padding-horizontal: 10px;
+  border-radius: 10px;
   align-items: center;
-  background-color: ${(props) => 
-    props.variant === 'confirm' ? COLORS.primary : COLORS.background.lightGray};
 `;
 
 const OptionButton = styled.TouchableOpacity`
-  padding-vertical: 16px;
-  padding-horizontal: 20px;
-  border-radius: 8px;
-  background-color: ${COLORS.background.lightGray};
-  margin-bottom: 12px;
+  flex-direction: row;
   align-items: center;
+  gap: 12px;
+  padding-vertical: 8px;
+  margin-bottom: 12px;
+`;
+
+const OptionButtonContent = styled.View`
+  flex-direction: row;
+  align-items: center;
+  gap: 12px;
 `;
 
 const PlusIcon = () => (
   <Svg width={24} height={24} viewBox="0 0 24 24" fill="none" stroke={COLORS.background.lightGray} strokeWidth={2}>
     <Path d="M12 5v14M5 12h14" />
+  </Svg>
+);
+
+const FolderPlusIcon = () => (
+  <Svg width={20} height={20} viewBox="0 0 24 24" fill="none" stroke={COLORS.text.primary} strokeWidth={2}>
+    <Path d="M3 7C3 5.89543 3.89543 5 5 5H9.58579C9.851 5 10.1054 5.10536 10.2929 5.29289L12.7071 7.70711C12.8946 7.89464 13.149 8 13.4142 8H19C20.1046 8 21 8.89543 21 10V17C21 18.1046 20.1046 19 19 19H5C3.89543 19 3 18.1046 3 17V7Z" />
+    <Path d="M12 11v6M9 14h6" strokeLinecap="round" />
+  </Svg>
+);
+
+const LinkIcon = () => (
+  <Svg width={20} height={20} viewBox="0 0 24 24" fill="none" stroke={COLORS.text.primary} strokeWidth={2}>
+    <Path d="M10 13a5 5 0 0 0 7.54.54l3-3a5 5 0 0 0-7.07-7.07l-1.72 1.71" />
+    <Path d="M14 11a5 5 0 0 0-7.54-.54l-3 3a5 5 0 0 0 7.07 7.07l1.71-1.71" />
   </Svg>
 );
 
@@ -201,8 +217,8 @@ const FolderList = ({ folders, onFolderClick, onFolderLongPress, onRoomCreated }
             activeOpacity={1}
             onPress={(e) => e.stopPropagation()}
           >
-            <StyledText fontSize={18} fontWeight={700} color={COLORS.text.primary} style={{ marginBottom: 20 }}>
-              공유방 추가
+            <StyledText fontSize={15} fontWeight={700} color={COLORS.text.primary} style={{ marginBottom: 20 }}>
+              폴더 추가
             </StyledText>
             <OptionButton
               onPress={() => {
@@ -211,9 +227,12 @@ const FolderList = ({ folders, onFolderClick, onFolderLongPress, onRoomCreated }
               }}
               activeOpacity={0.7}
             >
-              <StyledText fontSize={16} fontWeight={600} color={COLORS.text.primary}>
-                새 공유방 만들기
-              </StyledText>
+              <OptionButtonContent>
+                <FolderPlusIcon />
+                <StyledText fontSize={13} fontWeight={400} color={COLORS.text.primary}>
+                  새 폴더 만들기
+                </StyledText>
+              </OptionButtonContent>
             </OptionButton>
             <OptionButton
               onPress={() => {
@@ -222,16 +241,19 @@ const FolderList = ({ folders, onFolderClick, onFolderLongPress, onRoomCreated }
               }}
               activeOpacity={0.7}
             >
-              <StyledText fontSize={16} fontWeight={600} color={COLORS.text.primary}>
-                초대코드로 참여하기
-              </StyledText>
+              <OptionButtonContent>
+                <LinkIcon />
+                <StyledText fontSize={13} fontWeight={400} color={COLORS.text.primary}>
+                  초대코드로 참여하기
+                </StyledText>
+              </OptionButtonContent>
             </OptionButton>
             <ButtonGroup style={{ marginTop: 8 }}>
               <ModalButton
                 variant="cancel"
                 onPress={() => setIsSelectModalOpen(false)}
               >
-                <StyledText fontSize={14} fontWeight={600} color={COLORS.text.primary}>
+                <StyledText fontSize={13} fontWeight={700} color={COLORS.text.primary}>
                   취소
                 </StyledText>
               </ModalButton>
@@ -240,107 +262,7 @@ const FolderList = ({ folders, onFolderClick, onFolderLongPress, onRoomCreated }
         </ModalOverlay>
       </Modal>
 
-      {/* 공유방 생성 모달 */}
-      <Modal
-        visible={isCreateModalOpen}
-        transparent
-        animationType="fade"
-        onRequestClose={() => setIsCreateModalOpen(false)}
-      >
-        <ModalOverlay
-          activeOpacity={1}
-          onPress={() => setIsCreateModalOpen(false)}
-        >
-          <ModalContent
-            activeOpacity={1}
-            onPress={(e) => e.stopPropagation()}
-          >
-            <StyledText fontSize={18} fontWeight={700} color={COLORS.text.primary}>
-              새 공유방 만들기
-            </StyledText>
-            <RoomNameInput
-              value={newRoomName}
-              onChangeText={setNewRoomName}
-              placeholder="공유방 이름을 입력하세요"
-              placeholderTextColor={COLORS.text.secondary}
-              autoFocus
-            />
-            <ButtonGroup>
-              <ModalButton
-                variant="cancel"
-                onPress={() => {
-                  setIsCreateModalOpen(false);
-                  setNewRoomName('');
-                }}
-              >
-                <StyledText fontSize={14} fontWeight={600} color={COLORS.text.primary}>
-                  취소
-                </StyledText>
-              </ModalButton>
-              <ModalButton
-                variant="confirm"
-                onPress={handleCreateRoom}
-              >
-                <StyledText fontSize={14} fontWeight={600} color={COLORS.white}>
-                  생성
-                </StyledText>
-              </ModalButton>
-            </ButtonGroup>
-          </ModalContent>
-        </ModalOverlay>
-      </Modal>
-
-      {/* 초대코드로 참여 모달 */}
-      <Modal
-        visible={isJoinModalOpen}
-        transparent
-        animationType="fade"
-        onRequestClose={() => setIsJoinModalOpen(false)}
-      >
-        <ModalOverlay
-          activeOpacity={1}
-          onPress={() => setIsJoinModalOpen(false)}
-        >
-          <ModalContent
-            activeOpacity={1}
-            onPress={(e) => e.stopPropagation()}
-          >
-            <StyledText fontSize={18} fontWeight={700} color={COLORS.text.primary}>
-              초대코드로 참여하기
-            </StyledText>
-            <RoomNameInput
-              value={joinRoomCode}
-              onChangeText={(text) => setJoinRoomCode(text.toUpperCase())}
-              placeholder="초대 코드를 입력하세요"
-              placeholderTextColor={COLORS.text.secondary}
-              autoFocus
-              maxLength={8}
-              autoCapitalize="characters"
-            />
-            <ButtonGroup>
-              <ModalButton
-                variant="cancel"
-                onPress={() => {
-                  setIsJoinModalOpen(false);
-                  setJoinRoomCode('');
-                }}
-              >
-                <StyledText fontSize={14} fontWeight={600} color={COLORS.text.primary}>
-                  취소
-                </StyledText>
-              </ModalButton>
-              <ModalButton
-                variant="confirm"
-                onPress={handleJoinRoom}
-              >
-                <StyledText fontSize={14} fontWeight={600} color={COLORS.white}>
-                  참여
-                </StyledText>
-              </ModalButton>
-            </ButtonGroup>
-          </ModalContent>
-        </ModalOverlay>
-      </Modal>
+     
     </>
   );
 };
