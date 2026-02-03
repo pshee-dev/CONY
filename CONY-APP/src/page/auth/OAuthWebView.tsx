@@ -11,7 +11,8 @@ import { purchaseGifticon } from '@/api/purchase/purchaseApi';
 const OAuthWebView = () => {
   const navigation = useNavigation();
   const route = useRoute();
-  const { url, provider, paymentMode, partnerOrderId, saleId } = (route.params as any) || {};
+  const { url: initialUrl, provider, paymentMode, partnerOrderId, saleId } = (route.params as any) || {};
+  const [currentUrl, setCurrentUrl] = useState(initialUrl);
   const [loading, setLoading] = useState(true);
   const [error, setError] = useState<string | null>(null);
   const [isProcessing, setIsProcessing] = useState(false);
@@ -21,73 +22,107 @@ const OAuthWebView = () => {
   const processedRef = useRef(false);
   const timeoutRef = useRef<ReturnType<typeof setTimeout> | null>(null);
 
-  const handleNavigationStateChange = async (navState: WebViewNavigation) => {
-    const { url: currentUrl } = navState;
-    console.log('[OAuthWebView] 현재 URL:', currentUrl);
+  // 카카오톡 앱에서 결제 완료 후 앱으로 돌아올 때 처리
+  useEffect(() => {
+    if (!paymentMode) return;
 
-    // 이미 처리 중이면 무시 (무한 리다이렉트 방지)
+    const handleDeepLink = (event: { url: string }) => {
+      console.log('[OAuthWebView] Deep Link 수신:', event.url);
+      
+      // pg_token이 포함된 URL인지 확인
+      if (event.url.includes('pg_token=')) {
+        console.log('[OAuthWebView] Deep Link에서 결제 완료 URL 감지');
+        handlePaymentSuccess(event.url);
+      }
+    };
+
+    // 앱이 포그라운드로 돌아올 때 처리
+    const subscription = Linking.addEventListener('url', handleDeepLink);
+
+    // 앱이 이미 열려있을 때 처리
+    Linking.getInitialURL().then((url) => {
+      if (url && url.includes('pg_token=')) {
+        console.log('[OAuthWebView] Initial URL에서 결제 완료 URL 감지');
+        handlePaymentSuccess(url);
+      }
+    });
+
+    return () => {
+      subscription.remove();
+    };
+  }, [paymentMode]);
+
+  // 결제 완료 처리 함수 (중복 코드 방지)
+  const handlePaymentSuccess = async (currentUrl: string) => {
     if (isProcessing || processedRef.current) {
       console.log('[OAuthWebView] 이미 처리 중이므로 무시');
       return;
     }
 
+    console.log('[OAuthWebView] 결제 완료 URL 감지:', currentUrl);
+    setIsProcessing(true);
+    processedRef.current = true;
+
+    try {
+      // URL에서 pg_token 추출 (다양한 패턴 지원)
+      const pgTokenMatch = currentUrl.match(/[?&]pg_token=([^&?#]+)/);
+      const pgToken = pgTokenMatch ? decodeURIComponent(pgTokenMatch[1]) : null;
+      
+      console.log('[OAuthWebView] 추출된 pg_token:', pgToken ? pgToken.substring(0, 10) + '...' : '없음');
+      console.log('[OAuthWebView] partnerOrderId:', partnerOrderId);
+      
+      if (!pgToken || !partnerOrderId) {
+        throw new Error('결제 정보를 찾을 수 없습니다.');
+      }
+
+      console.log('[OAuthWebView] 결제 승인 요청 시작:', { pgToken: pgToken.substring(0, 10) + '...', partnerOrderId });
+      
+      // 결제 승인
+      const approveResult = await approvePayment(pgToken, partnerOrderId);
+      console.log('[OAuthWebView] 결제 승인 완료:', approveResult);
+
+      // 구매 진행
+      if (saleId) {
+        console.log('[OAuthWebView] 구매 진행 시작:', saleId);
+        await purchaseGifticon(saleId);
+        console.log('[OAuthWebView] 구매 완료');
+        
+        Alert.alert('구매 완료', '기프티콘 구매가 완료되었습니다.', [
+          {
+            text: '확인',
+            onPress: () => {
+              // PaymentDetail 페이지로 돌아가기
+              (navigation as any).goBack();
+            },
+          },
+        ]);
+      } else {
+        Alert.alert('충전 완료', '포인트 충전이 완료되었습니다.', [
+          {
+            text: '확인',
+            onPress: () => {
+              (navigation as any).goBack();
+            },
+          },
+        ]);
+      }
+    } catch (error: any) {
+      console.error('[OAuthWebView] 결제/구매 오류:', error);
+      Alert.alert('오류', error.message || '결제 또는 구매 중 오류가 발생했습니다.');
+      setError(error.message || '결제 또는 구매 중 오류가 발생했습니다.');
+    } finally {
+      setIsProcessing(false);
+      processedRef.current = false;
+    }
+  };
+
+  const handleNavigationStateChange = async (navState: WebViewNavigation) => {
+    const { url: currentUrl } = navState;
+    console.log('[OAuthWebView] 현재 URL:', currentUrl);
+
     // 결제 모드: 카카오페이 결제 완료 URL 감지
     if (paymentMode && currentUrl.includes('pg_token=')) {
-      console.log('[OAuthWebView] 결제 완료 URL 감지');
-      setIsProcessing(true);
-      processedRef.current = true;
-
-      try {
-        // URL에서 pg_token 추출
-        const pgTokenMatch = currentUrl.match(/[?&]pg_token=([^&]+)/);
-        const pgToken = pgTokenMatch ? decodeURIComponent(pgTokenMatch[1]) : null;
-        
-        if (!pgToken || !partnerOrderId) {
-          throw new Error('결제 정보를 찾을 수 없습니다.');
-        }
-
-        console.log('[OAuthWebView] 결제 승인 요청:', { pgToken, partnerOrderId });
-        
-        // 결제 승인
-        await approvePayment(pgToken, partnerOrderId);
-        console.log('[OAuthWebView] 결제 승인 완료');
-
-        // 구매 진행
-        if (saleId) {
-          console.log('[OAuthWebView] 구매 진행:', saleId);
-          await purchaseGifticon(saleId);
-          console.log('[OAuthWebView] 구매 완료');
-          
-          Alert.alert('구매 완료', '기프티콘 구매가 완료되었습니다.', [
-            {
-              text: '확인',
-              onPress: () => {
-                (navigation as any).goBack();
-                // PaymentDetail 페이지로 돌아가기 위해 한 번 더 뒤로 가기
-                setTimeout(() => {
-                  (navigation as any).goBack();
-                }, 100);
-              },
-            },
-          ]);
-        } else {
-          Alert.alert('충전 완료', '포인트 충전이 완료되었습니다.', [
-            {
-              text: '확인',
-              onPress: () => {
-                (navigation as any).goBack();
-              },
-            },
-          ]);
-        }
-      } catch (error: any) {
-        console.error('[OAuthWebView] 결제/구매 오류:', error);
-        Alert.alert('오류', error.message || '결제 또는 구매 중 오류가 발생했습니다.');
-        setError(error.message || '결제 또는 구매 중 오류가 발생했습니다.');
-      } finally {
-        setIsProcessing(false);
-        processedRef.current = false;
-      }
+      await handlePaymentSuccess(currentUrl);
       return;
     }
 
@@ -198,6 +233,20 @@ const OAuthWebView = () => {
       const data = JSON.parse(event.nativeEvent.data);
       console.log('[OAuthWebView] 파싱된 WebView 메시지:', data);
 
+      // 결제 모드: 웹 URL로 리다이렉트 요청
+      if (paymentMode && data.type === 'PAYMENT_REDIRECT' && data.url) {
+        console.log('[OAuthWebView] 결제 웹 URL로 리다이렉트:', data.url);
+        setCurrentUrl(data.url);
+        return;
+      }
+
+      // 결제 모드: 결제 완료 URL 감지 (JavaScript에서 감지한 경우)
+      if (paymentMode && data.type === 'PAYMENT_COMPLETE' && data.url) {
+        console.log('[OAuthWebView] JavaScript에서 결제 완료 URL 감지:', data.url);
+        handlePaymentSuccess(data.url);
+        return;
+      }
+
       if ((data.type === 'OAUTH_TOKEN' || data.type === 'OAUTH_SUCCESS') && data.accessToken) {
         console.log('[OAuthWebView] 토큰 수신 성공, 토큰 저장 중...');
         
@@ -245,7 +294,7 @@ const OAuthWebView = () => {
     (navigation as any).goBack();
   };
 
-  if (!url) {
+  if (!currentUrl) {
     return (
       <View style={styles.container}>
         <StyledText fontSize={16} fontWeight={500} color={COLORS.text.secondary}>
@@ -297,8 +346,9 @@ const OAuthWebView = () => {
       )}
 
       <WebView
+        key={currentUrl} // URL이 변경되면 WebView를 재생성
         ref={webViewRef}
-        source={{ uri: url }}
+        source={{ uri: currentUrl }}
         style={styles.webview}
         onNavigationStateChange={handleNavigationStateChange}
         onMessage={handleMessage}
@@ -311,17 +361,245 @@ const OAuthWebView = () => {
           const { nativeEvent } = syntheticEvent;
           const url = nativeEvent.url;
           console.log('[OAuthWebView] 페이지 로드 완료:', url);
+          
+          // 결제 모드에서 pg_token이 포함된 URL인지 확인
+          if (paymentMode && url.includes('pg_token=')) {
+            console.log('[OAuthWebView] onLoadEnd에서 결제 완료 URL 감지');
+            handlePaymentSuccess(url);
+          }
+        }}
+        onShouldStartLoadWithRequest={(request) => {
+          const { url: requestUrl } = request;
+          console.log('[OAuthWebView] URL 로드 요청:', requestUrl);
+          
+          // 결제 모드: 카카오페이 결제 완료 URL 감지
+          if (paymentMode && requestUrl.includes('pg_token=')) {
+            console.log('[OAuthWebView] onShouldStartLoadWithRequest에서 결제 완료 URL 감지');
+            // URL 로드는 허용하되, 결제 처리도 진행
+            setTimeout(() => {
+              handlePaymentSuccess(requestUrl);
+            }, 100);
+            return true; // URL 로드 허용
+          }
+          
+          // 카카오톡 앱으로 이동하려는 intent:// 스킴 처리
+          if (paymentMode && requestUrl.startsWith('intent://')) {
+            console.log('[OAuthWebView] 카카오톡 앱 이동 시도 감지:', requestUrl);
+            
+            // intent:// URL에서 실제 결제 URL 추출
+            const paywebUrlMatch = requestUrl.match(/payweb_url=([^&]+)/);
+            const urlMatch = requestUrl.match(/url=([^&#]+)/);
+            
+            if (paywebUrlMatch || urlMatch) {
+              const actualUrl = paywebUrlMatch 
+                ? decodeURIComponent(paywebUrlMatch[1])
+                : urlMatch 
+                ? decodeURIComponent(urlMatch[1])
+                : null;
+              
+              console.log('[OAuthWebView] 추출된 실제 결제 URL:', actualUrl);
+              
+              if (actualUrl) {
+                // 카카오톡 앱으로 이동 시도
+                Linking.canOpenURL(requestUrl).then((supported) => {
+                  if (supported) {
+                    console.log('[OAuthWebView] 카카오톡 앱으로 이동 시도');
+                    Linking.openURL(requestUrl).catch((err) => {
+                      console.error('[OAuthWebView] 카카오톡 앱 열기 실패:', err);
+                      // 카카오톡 앱이 없으면 웹 URL로 이동
+                      console.log('[OAuthWebView] 웹 URL로 대체 이동:', actualUrl);
+                      setCurrentUrl(actualUrl);
+                    });
+                  } else {
+                    console.log('[OAuthWebView] 카카오톡 앱이 설치되지 않음, 웹 URL로 이동:', actualUrl);
+                    // 카카오톡 앱이 없으면 웹 URL로 이동
+                    setCurrentUrl(actualUrl);
+                  }
+                }).catch((err) => {
+                  console.error('[OAuthWebView] 카카오톡 앱 확인 실패:', err);
+                  // 에러 발생 시 웹 URL로 이동
+                  console.log('[OAuthWebView] 에러 발생, 웹 URL로 이동:', actualUrl);
+                  setCurrentUrl(actualUrl);
+                });
+              }
+            }
+            
+            return false; // intent:// 스킴은 WebView에서 직접 로드하지 않음
+          }
+          
+          return true; // 기본적으로 모든 URL 로드 허용
         }}
         onError={(syntheticEvent) => {
           const { nativeEvent } = syntheticEvent;
           console.error('[OAuthWebView] WebView 오류:', nativeEvent);
+          
+          // intent:// URL 관련 에러인 경우 처리
+          if (paymentMode && nativeEvent.url && nativeEvent.url.includes('intent://')) {
+            console.log('[OAuthWebView] intent:// URL 에러 감지, 웹 URL로 대체');
+            const paywebUrlMatch = nativeEvent.url.match(/payweb_url=([^&]+)/);
+            const urlMatch = nativeEvent.url.match(/url=([^&#]+)/);
+            
+            if (paywebUrlMatch || urlMatch) {
+              const actualUrl = paywebUrlMatch 
+                ? decodeURIComponent(paywebUrlMatch[1])
+                : urlMatch 
+                ? decodeURIComponent(urlMatch[1])
+                : null;
+              
+              if (actualUrl) {
+                console.log('[OAuthWebView] 웹 URL로 대체 이동:', actualUrl);
+                setCurrentUrl(actualUrl);
+                setError(null);
+                return;
+              }
+            }
+          }
+          
           setError('페이지를 불러올 수 없습니다.');
           setLoading(false);
         }}
         javaScriptEnabled={true}
         domStorageEnabled={true}
         startInLoadingState={true}
-        injectedJavaScript={`
+        injectedJavaScript={paymentMode ? `
+          // 결제 모드: intent:// 링크를 가로채서 웹 URL로 리다이렉트 및 결제 완료 URL 감지
+          (function() {
+            // 결제 완료 URL 감지 함수
+            const checkPaymentComplete = function() {
+              const currentUrl = window.location.href;
+              if (currentUrl.includes('pg_token=')) {
+                console.log('[OAuthWebView] 결제 완료 URL 감지 (JavaScript):', currentUrl);
+                if (window.ReactNativeWebView) {
+                  window.ReactNativeWebView.postMessage(JSON.stringify({
+                    type: 'PAYMENT_COMPLETE',
+                    url: currentUrl
+                  }));
+                }
+              }
+            };
+            
+            // 페이지 로드 시 확인
+            checkPaymentComplete();
+            
+            // URL 변경 감지 (History API 사용 시)
+            let lastUrl = window.location.href;
+            setInterval(function() {
+              if (window.location.href !== lastUrl) {
+                lastUrl = window.location.href;
+                checkPaymentComplete();
+              }
+            }, 500);
+            
+            // 모든 링크 클릭 이벤트 가로채기
+            document.addEventListener('click', function(e) {
+              const target = e.target;
+              let link = null;
+              
+              // 클릭된 요소가 링크인지 확인
+              if (target.tagName === 'A') {
+                link = target;
+              } else {
+                // 부모 요소 중 링크 찾기
+                let parent = target.parentElement;
+                while (parent && parent.tagName !== 'A' && parent !== document.body) {
+                  parent = parent.parentElement;
+                }
+                if (parent && parent.tagName === 'A') {
+                  link = parent;
+                }
+              }
+              
+              if (link && link.href) {
+                // pg_token이 포함된 링크인지 확인
+                if (link.href.includes('pg_token=')) {
+                  console.log('[OAuthWebView] 결제 완료 링크 클릭 감지:', link.href);
+                  if (window.ReactNativeWebView) {
+                    window.ReactNativeWebView.postMessage(JSON.stringify({
+                      type: 'PAYMENT_COMPLETE',
+                      url: link.href
+                    }));
+                  }
+                  return true; // 링크 클릭 허용
+                }
+                
+                // intent:// 링크 처리
+                if (link.href.startsWith('intent://')) {
+                  e.preventDefault();
+                  e.stopPropagation();
+                  
+                  console.log('[OAuthWebView] intent:// 링크 클릭 감지:', link.href);
+                  
+                  // intent:// URL에서 실제 웹 URL 추출
+                  const paywebUrlMatch = link.href.match(/payweb_url=([^&]+)/);
+                  const urlMatch = link.href.match(/url=([^&#]+)/);
+                  
+                  if (paywebUrlMatch || urlMatch) {
+                    const actualUrl = paywebUrlMatch 
+                      ? decodeURIComponent(paywebUrlMatch[1])
+                      : urlMatch 
+                      ? decodeURIComponent(urlMatch[1])
+                      : null;
+                    
+                    if (actualUrl && window.ReactNativeWebView) {
+                      console.log('[OAuthWebView] 웹 URL로 리다이렉트:', actualUrl);
+                      window.ReactNativeWebView.postMessage(JSON.stringify({
+                        type: 'PAYMENT_REDIRECT',
+                        url: actualUrl
+                      }));
+                    }
+                  }
+                  
+                  return false;
+                }
+              }
+            }, true);
+            
+            // window.location 변경도 감지
+            const originalLocation = window.location;
+            Object.defineProperty(window, 'location', {
+              get: function() {
+                return originalLocation;
+              },
+              set: function(url) {
+                if (url && url.includes('pg_token=')) {
+                  console.log('[OAuthWebView] 결제 완료 URL로 변경 감지:', url);
+                  if (window.ReactNativeWebView) {
+                    window.ReactNativeWebView.postMessage(JSON.stringify({
+                      type: 'PAYMENT_COMPLETE',
+                      url: url
+                    }));
+                  }
+                  originalLocation.href = url;
+                  return;
+                }
+                
+                if (url && url.startsWith('intent://')) {
+                  console.log('[OAuthWebView] window.location 변경 감지:', url);
+                  const paywebUrlMatch = url.match(/payweb_url=([^&]+)/);
+                  const urlMatch = url.match(/url=([^&#]+)/);
+                  
+                  if (paywebUrlMatch || urlMatch) {
+                    const actualUrl = paywebUrlMatch 
+                      ? decodeURIComponent(paywebUrlMatch[1])
+                      : urlMatch 
+                      ? decodeURIComponent(urlMatch[1])
+                      : null;
+                    
+                    if (actualUrl && window.ReactNativeWebView) {
+                      window.ReactNativeWebView.postMessage(JSON.stringify({
+                        type: 'PAYMENT_REDIRECT',
+                        url: actualUrl
+                      }));
+                      return;
+                    }
+                  }
+                }
+                originalLocation.href = url;
+              }
+            });
+          })();
+          true;
+        ` : `
           // 모든 페이지에서 OAuth 성공 페이지를 감지하고 토큰 추출
           (function() {
             const checkForTokens = () => {
