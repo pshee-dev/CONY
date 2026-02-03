@@ -34,7 +34,7 @@ public class JwtProvider {
     private final UserRepository userRepository;
 
     // 유효 기간 설정 (밀리초 단위)
-    private static final long accessTokenExpiration = 3600000;
+    private static final long accessTokenExpiration = 86400000; 
     private static final long refreshTokenExpiration = 1209600000;
 
     @PostConstruct
