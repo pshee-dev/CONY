@@ -1,5 +1,5 @@
 import React, { useState, useEffect } from 'react';
-import { View, StyleSheet, Image, TouchableOpacity, TextInput } from 'react-native';
+import styled from 'styled-components/native';
 import { COLORS } from '@/constants/colors';
 import { StyledText } from '@/utils/StyledText';
 import AutoSellInfo from './atomic/AutoSellInfo';
@@ -10,97 +10,108 @@ import { getMyRooms } from '@/api/room/roomApi';
 import DatePicker from '@/components/common/atomic/DatePicker';
 import { Svg, Path } from 'react-native-svg';
 
-const styles = StyleSheet.create({
-  container: {
-    marginVertical: 20,
-    width: '80%',
-    maxWidth: 500,
-    backgroundColor: COLORS.white,
-    borderRadius: 10,
-    padding: 20,
-    gap: 24,
-    shadowColor: '#000',
-    shadowOffset: {
-      width: 0,
-      height: 4,
-    },
-    shadowOpacity: 0.15,
-    shadowRadius: 10,
-    elevation: 5,
-  },
-  imageSection: {
-    alignItems: 'center',
-    justifyContent: 'center',
-  },
-  imageCard: {
-    width: 180,
-    height: 180,
-    borderRadius: 10,
-    justifyContent: 'center',
-    alignItems: 'center',
-    overflow: 'hidden',
-    position: 'relative',
-    backgroundColor: COLORS.background.lightGray,
-  },
-  productImage: {
-    width: '100%',
-    height: '100%',
-    resizeMode: 'cover',
-  },
-  editButton: {
-    position: 'absolute',
-    top: 8,
-    right: 8,
-    width: 36,
-    height: 36,
-    borderRadius: 18,
-    backgroundColor: COLORS.white,
-    alignItems: 'center',
-    justifyContent: 'center',
-    zIndex: 10,
-    shadowColor: '#000',
-    shadowOffset: {
-      width: 0,
-      height: 2,
-    },
-    shadowOpacity: 0.15,
-    shadowRadius: 8,
-    elevation: 3,
-  },
-  formSection: {
-    gap: 20,
-  },
-  formField: {
-    width: '100%',
-    gap: 8,
-  },
-  input: {
-    paddingVertical: 12,
-    paddingHorizontal: 16,
-    borderWidth: 1,
-    borderColor: COLORS.background.lightGray,
-    borderRadius: 8,
-    fontSize: 14,
-    fontWeight: '400',
-    color: COLORS.text.primary,
-    backgroundColor: COLORS.white,
-  },
-  buttonGroup: {
-    flexDirection: 'row',
-    gap: 8,
-  },
-  typeButton: (isSelected: boolean) => ({
-    flex: 1,
-    paddingVertical: 12,
-    paddingHorizontal: 16,
-    borderWidth: 1,
-    borderColor: isSelected ? COLORS.primary : COLORS.background.lightGray,
-    borderRadius: 8,
-    backgroundColor: isSelected ? COLORS.primary : COLORS.white,
-    alignItems: 'center',
-    justifyContent: 'center',
-  }),
-});
+const Container = styled.View`
+  width: 80%;
+  max-width: 500px;
+  background-color: ${COLORS.white};
+  border-radius: 10px;
+  padding: 20px;
+  gap: 24px;
+  shadow-color: #000;
+  shadow-offset: 0px 4px;
+  shadow-opacity: 0.15;
+  shadow-radius: 10px;
+  elevation: 5;
+`;
+
+const ImageSection = styled.View`
+  align-items: center;
+  justify-content: center;
+`;
+
+const ImageCard = styled.View`
+  width: 180px;
+  height: 180px;
+  border-radius: 10px;
+  justify-content: center;
+  align-items: center;
+  overflow: hidden;
+  position: relative;
+  background-color: ${COLORS.background.lightGray};
+`;
+
+const ProductImage = styled.Image`
+  width: 100%;
+  height: 100%;
+  resize-mode: cover;
+`;
+
+const EditButton = styled.TouchableOpacity`
+  position: absolute;
+  top: 8px;
+  right: 8px;
+  width: 36px;
+  height: 36px;
+  border-radius: 18px;
+  background-color: ${COLORS.white};
+  align-items: center;
+  justify-content: center;
+  z-index: 10;
+  shadow-color: #000;
+  shadow-offset: 0px 2px;
+  shadow-opacity: 0.15;
+  shadow-radius: 8px;
+  elevation: 3;
+`;
+
+const FormSection = styled.View`
+  gap: 20px;
+`;
+
+const FormField = styled.View`
+  width: 100%;
+  gap: 8px;
+`;
+
+const Input = styled.TextInput`
+  padding-vertical: 12px;
+  padding-horizontal: 16px;
+  border-width: 1px;
+  border-color: ${COLORS.background.lightGray};
+  border-radius: 8px;
+  font-size: 14px;
+  font-weight: 400;
+  color: ${COLORS.text.primary};
+  background-color: ${COLORS.white};
+`;
+
+const ButtonGroup = styled.View`
+  flex-direction: row;
+  gap: 8px;
+`;
+
+const TypeButton = styled.TouchableOpacity<{ $isSelected: boolean }>`
+  flex: 1;
+  padding-vertical: 12px;
+  padding-horizontal: 16px;
+  border-width: 1px;
+  border-color: ${props => props.$isSelected ? COLORS.primary : COLORS.background.lightGray};
+  border-radius: 8px;
+  background-color: ${props => props.$isSelected ? COLORS.primary : COLORS.white};
+  align-items: center;
+  justify-content: center;
+`;
+
+const EmptyImageContainer = styled.View`
+  flex: 1;
+  justify-content: center;
+  align-items: center;
+`;
+
+const LoadingContainer = styled.View`
+  padding: 20px;
+  align-items: center;
+`;
 
 const EditIcon = () => (
   <Svg width={18} height={18} viewBox="0 0 24 24" fill="none" stroke={COLORS.text.primary} strokeWidth={2}>
@@ -296,116 +307,140 @@ const InfoModifyCard = ({
   // Room이 없을 때 기본 폴더 표시
   if (loadingRooms) {
     return (
-      <View style={styles.container}>
-        <View style={styles.imageSection}>
-          <View style={styles.imageCard}>
+      <Container>
+        <ImageSection>
+          <ImageCard>
             {localImageUrl ? (
-              <Image source={{ uri: localImageUrl }} style={styles.productImage} />
+              <ProductImage source={{ uri: localImageUrl }} />
             ) : (
-              <View style={{ flex: 1, justifyContent: 'center', alignItems: 'center' }}>
+              <EmptyImageContainer>
                 <StyledText fontSize={12} fontWeight={400} color={COLORS.text.secondary}>
                   이미지 없음
                 </StyledText>
-              </View>
+              </EmptyImageContainer>
             )}
-            <TouchableOpacity style={styles.editButton} onPress={onImageEdit}>
+            <EditButton onPress={onImageEdit}>
               <EditIcon />
-            </TouchableOpacity>
-          </View>
-        </View>
-        <View style={{ padding: 20, alignItems: 'center' }}>
+            </EditButton>
+          </ImageCard>
+        </ImageSection>
+        <LoadingContainer>
           <StyledText fontSize={14} fontWeight={400} color={COLORS.text.secondary}>
             폴더 목록 로딩 중...
           </StyledText>
-        </View>
-      </View>
+        </LoadingContainer>
+      </Container>
     );
   }
 
   return (
-    <View style={styles.container}>
-      <View style={styles.imageSection}>
-        <View style={styles.imageCard}>
+    <Container>
+      <ImageSection>
+        <ImageCard>
           {localImageUrl ? (
-            <Image source={{ uri: localImageUrl }} style={styles.productImage} />
+            <ProductImage source={{ uri: localImageUrl }} />
           ) : (
-            <View style={{ flex: 1, justifyContent: 'center', alignItems: 'center' }}>
+            <EmptyImageContainer>
               <StyledText fontSize={12} fontWeight={400} color={COLORS.text.secondary}>
                 이미지 없음
               </StyledText>
-            </View>
+            </EmptyImageContainer>
           )}
-          <TouchableOpacity style={styles.editButton} onPress={onImageEdit}>
+          <EditButton onPress={onImageEdit}>
             <EditIcon />
-          </TouchableOpacity>
-        </View>
-      </View>
+          </EditButton>
+        </ImageCard>
+      </ImageSection>
       <FolderSelector 
         folders={folders} 
         selectedFolderId={selectedFolderId} 
         onSelect={handleFolderSelect}
         onRoomCreated={fetchRooms}
       />
-      <View style={styles.formSection}>
-        <View style={styles.formField}>
+      <FormSection>
+        <FormField>
           <StyledText fontSize={14} fontWeight={600} color={COLORS.text.primary}>
             기프티콘 명
           </StyledText>
-          <TextInput
-            style={styles.input}
+          <Input
             value={localGiftCardName}
             onChangeText={handleGiftCardNameChange}
             placeholder="기프티콘 명을 입력하세요"
             placeholderTextColor={COLORS.text.secondary}
           />
-        </View>
+        </FormField>
 
-        <View style={styles.formField}>
+        <FormField>
           <StyledText fontSize={14} fontWeight={600} color={COLORS.text.primary}>
             바코드
           </StyledText>
-          <TextInput
-            style={styles.input}
+          <Input
             value={localBarcode}
             onChangeText={handleBarcodeChange}
             placeholder="바코드를 입력하세요"
             placeholderTextColor={COLORS.text.secondary}
           />
-        </View>
+        </FormField>
 
-        <View style={styles.formField}>
+        <FormField>
           <StyledText fontSize={14} fontWeight={600} color={COLORS.text.primary}>
             사용처
           </StyledText>
-          <TextInput
-            style={styles.input}
+          <Input
             value={localStore}
             onChangeText={handleStoreChange}
             placeholder="사용처를 입력하세요"
             placeholderTextColor={COLORS.text.secondary}
           />
-        </View>
+        </FormField>
 
-        <View style={styles.formField}>
+        <FormField>
           <StyledText fontSize={14} fontWeight={600} color={COLORS.text.primary}>
             카테고리
           </StyledText>
-          <TextInput
-            style={styles.input}
-            value={localCategoryName}
-            onChangeText={handleCategoryNameChange}
-            placeholder="카테고리를 입력하세요 (예: 카페, 음식점 등)"
-            placeholderTextColor={COLORS.text.secondary}
-          />
-        </View>
+          <ButtonGroup>
+            <TypeButton
+              $isSelected={localCategoryName === '카페'}
+              onPress={() => {
+                const newCategory = '카페';
+                setLocalCategoryName(newCategory);
+                onCategoryNameChange?.(newCategory);
+              }}
+            >
+              <StyledText
+                fontSize={14}
+                fontWeight={600}
+                color={localCategoryName === '카페' ? COLORS.white : COLORS.text.primary}
+              >
+                카페
+              </StyledText>
+            </TypeButton>
+            <TypeButton
+              $isSelected={localCategoryName === '편의점'}
+              onPress={() => {
+                const newCategory = '편의점';
+                setLocalCategoryName(newCategory);
+                onCategoryNameChange?.(newCategory);
+              }}
+            >
+              <StyledText
+                fontSize={14}
+                fontWeight={600}
+                color={localCategoryName === '편의점' ? COLORS.white : COLORS.text.primary}
+              >
+                편의점
+              </StyledText>
+            </TypeButton>
+          </ButtonGroup>
+        </FormField>
 
-        <View style={styles.formField}>
+        <FormField>
           <StyledText fontSize={14} fontWeight={600} color={COLORS.text.primary}>
             권종
           </StyledText>
-          <View style={styles.buttonGroup}>
-            <TouchableOpacity
-              style={styles.typeButton(localType === 'product')}
+          <ButtonGroup>
+            <TypeButton
+              $isSelected={localType === 'product'}
               onPress={() => handleTypeChange('product')}
             >
               <StyledText
@@ -415,9 +450,9 @@ const InfoModifyCard = ({
               >
                 물품 교환형
               </StyledText>
-            </TouchableOpacity>
-            <TouchableOpacity
-              style={styles.typeButton(localType === 'amount')}
+            </TypeButton>
+            <TypeButton
+              $isSelected={localType === 'amount'}
               onPress={() => handleTypeChange('amount')}
             >
               <StyledText
@@ -427,25 +462,24 @@ const InfoModifyCard = ({
               >
                 금액형
               </StyledText>
-            </TouchableOpacity>
-          </View>
-        </View>
+            </TypeButton>
+          </ButtonGroup>
+        </FormField>
 
-        <View style={styles.formField}>
+        <FormField>
           <StyledText fontSize={14} fontWeight={600} color={COLORS.text.primary}>
             가격
           </StyledText>
-          <TextInput
-            style={styles.input}
+          <Input
             value={formatPrice(localPrice)}
             onChangeText={handlePriceChange}
             placeholder="가격을 입력하세요"
             keyboardType="numeric"
             placeholderTextColor={COLORS.text.secondary}
           />
-        </View>
+        </FormField>
 
-        <View style={styles.formField}>
+        <FormField>
           <StyledText fontSize={14} fontWeight={600} color={COLORS.text.primary}>
             유효기간
           </StyledText>
@@ -455,7 +489,7 @@ const InfoModifyCard = ({
             minimumDate={new Date()}
             placeholder="날짜를 선택하세요"
           />
-        </View>
+        </FormField>
 
         <AutoSellInfo
           isAutoSellEnabled={isAutoSellEnabled}
@@ -465,8 +499,8 @@ const InfoModifyCard = ({
           onSaleDateChange={onSaleDateChange}
           onSaleAmountChange={onSaleAmountChange}
         />
-      </View>
-    </View>
+      </FormSection>
+    </Container>
   );
 };
 

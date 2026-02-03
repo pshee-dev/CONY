@@ -16,7 +16,7 @@ import { RoomResponseDto } from '@/types/room/room';
 import RoomDetailModal from '@/components/couponBox/RoomDetailModal';
 
 const StyledScrollView = styled.ScrollView`
-  margin-top: 5%;
+  margin-top: 10%;
   flex: 1;
 `;
 

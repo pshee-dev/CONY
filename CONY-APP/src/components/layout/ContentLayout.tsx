@@ -19,7 +19,7 @@ const HeaderSection = styled.View`
 
 const ContentSection = styled.ScrollView.attrs({
   contentContainerStyle: {
-    paddingTop: '10%',
+    paddingTop: '5%',
     paddingBottom: '5%',
   },
 })`
