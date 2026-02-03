@@ -28,7 +28,8 @@ import OAuthWebView from './src/page/auth/OAuthWebView';
 import AlertPage from './src/page/mypage/AlertPage';
 import MySalesPage from './src/page/sale/MySalesPage';
 import { COLORS } from './src/constants/colors';
-import { initializeFCM, setupFCMTokenRefresh } from './src/services/fcmService';
+import { initializeFCM, setupFCMTokenRefresh, setupForegroundMessageHandler } from './src/services/fcmService';
+import notifee, { AndroidImportance } from '@notifee/react-native';
 
 const Stack = createStackNavigator();
 
@@ -148,6 +149,33 @@ function App() {
       try {
         // FCM 토큰 새로고침 리스너 설정
         setupFCMTokenRefresh();
+        
+        // 포그라운드 메시지 핸들러 설정 (앱이 열려있을 때 알림 표시)
+        setupForegroundMessageHandler(async (remoteMessage) => {
+          console.log('[App] 포그라운드 알림 수신:', remoteMessage);
+          
+          // Android 알림 채널 생성
+          if (Platform.OS === 'android') {
+            const channelId = await notifee.createChannel({
+              id: 'default',
+              name: 'Default Channel',
+              importance: AndroidImportance.HIGH,
+            });
+
+            // 포그라운드 알림 표시
+            await notifee.displayNotification({
+              title: remoteMessage.notification?.title || '알림',
+              body: remoteMessage.notification?.body || '',
+              android: {
+                channelId,
+                importance: AndroidImportance.HIGH,
+                pressAction: {
+                  id: 'default',
+                },
+              },
+            });
+          }
+        });
         
         // FCM 초기화 및 토큰 받기
         setTimeout(async () => {

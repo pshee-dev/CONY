@@ -1,60 +1,82 @@
 import React from 'react';
-import { View, StyleSheet, TouchableOpacity, Image, Alert } from 'react-native';
+import { Image, Alert } from 'react-native';
+import styled from 'styled-components/native';
 import { COLORS } from '@/constants/colors';
 import { StyledText } from '@/utils/StyledText';
 import { Svg, Path, Rect } from 'react-native-svg';
-import * as Clipboard from '@react-native-clipboard/clipboard';
+import Clipboard from '@react-native-clipboard/clipboard';
 
-const styles = StyleSheet.create({
-  container: {
-    width: '90%',
-    backgroundColor: COLORS.white,
-    borderRadius: 12,
-    paddingVertical: 10,
-    paddingHorizontal: 20,
-    flexDirection: 'row',
-    alignItems: 'center',
-    justifyContent: 'space-between',
-    shadowColor: '#000',
-    shadowOffset: {
-      width: 0,
-      height: 2,
-    },
-    shadowOpacity: 0.08,
-    shadowRadius: 8,
-    elevation: 3,
-  },
-  section: {
-    flexDirection: 'row',
-    alignItems: 'center',
-    gap: 12,
-  },
-  iconGroup: {
-    flexDirection: 'row',
-    alignItems: 'center',
-    position: 'relative',
-  },
-  profileIcon: (index: number) => ({
-    width: 24,
-    height: 24,
-    borderRadius: 12,
-    backgroundColor: 'gray',
-    borderWidth: 2,
-    borderColor: COLORS.white,
-    marginLeft: index > 0 ? -8 : 0,
-    zIndex: 3 - index,
-  }),
-  iconButton: {
-    padding: 4,
-    alignItems: 'center',
-    justifyContent: 'center',
-  },
-  codeText: {
-    flexDirection: 'row',
-    alignItems: 'center',
-    gap: 8,
-  },
-});
+const Container = styled.View`
+  width: 90%;
+  background-color: ${COLORS.white};
+  border-radius: 12px;
+  padding-vertical: 10px;
+  padding-horizontal: 20px;
+  flex-direction: row;
+  align-items: space-between;
+  justify-content: space-between;
+  shadow-color: #000;
+  shadow-offset: 0px 2px;
+  shadow-opacity: 0.08;
+  shadow-radius: 8px;
+  elevation: 3;
+`;
+
+const Section = styled.View`
+  flex-direction: row;
+  align-items: center;
+  gap: 15px;
+  max-width: 55%;
+`;
+
+const SectionTouchable = styled.TouchableOpacity`
+  flex-direction: row;
+  align-items: center;
+  gap: 15px;
+`;
+
+const IconGroup = styled.View`
+  flex-direction: row;
+  align-items: center;
+  position: relative;
+`;
+
+const ProfileIcon = styled.View<{ index: number }>`
+  width: 24px;
+  height: 24px;
+  border-radius: 12px;
+  background-color: gray;
+  border-width: 2px;
+  border-color: ${COLORS.white};
+  margin-left: ${(props) => (props.index > 0 ? '-8px' : '0px')};
+  z-index: ${(props) => 3 - props.index};
+`;
+
+const IconButton = styled.TouchableOpacity`
+  padding: 4px;
+  align-items: center;
+  justify-content: center;
+`;
+
+const CodeText = styled.View`
+  flex-direction: row;
+  align-items: flex-end;
+  justify-content: flex-end;
+  gap: 12px;
+`;
+
+const CodeTouchable = styled.TouchableOpacity`
+  flex-direction: row;
+  align-items: center;
+  gap: 15px;
+  flex: 1;
+`;
+
+const ProfileImage = styled.Image`
+  width: 100%;
+  height: 100%;
+  border-radius: 12px;
+`;
 
 const EditIcon = () => (
   <Svg width={20} height={20} viewBox="0 0 24 24" fill="none" stroke={COLORS.text.primary} strokeWidth={2}>
@@ -109,54 +131,49 @@ const ShareCoupon = ({
   ];
 
   return (
-    <View style={styles.container}>
-      <TouchableOpacity style={styles.section} onPress={onShareClick}>
+    <Container>
+      <SectionTouchable onPress={onShareClick}>
         <StyledText fontSize={16} fontWeight={600} color={COLORS.primary}>
           공유
         </StyledText>
-        <View style={styles.iconGroup}>
+        <IconGroup>
           {profileIcons.slice(0, displayCount).map((profile, index) => (
-            <View key={index} style={styles.profileIcon(index)}>
-              <Image source={{ uri: profile }} style={{ width: '100%', height: '100%', borderRadius: 12 }} />
-            </View>
+            <ProfileIcon key={index} index={index}>
+              <ProfileImage source={{ uri: profile }} />
+            </ProfileIcon>
           ))}
-        </View>
-        <TouchableOpacity
-          style={styles.iconButton}
+        </IconGroup>
+        <IconButton
           onPress={(e) => {
             e.stopPropagation();
             onEditClick?.();
           }}
         >
           <EditIcon />
-        </TouchableOpacity>
-      </TouchableOpacity>
+        </IconButton>
+      </SectionTouchable>
 
-      <View style={styles.section}>
-        <TouchableOpacity 
-          style={{ flexDirection: 'row', alignItems: 'center', gap: 12, flex: 1 }}
+      <Section>
+        <CodeTouchable 
           onPress={handleCopy}
           disabled={!invitationCode}
         >
-          <StyledText fontSize={14} fontWeight={400} color={COLORS.text.secondary}>
+          <StyledText fontSize={12} fontWeight={400} color={COLORS.text.secondary}>
             초대 코드
           </StyledText>
-          <View style={styles.codeText}>
+          <CodeText>
             <StyledText fontSize={16} fontWeight={700} color={invitationCode ? COLORS.text.primary : COLORS.text.secondary}>
               {invitationCode || '코드 없음'}
             </StyledText>
-          </View>
-        </TouchableOpacity>
+          </CodeText>
+        </CodeTouchable>
         {invitationCode && (
-          <TouchableOpacity
-            style={styles.iconButton}
-            onPress={handleCopy}
-          >
+          <IconButton onPress={handleCopy}>
             <CopyIcon />
-          </TouchableOpacity>
+          </IconButton>
         )}
-      </View>
-    </View>
+      </Section>
+    </Container>
   );
 };
 

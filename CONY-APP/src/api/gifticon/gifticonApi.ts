@@ -493,6 +493,20 @@ export const updateUseLog = async (
 };
 
 /**
+ * 기프티콘 삭제
+ */
+export const deleteGifticon = async (
+  gifticonId: number
+): Promise<void> => {
+  const response = await apiCall<void>(
+    API_ENDPOINTS.GIFTCON_DETAIL(gifticonId),
+    {
+      method: 'DELETE',
+    }
+  );
+};
+
+/**
  * 기프티콘 사용 취소
  */
 export const cancelUseGifticon = async (
