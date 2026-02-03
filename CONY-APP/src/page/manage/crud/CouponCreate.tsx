@@ -1,10 +1,10 @@
 import React, { useState, useRef, useEffect } from 'react';
-import { View, StyleSheet, ScrollView, TouchableOpacity, Alert, BackHandler, Dimensions, Platform, PermissionsAndroid } from 'react-native';
+import { ScrollView, Alert, BackHandler, Dimensions, Platform, PermissionsAndroid } from 'react-native';
+import styled from 'styled-components/native';
 import { useNavigation } from '@react-navigation/native';
-import { launchImageLibrary, ImagePickerResponse, MediaType } from 'react-native-image-picker';
 import ImagePicker from 'react-native-image-crop-picker';
 import InfoModifyCard from '@/components/InfoModify/InfoModifyCard';
-import { GifticonDetailResponseDto, GifticonRegisterRequestDto, GifticonType } from '@/types/gifticon/gifticon';
+import { GifticonRegisterRequestDto, GifticonType } from '@/types/gifticon/gifticon';
 import { COLORS } from '@/constants/colors';
 import { DefaultButton } from '@/components/common/atomic/Button';
 import ContentLayout from '@/components/layout/ContentLayout';
@@ -19,85 +19,80 @@ const CARD_WIDTH = SCREEN_WIDTH * 0.9; // 90% 너비
 const CARD_SPACING = 30;
 const SLIDE_WIDTH = CARD_WIDTH + CARD_SPACING;
 
-const styles = StyleSheet.create({
-  container: {
-    alignItems: 'center',
-    justifyContent: 'center',
-    width: '100%',
-    paddingBottom: 32,
-    paddingTop: 20,
-    minHeight: 450,
-    position: 'relative',
-  },
-  carouselContainer: {
-    width: '100%',
-    paddingVertical: 30,
-  },
-  carouselContent: {
-    paddingHorizontal: (SCREEN_WIDTH - CARD_WIDTH) / 2,
-  },
-  cardWrapper: {
-    position: 'relative',
-    width: CARD_WIDTH,
-    marginRight: CARD_SPACING,
-    alignItems: 'center',
-  },
-  deleteButton: {
-    position: 'absolute',
-    top: 10,
-    right: '8%',
-    width: 32,
-    height: 32,
-    borderRadius: 16,
-    backgroundColor: COLORS.background.lightGray,
-    alignItems: 'center',
-    justifyContent: 'center',
-    zIndex: 10,
-    shadowColor: '#000',
-    shadowOffset: {
-      width: 0,
-      height: 2,
-    },
-    shadowOpacity: 0.1,
-    shadowRadius: 6,
-    elevation: 3,
-  },
-  pagination: {
-    flexDirection: 'row',
-    justifyContent: 'center',
-    alignItems: 'center',
-    marginTop: 0,
-    marginBottom: 10,
-    gap: 8,
-  },
-  paginationDot: {
-    width: 8,
-    height: 8,
-    borderRadius: 4,
-  },
-  addButtonWrapper: {
-    width: '100%',
-    marginBottom: 16,
-    alignItems: 'center',
-    justifyContent: 'center',
-  },
-  addButton: {
-    borderRadius: 8,
-    paddingVertical: 12,
-    paddingHorizontal: 24,
-    alignItems: 'center',
-    justifyContent: 'center',
-    backgroundColor: 'transparent',
-  },
-  buttonContainer: {
-    flexDirection: 'column',
-    alignItems: 'center',
-    gap: 16,
-    width: '60%',
-    margin: 20,
-    marginBottom: 60,
-  },
-});
+const Container = styled.View`
+  align-items: center;
+  justify-content: center;
+  width: 100%;
+  padding-bottom: 20px;
+  position: relative;
+`;
+
+
+const CardWrapper = styled.View`
+  position: relative;
+  width: ${CARD_WIDTH}px;
+  margin-right: ${CARD_SPACING}px;
+  align-items: center;
+`;
+
+const DeleteButton = styled.TouchableOpacity`
+  position: absolute;
+  top: 10px;
+  right: 8%;
+  width: 32px;
+  height: 32px;
+  border-radius: 16px;
+  background-color: ${COLORS.background.lightGray};
+  align-items: center;
+  justify-content: center;
+  z-index: 10;
+  shadow-color: #000;
+  shadow-offset: 0px 2px;
+  shadow-opacity: 0.1;
+  shadow-radius: 6px;
+  elevation: 3;
+`;
+
+const Pagination = styled.View`
+  flex-direction: row;
+  justify-content: center;
+  align-items: center;
+  margin-top: 0px;
+  margin-bottom: 10px;
+  gap: 8px;
+`;
+
+const PaginationDot = styled.View<{ $isActive: boolean }>`
+  width: 8px;
+  height: 8px;
+  border-radius: 4px;
+  background-color: ${props => props.$isActive ? COLORS.primary : COLORS.text.secondary};
+`;
+
+const AddButtonWrapper = styled.View`
+  width: 100%;
+  margin-bottom: 16px;
+  align-items: center;
+  justify-content: center;
+`;
+
+const AddButton = styled.TouchableOpacity`
+  border-radius: 8px;
+  padding-vertical: 12px;
+  padding-horizontal: 24px;
+  align-items: center;
+  justify-content: center;
+  background-color: transparent;
+`;
+
+const ButtonContainer = styled.View`
+  flex-direction: column;
+  align-items: center;
+  gap: 16px;
+  width: 60%;
+  margin: 20px;
+  margin-bottom: 60px;
+`;
 
 const CloseIcon = () => (
   <Svg width={16} height={16} viewBox="0 0 24 24" fill="none" stroke={COLORS.text.primary} strokeWidth={2.5}>
@@ -211,7 +206,7 @@ const CouponCreate = () => {
         // Android 13 (API 33) 이상에서는 READ_MEDIA_IMAGES 사용
         // Android 12 이하에서는 READ_EXTERNAL_STORAGE 사용
         const androidVersion = Platform.Version;
-        let permission: string;
+        let permission: any;
         
         if (androidVersion >= 33) {
           permission = PermissionsAndroid.PERMISSIONS.READ_MEDIA_IMAGES;
@@ -220,14 +215,14 @@ const CouponCreate = () => {
         }
 
         // 이미 권한이 있는지 확인
-        const checkResult = await PermissionsAndroid.check(permission);
+        const checkResult = await PermissionsAndroid.check(permission as any);
         if (checkResult) {
           return true;
         }
 
         // 권한 요청
         const granted = await PermissionsAndroid.request(
-          permission,
+          permission as any,
           {
             title: '이미지 접근 권한',
             message: '이미지를 선택하려면 갤러리 접근 권한이 필요합니다.',
@@ -543,22 +538,17 @@ const CouponCreate = () => {
   return (
     <ContentLayout headerType="back" headerTitle="쿠폰 등록" onBack={handleBackWithAlert}>
       <ScrollView showsVerticalScrollIndicator={false}>
-        <View style={styles.container}>
+        <Container>
           {/* Pagination */}
           {coupons.length > 1 && (
-            <View style={styles.pagination}>
+            <Pagination>
               {coupons.map((_, index) => (
-                <View
+                <PaginationDot
                   key={index}
-                  style={[
-                    styles.paginationDot,
-                    {
-                      backgroundColor: index === currentIndex ? COLORS.primary : COLORS.text.secondary,
-                    },
-                  ]}
+                  $isActive={index === currentIndex}
                 />
               ))}
-            </View>
+            </Pagination>
           )}
 
           {/* Horizontal Carousel */}
@@ -571,18 +561,17 @@ const CouponCreate = () => {
             decelerationRate="fast"
             onScroll={handleScroll}
             scrollEventThrottle={16}
-            contentContainerStyle={styles.carouselContent}
-            style={styles.carouselContainer}
+            contentContainerStyle={{ paddingHorizontal: (SCREEN_WIDTH - CARD_WIDTH) / 2 }}
+            style={{ width: '100%', paddingVertical: 30 }}
           >
             {coupons.map((coupon) => (
-              <View key={coupon.id} style={styles.cardWrapper}>
+              <CardWrapper key={coupon.id}>
                 {coupons.length > 1 && (
-                  <TouchableOpacity
-                    style={styles.deleteButton}
+                  <DeleteButton
                     onPress={() => handleDeleteCoupon(coupon.id)}
                   >
                     <CloseIcon />
-                  </TouchableOpacity>
+                  </DeleteButton>
                 )}
                 <InfoModifyCard
                   imageUrl={coupon.imageUrl}
@@ -608,24 +597,24 @@ const CouponCreate = () => {
                   onSaleAmountChange={(amount) => updateCoupon(coupon.id, 'plannedSalePrice', amount)}
                   onRoomSelect={(roomId) => updateCoupon(coupon.id, 'roomId', roomId)}
                 />
-              </View>
+              </CardWrapper>
             ))}
           </ScrollView>
 
           {/* Add Button */}
-          <View style={styles.addButtonWrapper}>
-            <TouchableOpacity style={styles.addButton} onPress={handleAddCoupon}>
+          <AddButtonWrapper>
+            <AddButton onPress={handleAddCoupon}>
               <StyledText fontSize={14} fontWeight={600} color={COLORS.background.gray}>
                 쿠폰 더 등록하기
               </StyledText>
-            </TouchableOpacity>
-          </View>
+            </AddButton>
+          </AddButtonWrapper>
 
           {/* Register Button */}
-          <View style={styles.buttonContainer}>
+          <ButtonContainer>
             <DefaultButton onPress={handleRegister}>쿠폰 등록</DefaultButton>
-          </View>
-        </View>
+          </ButtonContainer>
+        </Container>
       </ScrollView>
     </ContentLayout>
   );

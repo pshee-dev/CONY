@@ -17,7 +17,7 @@ const cardWidth = (screenWidth - 60) / 2; // 화면 너비에서 패딩과 gap �
 
 const styles = StyleSheet.create({
   container: {
-    paddingVertical: '5%',
+    paddingVertical: '10%',
     gap: 20,
   },
   couponContainer: {
