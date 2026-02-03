@@ -191,7 +191,6 @@ const InfoDetailCard = ({ coupon, barcodeNumber, onEdit, onDelete }: InfoDetailC
             }}
             resizeMode="cover"
             onError={(error: any) => {
-              console.warn('[InfoDetailCard] 이미지 로딩 실패');
               console.warn('[InfoDetailCard] URL:', imageUri);
               console.warn('[InfoDetailCard] 에러 객체:', error);
               if (error?.nativeEvent) {
