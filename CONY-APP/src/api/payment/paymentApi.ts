@@ -47,13 +47,17 @@ async function apiCall<T>(
       let errorMessage = `HTTP ${response.status}: ${response.statusText}`;
       try {
         const errorText = await response.text();
+        console.log(`[paymentApi] 에러 응답 (${response.status}):`, errorText);
         if (errorText) {
           try {
             const errorJson = JSON.parse(errorText);
+            console.log('[paymentApi] 에러 응답 JSON:', errorJson);
             if (errorJson.message) {
               errorMessage = errorJson.message;
             } else if (errorJson.error) {
               errorMessage = errorJson.error;
+            } else if (errorJson.data?.message) {
+              errorMessage = errorJson.data.message;
             }
           } catch {
             if (errorText.length < 200) {
@@ -61,7 +65,8 @@ async function apiCall<T>(
             }
           }
         }
-      } catch {
+      } catch (e) {
+        console.error('[paymentApi] 에러 응답 파싱 실패:', e);
         // 텍스트 파싱 실패 시 기본 메시지 사용
       }
       throw new Error(errorMessage);
@@ -103,14 +108,25 @@ async function apiCall<T>(
 export const readyPayment = async (
   request: PaymentReadyRequest
 ): Promise<KakaoPayReadyResponse> => {
-  const response = await apiCall<KakaoPayReadyResponse>(
-    API_ENDPOINTS.PAYMENT_READY,
-    {
-      method: 'POST',
-      body: JSON.stringify(request),
-    }
-  );
-  return response.data;
+  console.log('[paymentApi] 결제 준비 요청 데이터:', JSON.stringify(request));
+  try {
+    const response = await apiCall<KakaoPayReadyResponse>(
+      API_ENDPOINTS.PAYMENT_READY,
+      {
+        method: 'POST',
+        body: JSON.stringify(request),
+      }
+    );
+    console.log('[paymentApi] 결제 준비 성공:', response);
+    return response.data;
+  } catch (error: any) {
+    console.error('[paymentApi] 결제 준비 실패 상세:', {
+      message: error.message,
+      stack: error.stack,
+      request: request,
+    });
+    throw error;
+  }
 };
 
 /**

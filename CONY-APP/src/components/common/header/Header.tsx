@@ -28,8 +28,7 @@ const Container = styled.View<{ $type: 'default' | 'main' | 'back'; $scrollTop: 
     }
 
     // 스크롤에 따라 opacity 계산 (0 ~ 100px 스크롤 시 0 ~ 1)
-    const opacity = Math.min(props.$scrollTop / 10, 1);
-
+    const opacity = Math.min(props.$scrollTop / 5, 1);
     return `rgba(245, 245, 245, ${opacity})`;
   }};
   
@@ -130,8 +129,10 @@ const Header = ({
     }
   };
 
-  // 스크롤에 따라 텍스트 및 아이콘 색상 계산
-  const iconColor = scrollTop > 50 ? COLORS.text.primary : COLORS.white;
+  // 스크롤에 따라 아이콘 색상 계산 (0~100px 스크롤 시 화이트에서 블랙으로)
+  const iconProgress = Math.min(scrollTop / 5, 1);
+  const iconRgbValue = Math.round(255 * (1 - iconProgress));
+  const iconColor = `rgb(${iconRgbValue}, ${iconRgbValue}, ${iconRgbValue})`;
 
   if (type === 'back') {
     return (
@@ -159,8 +160,10 @@ const Header = ({
     (navigation as any).navigate('MainPage');
   };
 
-  // 스크롤에 따라 텍스트 색상 계산
-  const textColor = scrollTop > 50 ? COLORS.text.primary : COLORS.white;
+  // 스크롤에 따라 텍스트 색상 계산 (0~100px 스크롤 시 화이트에서 블랙으로)
+  const progress = Math.min(scrollTop / 100, 1); // 0~1 사이의 진행률
+  const rgbValue = Math.round(255 * (1 - progress)); // 255(화이트)에서 0(블랙)으로
+  const textColor = `rgb(${rgbValue}, ${rgbValue}, ${rgbValue})`;
 
   
   if (type === 'default') {

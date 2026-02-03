@@ -116,7 +116,7 @@ const PaymentDetail = () => {
               onPress: async () => {
                 try {
                   // 카카오페이 결제 준비
-                  const paymentResponse = await readyPayment({ amount: chargeAmount });
+                  const paymentResponse = await readyPayment({ amount: Math.floor(chargeAmount) });
                   
                   // WebView로 카카오페이 결제 페이지 열기
                   (navigation as any).navigate('OAuthWebView', {
@@ -170,7 +170,7 @@ const PaymentDetail = () => {
               text: '충전하기',
               onPress: async () => {
                 try {
-                  const paymentResponse = await readyPayment({ amount: chargeAmount });
+                  const paymentResponse = await readyPayment({ amount: Math.floor(chargeAmount) });
                   (navigation as any).navigate('OAuthWebView', {
                     url: paymentResponse.next_redirect_mobile_url || paymentResponse.next_redirect_app_url,
                     provider: 'kakao',
