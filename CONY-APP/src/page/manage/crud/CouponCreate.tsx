@@ -1,7 +1,7 @@
 import React, { useState, useRef, useEffect } from 'react';
-import { ScrollView, Alert, BackHandler, Dimensions, Platform, PermissionsAndroid } from 'react-native';
+import { View, ScrollView, Alert, BackHandler, Dimensions, Platform, PermissionsAndroid, ActivityIndicator } from 'react-native';
 import styled from 'styled-components/native';
-import { useNavigation } from '@react-navigation/native';
+import { useNavigation, useRoute } from '@react-navigation/native';
 import ImagePicker from 'react-native-image-crop-picker';
 import InfoModifyCard from '@/components/InfoModify/InfoModifyCard';
 import { GifticonRegisterRequestDto, GifticonType } from '@/types/gifticon/gifticon';
@@ -122,22 +122,53 @@ interface CouponFormData {
 
 const CouponCreate = () => {
   const navigation = useNavigation();
+  const route = useRoute();
   const horizontalScrollRef = useRef<ScrollView>(null);
-  const [coupons, setCoupons] = useState<CouponFormData[]>([{
-    id: 'coupon-0',
-    imageUrl: '',
-    imageFile: undefined,
-    giftCardName: '',
-    barcode: '',
-    store: '',
-    type: 'product',
-    price: 0,
-    expirationDate: '',
-    isAutoSellEnabled: false,
-    scheduledSaleDate: undefined,
-    plannedSalePrice: undefined,
-    roomId: undefined,
-  }]);
+  const { ocrResults } = (route.params as any) || {};
+  const [isLoading, setIsLoading] = useState(false);
+  
+  // OCR 결과가 있으면 OCR 데이터로 초기화, 없으면 빈 폼
+  const initialCoupons: CouponFormData[] = ocrResults && ocrResults.length > 0
+    ? ocrResults.map((result: any, index: number) => {
+        const fields = result.fields || {};
+        return {
+          id: `coupon-${index}`,
+          imageUrl: result.imageUrl || '',
+          imageFile: result.originalImageFile ? {
+            uri: result.originalImageFile.uri,
+            type: result.originalImageFile.type || 'image/jpeg',
+            name: result.originalImageFile.fileName || `image_${index}.jpg`,
+          } : undefined,
+          thumbnailFile: undefined,
+          giftCardName: fields.productName || '',
+          barcode: fields.barcodeNumber || '',
+          store: fields.brandName || '',
+          type: (fields.gifticonType === 'PREPAID' ? 'amount' : 'product') as 'product' | 'amount',
+          price: fields.originalPrice || 0,
+          expirationDate: fields.expiryDate || '',
+          isAutoSellEnabled: false,
+          scheduledSaleDate: undefined,
+          plannedSalePrice: undefined,
+          roomId: undefined,
+        };
+      })
+    : [{
+        id: 'coupon-0',
+        imageUrl: '',
+        imageFile: undefined,
+        giftCardName: '',
+        barcode: '',
+        store: '',
+        type: 'product',
+        price: 0,
+        expirationDate: '',
+        isAutoSellEnabled: false,
+        scheduledSaleDate: undefined,
+        plannedSalePrice: undefined,
+        roomId: undefined,
+      }];
+  
+  const [coupons, setCoupons] = useState<CouponFormData[]>(initialCoupons);
   const [rooms, setRooms] = useState<any[]>([]);
   const [selectedRoomId, setSelectedRoomId] = useState<number | undefined>(undefined);
 
@@ -462,73 +493,97 @@ const CouponCreate = () => {
     }
 
     try {
-      // API 형식에 맞게 변환
-      const registerData: GifticonRegisterRequestDto[] = coupons.map(coupon => {
-        // 날짜 형식 변환 (YYYY/MM/DD -> YYYY-MM-DD 또는 그대로)
-        let formattedDate = coupon.expirationDate;
-        if (formattedDate.includes('/')) {
-          formattedDate = formattedDate.replace(/\//g, '-');
-        }
-        // YYYY-MM-DD 형식 확인
-        if (!/^\d{4}-\d{2}-\d{2}$/.test(formattedDate)) {
-          throw new Error(`날짜 형식이 올바르지 않습니다: ${formattedDate}`);
-        }
-
-        // 자동 판매 날짜 형식 변환 (YYYY/MM/DD -> YYYY-MM-DD)
-        let formattedSaleDate: string | undefined = undefined;
-        if (coupon.isAutoSellEnabled && coupon.scheduledSaleDate) {
-          formattedSaleDate = coupon.scheduledSaleDate.includes('/') 
-            ? coupon.scheduledSaleDate.replace(/\//g, '-')
-            : coupon.scheduledSaleDate;
-        }
-
-        return {
-          brandName: coupon.store.trim(),
-          productName: coupon.giftCardName.trim(),
-          barcodeNumber: coupon.barcode.trim(),
-          expiryDate: formattedDate,
-          originalPrice: coupon.price,
-          type: (coupon.type === 'amount' ? 'PREPAID' : 'PRODUCT') as GifticonType,
-          // multipart 요청일 때는 imageUrl을 빈 문자열로 보냄 (실제 파일은 별도로 전송)
-          imageUrl: hasImageFile ? '' : (coupon.imageUrl || ''),
-          // categoryName은 optional이므로 빈 문자열이나 undefined로 전송
-          // 백엔드에서 브랜드명으로 카테고리를 자동으로 찾아주므로 생략 가능
-          // 자동 판매 설정
-          scheduledSaleDate: formattedSaleDate,
-          plannedSalePrice: coupon.isAutoSellEnabled && coupon.plannedSalePrice ? coupon.plannedSalePrice : undefined,
-        };
-      });
-
-      console.log('등록할 데이터:', JSON.stringify(registerData, null, 2));
+      setIsLoading(true);
       
-      // 이미지 파일이 있는 경우 multipart로 전송, 없으면 JSON으로 전송
+      // 이미지 파일이 있는 경우 각 쿠폰마다 개별 등록, 없으면 한번에 등록
       const hasImageFile = coupons.some(coupon => coupon.imageFile);
-      console.log('이미지 파일 존재 여부:', hasImageFile);
       
       if (hasImageFile) {
-        // 첫 번째 쿠폰의 이미지 파일 사용 (여러 쿠폰 등록 시 첫 번째 이미지만 사용)
-        const firstCoupon = coupons.find(coupon => coupon.imageFile);
-        const firstImageFile = firstCoupon?.imageFile;
-        const firstThumbnailFile = firstCoupon?.thumbnailFile;
-        console.log('첫 번째 이미지 파일:', firstImageFile);
-        console.log('첫 번째 썸네일 파일:', firstThumbnailFile);
-        if (firstImageFile) {
-          console.log('Multipart 방식으로 등록 시도 (원본 + 썸네일)');
-          await registerGifticonsWithImage(registerData, firstImageFile, firstThumbnailFile);
-        } else {
-          console.log('이미지 파일이 없어 JSON 방식으로 등록');
-          await registerGifticons(registerData);
-        }
+        // 각 쿠폰마다 개별적으로 등록 (각 쿠폰의 이미지 파일 사용)
+        const registrationPromises = coupons.map(async (coupon) => {
+          // 날짜 형식 변환
+          let formattedDate = coupon.expirationDate;
+          if (formattedDate.includes('/')) {
+            formattedDate = formattedDate.replace(/\//g, '-');
+          }
+          if (!/^\d{4}-\d{2}-\d{2}$/.test(formattedDate)) {
+            throw new Error(`날짜 형식이 올바르지 않습니다: ${formattedDate}`);
+          }
+
+          // 자동 판매 날짜 형식 변환
+          let formattedSaleDate: string | undefined = undefined;
+          if (coupon.isAutoSellEnabled && coupon.scheduledSaleDate) {
+            formattedSaleDate = coupon.scheduledSaleDate.includes('/') 
+              ? coupon.scheduledSaleDate.replace(/\//g, '-')
+              : coupon.scheduledSaleDate;
+          }
+
+          const registerData: GifticonRegisterRequestDto = {
+            brandName: coupon.store.trim(),
+            productName: coupon.giftCardName.trim(),
+            barcodeNumber: coupon.barcode.trim(),
+            expiryDate: formattedDate,
+            originalPrice: coupon.price,
+            type: (coupon.type === 'amount' ? 'PREPAID' : 'PRODUCT') as GifticonType,
+            imageUrl: '', // multipart 요청일 때는 빈 문자열
+            scheduledSaleDate: formattedSaleDate,
+            plannedSalePrice: coupon.isAutoSellEnabled && coupon.plannedSalePrice ? coupon.plannedSalePrice : undefined,
+          };
+
+          // 각 쿠폰의 이미지 파일로 등록
+          if (coupon.imageFile) {
+            console.log(`쿠폰 "${coupon.giftCardName}" 등록 중 (이미지 포함)`);
+            await registerGifticonsWithImage([registerData], coupon.imageFile, coupon.thumbnailFile);
+          } else {
+            console.log(`쿠폰 "${coupon.giftCardName}" 등록 중 (이미지 없음)`);
+            await registerGifticons([registerData]);
+          }
+        });
+
+        // 모든 등록이 완료될 때까지 대기
+        await Promise.all(registrationPromises);
       } else {
-        console.log('JSON 방식으로 등록');
+        // 이미지 파일이 없으면 한번에 등록
+        const registerData: GifticonRegisterRequestDto[] = coupons.map(coupon => {
+          let formattedDate = coupon.expirationDate;
+          if (formattedDate.includes('/')) {
+            formattedDate = formattedDate.replace(/\//g, '-');
+          }
+          if (!/^\d{4}-\d{2}-\d{2}$/.test(formattedDate)) {
+            throw new Error(`날짜 형식이 올바르지 않습니다: ${formattedDate}`);
+          }
+
+          let formattedSaleDate: string | undefined = undefined;
+          if (coupon.isAutoSellEnabled && coupon.scheduledSaleDate) {
+            formattedSaleDate = coupon.scheduledSaleDate.includes('/') 
+              ? coupon.scheduledSaleDate.replace(/\//g, '-')
+              : coupon.scheduledSaleDate;
+          }
+
+          return {
+            brandName: coupon.store.trim(),
+            productName: coupon.giftCardName.trim(),
+            barcodeNumber: coupon.barcode.trim(),
+            expiryDate: formattedDate,
+            originalPrice: coupon.price,
+            type: (coupon.type === 'amount' ? 'PREPAID' : 'PRODUCT') as GifticonType,
+            imageUrl: coupon.imageUrl || '',
+            scheduledSaleDate: formattedSaleDate,
+            plannedSalePrice: coupon.isAutoSellEnabled && coupon.plannedSalePrice ? coupon.plannedSalePrice : undefined,
+          };
+        });
+
+        console.log('등록할 데이터:', JSON.stringify(registerData, null, 2));
         await registerGifticons(registerData);
       }
       
-      Alert.alert('성공', '쿠폰이 성공적으로 등록되었습니다.');
+      setIsLoading(false);
+      Alert.alert('성공', `${coupons.length}개의 쿠폰이 성공적으로 등록되었습니다.`);
       if ((navigation as any).canGoBack()) {
         (navigation as any).goBack();
       }
     } catch (error: any) {
+      setIsLoading(false);
       console.error('쿠폰 등록 실패:', error);
       const errorMessage = error?.message || '쿠폰 등록에 실패했습니다.';
       Alert.alert('오류', errorMessage);
@@ -612,7 +667,18 @@ const CouponCreate = () => {
 
           {/* Register Button */}
           <ButtonContainer>
-            <DefaultButton onPress={handleRegister}>쿠폰 등록</DefaultButton>
+            <DefaultButton onPress={handleRegister} disabled={isLoading}>
+              {isLoading ? (
+                <View style={{ flexDirection: 'row', alignItems: 'center', gap: 8 }}>
+                  <ActivityIndicator size="small" color={COLORS.white} />
+                  <StyledText fontSize={16} fontWeight={600} color={COLORS.white}>
+                    등록 중...
+                  </StyledText>
+                </View>
+              ) : (
+                '쿠폰 등록'
+              )}
+            </DefaultButton>
           </ButtonContainer>
         </Container>
       </ScrollView>
