@@ -1,10 +1,8 @@
 from paddleocr import PaddleOCR
-import os
-import tempfile
 import requests
 import cv2
 import numpy as np
-from pyzxing import BarCodeReader
+from pyzbar.pyzbar import decode as zbar_decode
 import logging
 
 from schemas.ocr import OCRResponse, OCRResponseData
@@ -32,28 +30,20 @@ def _load_image_from_url(image_url: str):
     return img
 
 
-# pyzxing은 로컬 파일 경로가 필요하므로 임시 파일로 저장 후 정리
+# 바코드 디코딩 (pyzbar로 변경)
 def _decode_barcode_from_image(img: np.ndarray):
-    bar_reader = BarCodeReader()
-    tmp_path = None
     try:
-        ok, buf = cv2.imencode(".png", img)
-        if not ok:
-            raise ValueError("바코드 디코딩을 위한 이미지 인코딩 실패")
-        with tempfile.NamedTemporaryFile(suffix=".png", delete=False) as tmp:
-            tmp.write(buf.tobytes())
-            tmp_path = tmp.name
-        logger.debug("[barcode] temp 생성 완료: path=%s size=%s", tmp_path, len(buf.tobytes()))
-        try:
-            return bar_reader.decode(tmp_path)
-        except Exception:
-            logger.exception("[barcode] 바코드 디코딩 실패")
-            return None
-    finally:
-        if tmp_path and os.path.exists(tmp_path):
-            logger.debug("[barcode] temp 삭제중...: path=%s", tmp_path)
-            os.remove(tmp_path)
-            logger.debug("[barcode] temp 삭제 완료: path=%s", tmp_path)
+        logger.debug("[barcode] 바코드 디코딩 시작: shape=%s dtype=%s", img.shape, img.dtype)
+        gray = cv2.cvtColor(img, cv2.COLOR_BGR2GRAY)
+        results = zbar_decode(gray)
+        logger.debug("[barcode] 바코드 디코딩 완료: count=%s", len(results) if results is not None else 0)
+        if results:
+            types = [r.type for r in results]
+            logger.debug("[barcode] decode types=%s", types)
+        return results
+    except Exception:
+        logger.exception("[barcode] 바코드 디코딩 실패")
+        return None
 
 
 # FastAPI 라우터에서 호출되는 OCR 엔진
