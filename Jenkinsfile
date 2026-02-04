@@ -49,6 +49,11 @@ pipeline {
                             string(credentialsId: 'KAKAO_CLIENT_SECRET', variable: 'KAKAO_CLIENT_SECRET'),
                             string(credentialsId: 'KAKAO_PAY_ADMIN_KEY', variable: 'KAKAO_PAY_ADMIN_KEY'),
                             string(credentialsId: 'KAKAO_PAY_CID', variable: 'KAKAO_PAY_CID'),
+                            string(credentialsId: 'GMS_API_KEY', variable: 'GMS_API_KEY'),
+                            string(credentialsId: 'GMS_MODEL', variable: 'GMS_MODEL'),
+                            string(credentialsId: 'PAYMENT_SERVICE_URL', variable: 'PAYMENT_SERVICE_URL'),
+                            string(credentialsId: 'EMBEDDING_MODEL', variable: 'EMBEDDING_MODEL'),
+                            string(credentialsId: 'RUN_EMBEDDING_INTEGRATION', variable: 'RUN_EMBEDDING_INTEGRATION'),
                         ]) {
 
                             // .env 파일 생성
@@ -68,6 +73,11 @@ pipeline {
                                 echo "KAKAO_CLIENT_SECRET=${KAKAO_CLIENT_SECRET}" >> .env
                                 echo "KAKAO_PAY_ADMIN_KEY=${KAKAO_PAY_ADMIN_KEY}" >> .env
                                 echo "KAKAO_PAY_CID=${KAKAO_PAY_CID}" >> .env
+                                echo "GMS_API_KEY=${GMS_API_KEY}" >> .env
+                                echo "GMS_MODEL=${GMS_MODEL}" >> .env
+                                echo "PAYMENT_SERVICE_URL=${PAYMENT_SERVICE_URL}" >> .env
+                                echo "EMBEDDING_MODEL=${EMBEDDING_MODEL}" >> .env
+                                echo "RUN_EMBEDDING_INTEGRATION=${RUN_EMBEDDING_INTEGRATION}" >> .env
                             """
                         }
 
