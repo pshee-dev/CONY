@@ -47,6 +47,8 @@ pipeline {
                             string(credentialsId: 'GOOGLE_CLIENT_SECRET', variable: 'GOOGLE_CLIENT_SECRET'),
                             string(credentialsId: 'KAKAO_CLIENT_ID', variable: 'KAKAO_CLIENT_ID'),
                             string(credentialsId: 'KAKAO_CLIENT_SECRET', variable: 'KAKAO_CLIENT_SECRET'),
+                            string(credentialsId: 'KAKAO_PAY_ADMIN_KEY', variable: 'KAKAO_PAY_ADMIN_KEY'),
+                            string(credentialsId: 'KAKAO_PAY_CID', variable: 'KAKAO_PAY_CID'),
                         ]) {
 
                             // .env 파일 생성
@@ -64,6 +66,8 @@ pipeline {
                                 echo "GOOGLE_CLIENT_SECRET=${GOOGLE_CLIENT_SECRET}" >> .env
                                 echo "KAKAO_CLIENT_ID=${KAKAO_CLIENT_ID}" >> .env
                                 echo "KAKAO_CLIENT_SECRET=${KAKAO_CLIENT_SECRET}" >> .env
+                                echo "KAKAO_PAY_ADMIN_KEY=${KAKAO_PAY_ADMIN_KEY}" >> .env
+                                echo "KAKAO_PAY_CID=${KAKAO_PAY_CID}" >> .env
                             """
                         }
 
