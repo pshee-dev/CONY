@@ -66,7 +66,9 @@ def extract_barcode_value(bar_results: Any | None) -> str | None:
     if not bar_results:
         return None
     for item in bar_results:
-        if isinstance(item, dict):
+        if hasattr(item, "data"):
+            value = item.data
+        elif isinstance(item, dict):
             value = item.get("parsed") or item.get("raw") or item.get("text")
         else:
             value = item
