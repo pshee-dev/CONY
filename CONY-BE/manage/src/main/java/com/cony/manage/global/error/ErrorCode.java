@@ -21,7 +21,8 @@ public enum ErrorCode {
     // User
     USER_NOT_FOUND(HttpStatus.NOT_FOUND, "U001", "회원을 찾을 수 없습니다."),
     DUPLICATE_EMAIL(HttpStatus.BAD_REQUEST, "U002", "이미 존재하는 이메일입니다."),
-    FORBIDDEN_USER(HttpStatus.FORBIDDEN, "U003", "권한이 없는 요청입니다."),
+    USER_SUSPENDED(HttpStatus.FORBIDDEN, "U003", "정지된 사용자입니다."),
+    FORBIDDEN_USER(HttpStatus.FORBIDDEN, "F001", "권한이 없는 요청입니다."),
 
     // Gifticon
     GIFTICON_NOT_FOUND(HttpStatus.NOT_FOUND, "G001", "기프티콘을 찾을 수 없습니다."),
@@ -32,11 +33,15 @@ public enum ErrorCode {
     FAIL_FILE_UPLOAD(HttpStatus.CONFLICT, "G006", "파일 업로드에 실패하였습니다."),
 
     // Geofence
-    // Geofence
     INVALID_COORDINATES(HttpStatus.BAD_REQUEST, "F001", "위도, 경도 값이 잘못되었습니다."),
 
     // Room
-    ROOM_NOT_FOUND(HttpStatus.NOT_FOUND, "R001", "방을 찾을 수 없습니다.");
+    ROOM_NOT_FOUND(HttpStatus.NOT_FOUND, "R001", "방을 찾을 수 없습니다."),
+
+    // User Withdrawal
+    CANNOT_WITHDRAW(HttpStatus.BAD_REQUEST, "U004", "탈퇴할 수 없습니다."),
+    USER_ALREADY_WITHDRAWN(HttpStatus.BAD_REQUEST, "U005", "이미 탈퇴한 회원입니다."),
+    PAYMENT_SERVER_ERROR(HttpStatus.INTERNAL_SERVER_ERROR, "U006", "결제 서버 연동 오류입니다.");
 
     // 개발중 필요한 에러가 있다면 이곳에 선언하시고 사용하면 됩니다.
 
