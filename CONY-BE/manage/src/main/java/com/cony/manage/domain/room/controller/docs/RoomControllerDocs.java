@@ -1,6 +1,7 @@
 package com.cony.manage.domain.room.controller.docs;
 
 import com.cony.manage.domain.room.dto.request.RoomCreateRequestDto;
+import com.cony.manage.domain.room.dto.request.RoomJoinRequestDto;
 import com.cony.manage.domain.room.dto.request.RoomUpdateRequestDto;
 import com.cony.manage.domain.room.dto.response.GifticonRoomResponseDto;
 import com.cony.manage.domain.room.dto.response.RoomResponseDto;
@@ -73,5 +74,16 @@ public interface RoomControllerDocs {
         ApiResponse<Void> updateRoomName(
                         @Parameter(description = "방 ID", required = true) @PathVariable("roomId") Long roomId,
                         @RequestBody(description = "변경할 방 이름", required = true) RoomUpdateRequestDto requestDto,
+                        @AuthUser Long userId);
+
+        @Operation(summary = "방 참여 (초대 코드)", description = "초대 코드를 사용하여 공유방에 참여합니다.")
+        @ApiResponses(value = {
+                        @io.swagger.v3.oas.annotations.responses.ApiResponse(responseCode = "200", description = "참여 성공 (방 ID 반환)"),
+                        @io.swagger.v3.oas.annotations.responses.ApiResponse(responseCode = "404", description = "방을 찾을 수 없음", content = @Content),
+                        @io.swagger.v3.oas.annotations.responses.ApiResponse(responseCode = "409", description = "이미 참여 중인 방", content = @Content),
+                        @io.swagger.v3.oas.annotations.responses.ApiResponse(responseCode = "400", description = "방 정원 초과", content = @Content)
+        })
+        ApiResponse<Long> joinRoom(
+                        @RequestBody(description = "참여 코드", required = true) RoomJoinRequestDto requestDto,
                         @AuthUser Long userId);
 }

@@ -4,6 +4,7 @@ import com.cony.manage.domain.gifticon.entity.Gifticon;
 import com.cony.manage.domain.gifticon.enums.GifticonStatus;
 import com.cony.manage.domain.gifticon.repository.GifticonRepository;
 import com.cony.manage.domain.room.dto.request.RoomCreateRequestDto;
+import com.cony.manage.domain.room.dto.request.RoomJoinRequestDto;
 import com.cony.manage.domain.room.dto.request.RoomUpdateRequestDto;
 import com.cony.manage.domain.room.dto.response.GifticonRoomResponseDto;
 import com.cony.manage.domain.room.dto.response.RoomResponseDto;
@@ -111,6 +112,40 @@ public class RoomService {
         }
 
         room.updateName(requestDto.getName());
+    }
+
+    // 방 참여 (초대 코드 입력)
+    @Transactional
+    public Long joinRoom(Long userId, RoomJoinRequestDto requestDto) {
+        // 초대 코드로 방을 찾습니다. 없으면 에러 발생.
+        Room room = roomRepository.findByRoomCode(requestDto.getRoomCode())
+                .orElseThrow(() -> new CustomException(ErrorCode.ROOM_NOT_FOUND));
+
+        // 이미 참여 중인 사용자인지 확인합니다.
+        if (roomMemberRepository.existsByRoomIdAndUserId(room.getId(), userId)) {
+            throw new CustomException(ErrorCode.ALREADY_JOINED_ROOM);
+        }
+
+        // 방 정원 초과 여부를 확인합니다.
+        long memberCount = roomMemberRepository.countByRoomId(room.getId());
+        if (memberCount >= room.getMaxMembers()) {
+            throw new CustomException(ErrorCode.ROOM_FULL);
+        }
+
+        // 사용자 정보를 가져옵니다.
+        User user = userRepository.findById(userId)
+                .orElseThrow(() -> new CustomException(ErrorCode.USER_NOT_FOUND));
+
+        // 방 참여 정보를 생성하고 저장합니다 (기본 롤: MEMBER).
+        RoomMember roomMember = RoomMember.builder()
+                .room(room)
+                .user(user)
+                .role(RoomRole.MEMBER)
+                .build();
+
+        roomMemberRepository.save(roomMember);
+
+        return room.getId();
     }
 
     public RoomResponseDto getRoomDetail(Long userId, Long roomId) {
