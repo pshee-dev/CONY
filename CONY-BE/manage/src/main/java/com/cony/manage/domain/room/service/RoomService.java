@@ -7,6 +7,7 @@ import com.cony.manage.domain.room.dto.request.RoomCreateRequestDto;
 import com.cony.manage.domain.room.dto.request.RoomJoinRequestDto;
 import com.cony.manage.domain.room.dto.request.RoomUpdateRequestDto;
 import com.cony.manage.domain.room.dto.response.GifticonRoomResponseDto;
+import com.cony.manage.domain.room.dto.response.RoomMemberResponseDto;
 import com.cony.manage.domain.room.dto.response.RoomResponseDto;
 import com.cony.manage.domain.room.entity.Room;
 import com.cony.manage.domain.room.entity.RoomMember;
@@ -152,6 +153,19 @@ public class RoomService {
         RoomMember member = checkRoomAccess(userId, roomId);
         Room room = member.getRoom();
         return RoomResponseDto.of(room, 1, List.of());
+    }
+
+    // 방 멤버 목록 조회
+    public List<RoomMemberResponseDto> getRoomMembers(Long userId, Long roomId) {
+        // 접근 권한 확인
+        checkRoomAccess(userId, roomId);
+
+        // 방 멤버 조회 (User 정보 포함)
+        List<RoomMember> members = roomMemberRepository.findAllByRoomId(roomId);
+
+        return members.stream()
+                .map(RoomMemberResponseDto::from)
+                .collect(Collectors.toList());
     }
 
     public Page<GifticonRoomResponseDto> getGifticonsInRoom(Long userId, Long roomId,
