@@ -10,6 +10,9 @@ import com.cony.payment.domain.transaction.enums.TransactionType;
 import com.cony.payment.domain.transaction.service.TransactionService;
 import com.cony.payment.domain.user.entity.User;
 import com.cony.payment.domain.user.repository.UserRepository;
+import com.cony.payment.domain.user.dto.UserInteractionLogRequestDto;
+import com.cony.payment.domain.user.enums.EventType;
+import com.cony.payment.domain.user.service.UserInteractionLogService;
 import com.cony.payment.global.error.CustomException;
 import com.cony.payment.global.error.ErrorCode;
 import com.cony.payment.infrastructure.ai.client.AiClient;
@@ -29,6 +32,7 @@ public class PurchaseService {
     private final UserRepository userRepository;
     private final SaleRepository saleRepository;
     private final PurchaseRepository purchaseRepository;
+    private final UserInteractionLogService userInteractionLogService;
     private final TransactionService transactionService;
     private final AiClient aiClient;
 
@@ -75,6 +79,14 @@ public class PurchaseService {
         // 거래 로그 기록
         transactionService.createTransaction(buyer, TransactionType.PURCHASE, -Long.valueOf(purchasePrice), "기프티콘 구매");
         transactionService.createTransaction(seller, TransactionType.SALE, Long.valueOf(purchasePrice), "기프티콘 판매 수익");
+
+        // 사용자 행동 로그 PURCHASE 저장
+        try {
+            userInteractionLogService.createInteraction(
+                    new UserInteractionLogRequestDto(saleId, EventType.PURCHASE));
+        } catch (Exception e) {
+            log.warn("사용자 행동 로그 저장 실패: saleId={}, reason={}", saleId, e.getMessage());
+        }
 
         log.info("구매 거래 완료: purchaseId={}", purchase.getId());
     }

@@ -11,6 +11,9 @@ import com.cony.payment.domain.sale.enums.SaleStatus;
 import com.cony.payment.domain.sale.repository.SaleRepository;
 import com.cony.payment.domain.sale.repository.SaleSpecification;
 import com.cony.payment.domain.user.repository.UserRepository;
+import com.cony.payment.domain.user.dto.UserInteractionLogRequestDto;
+import com.cony.payment.domain.user.enums.EventType;
+import com.cony.payment.domain.user.service.UserInteractionLogService;
 import com.cony.payment.global.error.CustomException;
 import com.cony.payment.global.error.ErrorCode;
 import com.cony.payment.infrastructure.ai.client.AiClient;
@@ -46,6 +49,7 @@ public class SaleService {
 
     private final SaleRepository saleRepository;
     private final UserRepository userRepository;
+    private final UserInteractionLogService userInteractionLogService;
     private final ManageClient manageClient;
     private final AiClient aiClient;
     private final StringRedisTemplate redisTemplate;
@@ -327,6 +331,7 @@ public class SaleService {
     /**
      * 판매글 상세 조회 (기프티콘 정보 포함)
      */
+    @Transactional
     public SaleListResponseDto getSaleDetail(Long saleId) {
         Sale sale = saleRepository.findById(saleId)
                 .orElseThrow(() -> new CustomException(ErrorCode.SALE_NOT_FOUND));
@@ -337,6 +342,14 @@ public class SaleService {
             gifticon = manageClient.getGifticon(sale.getGifticonId());
         } catch (Exception e) {
             log.warn("기프티콘 정보 조회 실패: gifticonId={}", sale.getGifticonId());
+        }
+
+        // 사용자 행동 로그 CLICK 저장
+        try {
+            userInteractionLogService.createInteraction(
+                    new UserInteractionLogRequestDto(saleId, EventType.CLICK));
+        } catch (Exception e) {
+            log.warn("사용자 행동 로그 저장 실패: saleId={}, reason={}", saleId, e.getMessage());
         }
 
         return SaleListResponseDto.of(sale, gifticon);
@@ -400,6 +413,7 @@ public class SaleService {
         Sale sale = saleRepository.findById(saleId)
                 .orElseThrow(() -> new CustomException(ErrorCode.SALE_NOT_FOUND));
 
+
         // 본인 판매글인지 확인
         if (!sale.getSellerId().equals(userId)) {
             throw new CustomException(ErrorCode.SALE_NOT_OWNED);
@@ -429,6 +443,7 @@ public class SaleService {
     public void startSale(Long userId, Long saleId) {
         Sale sale = saleRepository.findById(saleId)
                 .orElseThrow(() -> new CustomException(ErrorCode.SALE_NOT_FOUND));
+
 
         // 본인 판매글인지 확인
         if (!sale.getSellerId().equals(userId)) {
@@ -474,6 +489,7 @@ public class SaleService {
     public void updateSale(Long userId, Long saleId, Integer newSalePrice) {
         Sale sale = saleRepository.findById(saleId)
                 .orElseThrow(() -> new CustomException(ErrorCode.SALE_NOT_FOUND));
+
 
         // 본인 판매글인지 확인
         if (!sale.getSellerId().equals(userId)) {

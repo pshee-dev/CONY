@@ -8,17 +8,16 @@ import com.cony.payment.domain.user.entity.User;
 import com.cony.payment.domain.user.entity.UserInteractionLog;
 import com.cony.payment.domain.user.repository.UserInteractionLogRepository;
 import com.cony.payment.domain.user.repository.UserRepository;
+import com.cony.payment.global.auth.CustomUserDetails;
 import com.cony.payment.global.error.CustomException;
 import com.cony.payment.global.error.ErrorCode;
 import lombok.RequiredArgsConstructor;
 import lombok.extern.slf4j.Slf4j;
 import org.springframework.security.core.Authentication;
 import org.springframework.security.core.context.SecurityContextHolder;
-import org.springframework.security.core.userdetails.UserDetails;
 import org.springframework.stereotype.Service;
 import org.springframework.transaction.annotation.Transactional;
 
-import java.lang.reflect.Method;
 import java.util.List;
 import java.util.Objects;
 import java.util.stream.Collectors;
@@ -72,80 +71,24 @@ public class UserInteractionLogService {
 
     // 현재 로그인 유저의 userId 추출
     private Long getCurrentUserId() {
-        // SecurityContextHolder에서 인증 객체를 꺼냄 (없으면 401)
+        // SecurityContextHolder에서 인증 객체를 꺼냄
         Authentication authentication = SecurityContextHolder.getContext().getAuthentication();
-        if (authentication == null || !authentication.isAuthenticated()) {
+
+        if (authentication == null || !authentication.isAuthenticated() ||
+                Objects.equals(authentication.getPrincipal(), "anonymousUser")) {
             throw new CustomException(ErrorCode.UNAUTHORIZED);
         }
 
-        // principal에서 다양한 방식으로 userId 추출 시도
-        Object principal = authentication.getPrincipal();
-        Long userId = resolveUserIdFromPrincipal(principal);
-        // principal에서 못 구하면 authentication.getName()을 Long으로 파싱
-        if (userId == null) {
-            userId = parseLong(authentication.getName());
-        }
-        // 끝까지 못 구하면 인증 실패로 처리
-        if (userId == null) {
-            throw new CustomException(ErrorCode.UNAUTHORIZED);
+        // Principal(인증 주체) 객체가 CustomUserDetails일 때 userId 파싱
+        if (authentication.getPrincipal() instanceof CustomUserDetails userDetails) {
+            return userDetails.getUserId();
         }
 
-        return userId;
-    }
-
-    private Long resolveUserIdFromPrincipal(Object principal) {
-        // 익명 사용자 또는 null이면 실패 처리
-        if (principal == null || Objects.equals("anonymousUser", principal)) {
-            return null;
-        }
-
-        // UserDetails 구현체인 경우 username에서 userId를 파싱
-        if (principal instanceof UserDetails userDetails) {
-            return parseLong(userDetails.getUsername());
-        }
-
-        // principal이 문자열인 경우 그대로 파싱
-        if (principal instanceof String name) {
-            return parseLong(name);
-        }
-
-        // CustomUserDetails 등이 있을 수 있어 getId()/getUserId() 리플렉션 시도
-        Long userId = tryInvokeIdGetter(principal, "getId");
-        if (userId != null) {
+        // Principal에 Long만 넣는 경우 방어 로직
+        if (authentication.getPrincipal() instanceof Long userId) {
             return userId;
         }
 
-        return tryInvokeIdGetter(principal, "getUserId");
-    }
-
-    private Long tryInvokeIdGetter(Object principal, String methodName) {
-        try {
-            // 메서드가 있으면 호출해서 Long 또는 String을 userId로 변환
-            Method method = principal.getClass().getMethod(methodName);
-            Object value = method.invoke(principal);
-            if (value instanceof Long) {
-                return (Long) value;
-            }
-            if (value instanceof String) {
-                return parseLong((String) value);
-            }
-        } catch (Exception ignored) {
-            return null;
-        }
-        return null;
-    }
-
-    private Long parseLong(String value) {
-        // null/빈 문자열은 실패 처리
-        if (value == null || value.isBlank()) {
-            return null;
-        }
-        try {
-            // 공백 제거 후 Long 변환 시도
-            return Long.parseLong(value.trim());
-        } catch (NumberFormatException e) {
-            // 숫자 형식이 아니면 실패 처리
-            return null;
-        }
+        throw new CustomException(ErrorCode.UNAUTHORIZED);
     }
 }
