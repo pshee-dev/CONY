@@ -1,6 +1,8 @@
 import React, { useEffect, useState } from 'react';
-import { View, StyleSheet, ScrollView, TouchableOpacity, Dimensions } from 'react-native';
+import { View, StyleSheet, Dimensions } from 'react-native';
 import { useNavigation } from '@react-navigation/native';
+import styled from 'styled-components/native';
+import AsyncStorage from '@react-native-async-storage/async-storage';
 import ContentLayout from '@/components/layout/ContentLayout';
 import BarFilter from '@/components/payment/common/BarFilter';
 import Filter from '@/components/payment/common/Filter';
@@ -11,44 +13,102 @@ import CommonCouponCard from '@/components/common/card/CommonCouponCard';
 import RecentSearch from '@/components/common/RecentSearch';
 import { getSalesOnSale } from '@/api/sale/saleApi';
 import { SaleListResponseDto } from '@/types/sale/sale';
+import { COLORS } from '@/constants/colors';
+
+const RECENT_SEARCHES_KEY = 'recentSearches_payment';
+const MAX_RECENT_SEARCHES = 10;
 
 const screenWidth = Dimensions.get('window').width;
 const cardWidth = (screenWidth - 60) / 2; // 화면 너비에서 패딩과 gap 제외 후 2로 나눔
 
-const styles = StyleSheet.create({
-  container: {
-    paddingVertical: '10%',
-    gap: 20,
-  },
-  couponContainer: {
-    flexDirection: 'row',
-    justifyContent: 'center',
-    alignItems: 'flex-start',
-    flexWrap: 'wrap',
-    gap: 20,
-    paddingHorizontal: 20,
-  },
-  couponWrapper: {
-    width: cardWidth,
-    alignItems: 'center',
-  },
-});
+const SearchBarContainer = styled.View`
+  padding-top: 10%;
+  padding-bottom: 0px;
+  width: 100%;
+`;
+
+const StickyRecentSearch = styled.View`
+  position: absolute;
+  border-radius: 20px;
+  top: 120px;
+  left: 0;
+  right: 0;
+  z-index: 1000;
+  background-color: ${COLORS.white};
+  margin: 20px;
+`;
+
+const ContentContainer = styled.View`
+  padding-vertical: 20px;
+  gap: 20px;
+`;
+
+const CouponContainer = styled.View`
+  flex-direction: row;
+  justify-content: center;
+  align-items: flex-start;
+  flex-wrap: wrap;
+  gap: 20px;
+  padding-horizontal: 20px;
+`;
+
+const CouponWrapper = styled.View`
+  width: ${cardWidth}px;
+  align-items: center;
+`;
 
 const Main = () => {
   const navigation = useNavigation();
   const [coupons, setCoupons] = useState<SaleListResponseDto[]>([]);
   const [brands, setBrands] = useState<string[]>([]);
   const [isSearchFocused, setIsSearchFocused] = useState(false);
-  const [recentSearches] = useState<string[]>([]);
+  const [recentSearches, setRecentSearches] = useState<string[]>([]);
   const [loading, setLoading] = useState(true);
+  const [searchKeyword, setSearchKeyword] = useState<string>('');
+
+  // 최근 검색어 불러오기
+  useEffect(() => {
+    const loadRecentSearches = async () => {
+      try {
+        const stored = await AsyncStorage.getItem(RECENT_SEARCHES_KEY);
+        if (stored) {
+          const searches = JSON.parse(stored);
+          setRecentSearches(Array.isArray(searches) ? searches : []);
+        }
+      } catch (err) {
+        console.error('최근 검색어 불러오기 실패:', err);
+      }
+    };
+    loadRecentSearches();
+  }, []);
+
+  // 최근 검색어 저장
+  const saveRecentSearch = async (keyword: string) => {
+    if (!keyword || keyword.trim() === '') return;
+    
+    try {
+      const trimmedKeyword = keyword.trim();
+      // 중복 제거 및 최신순으로 정렬
+      const updatedSearches = [
+        trimmedKeyword,
+        ...recentSearches.filter(search => search !== trimmedKeyword)
+      ].slice(0, MAX_RECENT_SEARCHES);
+      
+      await AsyncStorage.setItem(RECENT_SEARCHES_KEY, JSON.stringify(updatedSearches));
+      setRecentSearches(updatedSearches);
+    } catch (err) {
+      console.error('최근 검색어 저장 실패:', err);
+    }
+  };
 
   useEffect(() => {
     const fetchData = async () => {
       try {
         setLoading(true);
-        const response = await getSalesOnSale(undefined, { page: 0, size: 20 });
+        const condition = searchKeyword ? { keyword: searchKeyword } : undefined;
+        const response = await getSalesOnSale(condition, { page: 0, size: 100 });
         setCoupons(response.content);
-        const uniqueBrands = Array.from(new Set(response.content.map(c => c.brandName)));
+        const uniqueBrands = Array.from(new Set(response.content.map(c => c.brandName).filter(Boolean)));
         setBrands(uniqueBrands);
       } catch (err) {
         console.error('판매 중인 기프티콘 목록 조회 실패:', err);
@@ -57,62 +117,76 @@ const Main = () => {
       }
     };
     fetchData();
-  }, []);
+  }, [searchKeyword]);
 
   return (
     <ContentLayout headerTitle="쿠폰 구매">
-      <ScrollView
-        onScrollBeginDrag={() => {
-          if (isSearchFocused) {
+      <SearchBarContainer>
+        <SearchBar 
+          value={searchKeyword}
+          onChange={(text) => {
+            setSearchKeyword(text);
+            // 검색어를 입력하면 최근 검색어가 사라짐
+          }}
+          onSearch={(query) => {
+            if (query && query.trim()) {
+              setSearchKeyword(query.trim());
+              saveRecentSearch(query.trim());
+            }
             setIsSearchFocused(false);
-          }
-        }}
-      >
-        <View style={styles.container}>
-          <SearchBar onFocusChange={setIsSearchFocused} />
-          {isSearchFocused && (
-            <RecentSearch
-              visible={isSearchFocused}
-              searches={recentSearches}
-              onSearchClick={(term) => {
-                console.log('검색어 클릭:', term);
-              }}
-              onClose={() => setIsSearchFocused(false)}
-            />
-          )}
-          <BarFilter />
-          <BrandFilterBar brands={brands} />
-          <Filter />
-          <View style={styles.couponContainer}>
-            {coupons.map((sale) => (
-              <View key={sale.saleId} style={styles.couponWrapper}>
-                <CommonCouponCard
-                  coupon={{
-                    gifticonId: sale.gifticonId,
-                    brandName: sale.brandName,
-                    productName: sale.productName,
-                    barcodeNumber: '',
-                    expiryDate: sale.expiryDate,
-                    status: 'NOT_USED' as const,
-                    imageUrl: sale.imageUrl,
-                  }}
-                  discountRate={sale.originalPrice > 0 ? Math.round((1 - sale.salePrice / sale.originalPrice) * 100) : 0}
-                  originalPrice={sale.originalPrice}
-                  handleCardClickProps={() => {
-                    (navigation as any).navigate('PaymentDetail', { 
-                      coupon: {
-                        ...sale,
-                        gifticonType: 'PRODUCT' as const,
-                        originalPrice: sale.originalPrice,
-                      }
-                    });
-                  }}
-                />
-              </View>
-            ))}
-          </View>
-        </View>
-      </ScrollView>
+          }}
+          onFocusChange={setIsSearchFocused} 
+        />
+      </SearchBarContainer>
+      {isSearchFocused && !searchKeyword && (
+        <StickyRecentSearch>
+          <RecentSearch
+            visible={isSearchFocused && !searchKeyword}
+            searches={recentSearches}
+            onSearchClick={(term) => {
+              if (term && term.trim()) {
+                setSearchKeyword(term.trim());
+                saveRecentSearch(term.trim());
+              }
+              setIsSearchFocused(false);
+            }}
+            onClose={() => setIsSearchFocused(false)}
+          />
+        </StickyRecentSearch>
+      )}
+      <ContentContainer>
+        <BarFilter />
+        <BrandFilterBar brands={brands} />
+        <Filter />
+        <CouponContainer>
+          {coupons.map((sale) => (
+            <CouponWrapper key={sale.saleId}>
+              <CommonCouponCard
+                coupon={{
+                  gifticonId: sale.gifticonId,
+                  brandName: sale.brandName,
+                  productName: sale.productName,
+                  barcodeNumber: '',
+                  expiryDate: sale.expiryDate,
+                  status: 'NOT_USED' as const,
+                  imageUrl: sale.imageUrl,
+                }}
+                discountRate={sale.originalPrice > 0 ? Math.round((1 - sale.salePrice / sale.originalPrice) * 100) : 0}
+                originalPrice={sale.originalPrice}
+                handleCardClickProps={() => {
+                  (navigation as any).navigate('PaymentDetail', { 
+                    coupon: {
+                      ...sale,
+                      gifticonType: 'PRODUCT' as const,
+                      originalPrice: sale.originalPrice,
+                    }
+                  });
+                }}
+              />
+            </CouponWrapper>
+          ))}
+        </CouponContainer>
+      </ContentContainer>
     </ContentLayout>
   );
 };

@@ -164,15 +164,15 @@ const HorizontalGiftCard = ({ coupon, filter }: HorizontalGiftCardProps) => {
       </View>
       <View style={styles.infoContainer}>
         <StyledText fontSize={14} fontWeight={400} color={COLORS.text.secondary}>
-          {coupon.brandName}
+          {coupon.brandName || ''}
         </StyledText>
         <View style={styles.textColumn}>
           <StyledText fontSize={19} fontWeight={900} color={COLORS.text.primary}>
-            {coupon.productName}
+            {coupon.productName || ''}
           </StyledText>
           {hasValidPrice && (
             <StyledText fontSize={16} fontWeight={700} color={COLORS.text.primary}>
-              {formattedPrice}원
+              {`${formattedPrice}원`}
             </StyledText>
           )}
         </View>

@@ -15,6 +15,13 @@ export const StyledText: React.FC<StyledTextProps> = ({
   children,
   ...props
 }) => {
+  // children을 안전하게 문자열로 변환
+  const safeChildren = children === null || children === undefined 
+    ? '' 
+    : typeof children === 'number' 
+    ? String(children) 
+    : children;
+
   return (
     <Text
       style={[
@@ -27,7 +34,7 @@ export const StyledText: React.FC<StyledTextProps> = ({
       ]}
       {...props}
     >
-      {children}
+      {safeChildren}
     </Text>
   );
 };

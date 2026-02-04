@@ -323,6 +323,12 @@ export const getMyGifticons = async (
     if (condition.radius !== undefined) {
       params.append('radius', condition.radius.toString());
     }
+    if (condition.brandName !== undefined) {
+      params.append('brandName', condition.brandName);
+    }
+    if (condition.productName !== undefined) {
+      params.append('productName', condition.productName);
+    }
   }
 
   const response = await apiCall<PageGifticonListResponseDto>(

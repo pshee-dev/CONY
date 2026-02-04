@@ -139,4 +139,6 @@ export interface GifticonSearchCondition {
   latitude?: number;
   longitude?: number;
   radius?: number;
+  brandName?: string;
+  productName?: string;
 }
