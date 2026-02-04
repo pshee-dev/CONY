@@ -51,13 +51,13 @@ public class PaymentController implements PaymentControllerDocs {
         try {
             KakaoPayApproveResponse approveResponse = paymentService.payApprove(pgToken, partnerOrderId);
             
-            // 성공 시 프론트엔드로 리다이렉트
-            String redirectUrl = frontendUrl + "/payment/success?orderId=" + partnerOrderId + "&amount=" + approveResponse.getAmount().getTotal();
-            response.sendRedirect(redirectUrl);
+            // 성공 시 메인 페이지로 리다이렉트 (status=success)
+            response.sendRedirect(frontendUrl + "/payment/main?status=success&orderId=" + partnerOrderId + "&amount=" + approveResponse.getAmount().getTotal());
             
         } catch (Exception e) {
             log.error("결제 승인 실패", e);
-            response.sendRedirect(frontendUrl + "/payment/fail?message=" + e.getMessage());
+            // 실패 시 메인 페이지로 리다이렉트 (status=fail)
+            response.sendRedirect(frontendUrl + "/payment/main?status=fail");
         }
     }
 
@@ -72,7 +72,7 @@ public class PaymentController implements PaymentControllerDocs {
             paymentService.cancel(partnerOrderId);
         }
 
-        response.sendRedirect(frontendUrl + "/payment/cancel");
+        response.sendRedirect(frontendUrl + "/payment/main?status=cancel");
     }
 
     @Override
@@ -86,8 +86,6 @@ public class PaymentController implements PaymentControllerDocs {
             paymentService.fail(partnerOrderId);
         }
 
-        response.sendRedirect(frontendUrl + "/payment/fail");
+        response.sendRedirect(frontendUrl + "/payment/main?status=fail");
     }
 }
-
-
