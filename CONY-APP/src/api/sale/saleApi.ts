@@ -46,24 +46,36 @@ async function apiCall<T>(
         if (errorText) {
           try {
             const errorJson = JSON.parse(errorText);
+            // Payment 서버 응답 형식: { status, message, data }
             if (errorJson.message) {
               errorMessage = errorJson.message;
             } else if (errorJson.error) {
               errorMessage = errorJson.error;
+            } else if (errorJson.status && errorJson.status !== 'SUCCESS') {
+              errorMessage = errorJson.message || `API Error: ${errorJson.status}`;
             }
+            console.error('[saleApi] API 에러 응답:', {
+              endpoint,
+              status: response.status,
+              error: errorJson
+            });
           } catch {
             if (errorText.length < 200) {
               errorMessage = errorText;
             }
+            console.error('[saleApi] 에러 텍스트:', errorText);
           }
         }
-      } catch {
+      } catch (e) {
+        console.error('[saleApi] 에러 파싱 실패:', e);
         // 텍스트 파싱 실패 시 기본 메시지 사용
       }
       throw new Error(errorMessage);
     }
 
     const contentType = response.headers.get('content-type');
+    
+    // DELETE 요청의 경우에도 백엔드가 JSON 응답을 반환하므로 정상 처리
     if (!contentType || !contentType.includes('application/json')) {
       const text = await response.text();
       throw new Error(`예상치 못한 응답 형식입니다. (Content-Type: ${contentType || '없음'})`);

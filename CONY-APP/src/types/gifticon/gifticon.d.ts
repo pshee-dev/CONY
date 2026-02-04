@@ -39,6 +39,9 @@ export interface GifticonUpdateRequestDto {
   categoryName?: string;
   expiryDate: string;
   originalPrice?: number;
+  // 자동 판매 설정
+  scheduledSaleDate?: string | null; // ISO date string (YYYY-MM-DD), null이면 자동판매 OFF
+  plannedSalePrice?: number | null;
 }
 
 export interface GifticonUseRequestDto {

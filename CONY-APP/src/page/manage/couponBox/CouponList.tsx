@@ -279,9 +279,9 @@ const CouponList = () => {
       setLoadingRooms(true);
       const roomList = await getMyRooms();
       setRooms(roomList);
-      // 첫 번째 Room을 기본 선택
-      if (roomList.length > 0 && !selectedRoomId) {
-        setSelectedRoomId(roomList[0].roomId);
+      // 기본 선택을 "전체보기"로 설정 (selectedRoomId = null)
+      if (!selectedRoomId) {
+        setSelectedRoomId(null);
       }
     } catch (error) {
       console.error('[CouponList] Room 목록 조회 실패:', error);
@@ -292,9 +292,14 @@ const CouponList = () => {
 
   // Room 선택 핸들러
   const handleFolderClick = useCallback((folderId: string) => {
-    const roomId = parseInt(folderId, 10);
-    if (!isNaN(roomId)) {
-      setSelectedRoomId(roomId);
+    // "전체보기"는 "ALL" ID를 사용
+    if (folderId === 'ALL') {
+      setSelectedRoomId(null);
+    } else {
+      const roomId = parseInt(folderId, 10);
+      if (!isNaN(roomId)) {
+        setSelectedRoomId(roomId);
+      }
     }
   }, []);
 
@@ -307,12 +312,19 @@ const CouponList = () => {
     }
   }, []);
 
-  // Room 목록을 FolderData 형식으로 변환
-  const folders: FolderData[] = rooms.map(room => ({
-    id: room.roomId.toString(),
-    title: room.name,
-    type: selectedRoomId === room.roomId ? 'selected' : 'unselected',
-  }));
+  // Room 목록을 FolderData 형식으로 변환 (전체보기를 항상 첫 번째로 추가)
+  const folders: FolderData[] = [
+    {
+      id: 'ALL',
+      title: '전체보기',
+      type: (selectedRoomId === null ? 'selected' : 'unselected') as 'selected' | 'unselected',
+    },
+    ...rooms.map(room => ({
+      id: room.roomId.toString(),
+      title: room.name,
+      type: (selectedRoomId === room.roomId ? 'selected' : 'unselected') as 'selected' | 'unselected',
+    })),
+  ];
 
   useEffect(() => {
     fetchRooms();

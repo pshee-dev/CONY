@@ -618,6 +618,18 @@ export const analyzeGifticon = async (
 };
 
 /**
+ * 자동 판매 설정 취소 (자동 판매 처리 완료 표시)
+ */
+export const cancelAutoSale = async (gifticonId: number): Promise<void> => {
+  await apiCall<void>(
+    API_ENDPOINTS.GIFTCON_AUTO_SALE_PROCESSED(gifticonId),
+    {
+      method: 'POST',
+    }
+  );
+};
+
+/**
  * Health Check
  */
 export const healthCheck = async (): Promise<string> => {

@@ -170,9 +170,10 @@ const Main = () => {
                   expiryDate: sale.expiryDate,
                   status: 'NOT_USED' as const,
                   imageUrl: sale.imageUrl,
+                  originalPrice: sale.salePrice, // 할인가(판매가)를 coupon.originalPrice에 전달
                 }}
                 discountRate={sale.originalPrice > 0 ? Math.round((1 - sale.salePrice / sale.originalPrice) * 100) : 0}
-                originalPrice={sale.originalPrice}
+                originalPrice={sale.originalPrice} // 원가를 originalPrice prop으로 전달
                 handleCardClickProps={() => {
                   (navigation as any).navigate('PaymentDetail', { 
                     coupon: {

@@ -69,16 +69,37 @@ async function apiCall<T>(
       throw new Error(`예상치 못한 응답 형식입니다. (Content-Type: ${contentType || '없음'})`);
     }
 
-    const responseData: ApiResponse<T> = await response.json();
+    const responseData: any = await response.json();
 
-    // retcode가 200이 아니면 에러 처리
-    if (responseData.head.retcode !== '200') {
-      throw new Error(
-        responseData.head.retmsg || `API Error: ${responseData.head.retcode}`
-      );
+    // 두 가지 응답 형식 지원: { head, body } 또는 { status, message, data }
+    if (responseData.head) {
+      // 기존 형식: { head: { retcode, retmsg }, body }
+      if (responseData.head.retcode !== '200') {
+        throw new Error(
+          responseData.head.retmsg || `API Error: ${responseData.head.retcode}`
+        );
+      }
+      return responseData as ApiResponse<T>;
+    } else if (responseData.status && responseData.data !== undefined) {
+      // 새로운 형식: { status, message, data }
+      if (responseData.status !== 'SUCCESS') {
+        throw new Error(
+          responseData.message || `API Error: ${responseData.status}`
+        );
+      }
+      // ApiResponse 형식으로 변환
+      return {
+        head: {
+          retcode: '200',
+          retmsg: responseData.message || 'Success',
+          timestamp: new Date().toISOString(),
+        },
+        body: responseData.data,
+      } as ApiResponse<T>;
+    } else {
+      console.error('[userApi] API 응답 형식 오류:', responseData);
+      throw new Error('서버 응답 형식이 올바르지 않습니다.');
     }
-
-    return responseData;
   } catch (error) {
     if (error instanceof TypeError && error.message === 'Failed to fetch') {
       throw new Error(
@@ -94,10 +115,41 @@ async function apiCall<T>(
   }
 }
 
+// Dashboard API 응답 타입
+interface UserDashboardResponseDto {
+  name: string;
+  email: string;
+  profileImageUrl: string | null;
+  pointBalance: number;
+  stats: {
+    gifticonCount: number;
+    sharingRoomCount: number;
+    onSaleCount: number;
+  };
+  socialAccount: {
+    provider: string | null;
+    providerName: string | null;
+    connected: boolean;
+  };
+}
+
 /**
- * 사용자 정보 조회
+ * 사용자 정보 조회 (기존 dashboard API 활용)
  */
 export const getUserInfo = async (): Promise<UserInfo> => {
-  const response = await apiCall<UserInfo>('/v1/users/me', { method: 'GET' });
-  return response.body as UserInfo;
+  const response = await apiCall<UserDashboardResponseDto>('/v1/users/me/dashboard', { method: 'GET' });
+  const dashboard = response.body;
+  
+  if (!dashboard) {
+    throw new Error('사용자 정보를 가져올 수 없습니다.');
+  }
+
+  // UserDashboardResponseDto를 UserInfo로 변환
+  return {
+    user_id: 0, // dashboard API에는 user_id가 없으므로 임시값 사용
+    name: dashboard.name,
+    email: dashboard.email,
+    balance: dashboard.pointBalance || 0,
+    avatar_url: dashboard.profileImageUrl || undefined,
+  };
 };
