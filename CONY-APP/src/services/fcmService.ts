@@ -25,7 +25,7 @@ async function waitForFirebaseInit(maxWaitMs: number = 5000): Promise<boolean> {
     if (isFirebaseInitialized()) {
       return true;
     }
-    await new Promise(resolve => setTimeout(resolve, 100));
+    await new Promise<void>(resolve => setTimeout(() => resolve(), 100));
   }
   return isFirebaseInitialized();
 }
@@ -142,6 +142,19 @@ export async function initializeFCM(): Promise<string | null> {
     if (!isInitialized) {
       console.error('[FCM] Firebase 초기화 대기 시간 초과');
       return null;
+    }
+
+    // iOS에서 원격 알림을 받기 위해 디바이스 등록 (필수)
+    if (Platform.OS === 'ios') {
+      try {
+        await messaging().registerDeviceForRemoteMessages();
+        console.log('[FCM] iOS 디바이스 등록 완료');
+      } catch (error: any) {
+        // 이미 등록된 경우 에러가 발생할 수 있음
+        if (error.code !== 'messaging/already-registered') {
+          console.warn('[FCM] iOS 디바이스 등록 중 경고:', error);
+        }
+      }
     }
 
     // 알림 권한 요청
