@@ -5,6 +5,7 @@ import com.cony.manage.domain.room.dto.request.RoomCreateRequestDto;
 import com.cony.manage.domain.room.dto.request.RoomJoinRequestDto;
 import com.cony.manage.domain.room.dto.request.RoomUpdateRequestDto;
 import com.cony.manage.domain.room.dto.response.GifticonRoomResponseDto;
+import com.cony.manage.domain.room.dto.response.RoomMemberResponseDto;
 import com.cony.manage.domain.room.dto.response.RoomResponseDto;
 import com.cony.manage.domain.room.enums.GifticonSearchStatus;
 import com.cony.manage.domain.room.service.RoomService;
@@ -71,5 +72,13 @@ public class RoomController implements RoomControllerDocs {
             @RequestBody RoomJoinRequestDto requestDto,
             @AuthUser Long userId) {
         return ApiResponse.success(roomService.joinRoom(userId, requestDto));
+    }
+
+    @Override
+    @GetMapping("/{roomId}/members")
+    public ApiResponse<List<RoomMemberResponseDto>> getRoomMembers(
+            @PathVariable("roomId") Long roomId,
+            @AuthUser Long userId) {
+        return ApiResponse.success(roomService.getRoomMembers(userId, roomId));
     }
 }

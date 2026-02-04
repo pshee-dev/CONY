@@ -21,6 +21,10 @@ public interface RoomMemberRepository extends JpaRepository<RoomMember, Long> {
     @Query("SELECT rm.room.id, COUNT(rm) FROM RoomMember rm WHERE rm.room.id IN :roomIds GROUP BY rm.room.id")
     List<Object[]> countMembersByRoomIds(@Param("roomIds") List<Long> roomIds);
 
+    // 방의 모든 멤버를 조회합니다 (User 정보 페치 조인).
+    @Query("SELECT rm FROM RoomMember rm JOIN FETCH rm.user WHERE rm.room.id = :roomId")
+    List<RoomMember> findAllByRoomId(@Param("roomId") Long roomId);
+
     /**
      * 사용자가 참여 중인 공유방 개수 조회 (마이페이지용)
      */

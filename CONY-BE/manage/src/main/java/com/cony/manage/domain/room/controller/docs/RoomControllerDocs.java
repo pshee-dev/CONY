@@ -4,6 +4,7 @@ import com.cony.manage.domain.room.dto.request.RoomCreateRequestDto;
 import com.cony.manage.domain.room.dto.request.RoomJoinRequestDto;
 import com.cony.manage.domain.room.dto.request.RoomUpdateRequestDto;
 import com.cony.manage.domain.room.dto.response.GifticonRoomResponseDto;
+import com.cony.manage.domain.room.dto.response.RoomMemberResponseDto;
 import com.cony.manage.domain.room.dto.response.RoomResponseDto;
 import com.cony.manage.domain.room.enums.GifticonSearchStatus;
 import com.cony.manage.global.auth.annotation.AuthUser;
@@ -85,5 +86,15 @@ public interface RoomControllerDocs {
         })
         ApiResponse<Long> joinRoom(
                         @RequestBody(description = "참여 코드", required = true) RoomJoinRequestDto requestDto,
+                        @AuthUser Long userId);
+
+        @Operation(summary = "방 멤버 목록 조회", description = "방에 참여 중인 모든 멤버의 정보를 조회합니다.")
+        @ApiResponses(value = {
+                        @io.swagger.v3.oas.annotations.responses.ApiResponse(responseCode = "200", description = "조회 성공"),
+                        @io.swagger.v3.oas.annotations.responses.ApiResponse(responseCode = "403", description = "접근 권한 없음 (방 멤버가 아님)", content = @Content),
+                        @io.swagger.v3.oas.annotations.responses.ApiResponse(responseCode = "404", description = "방을 찾을 수 없음", content = @Content)
+        })
+        ApiResponse<List<RoomMemberResponseDto>> getRoomMembers(
+                        @Parameter(description = "방 ID", required = true) @PathVariable("roomId") Long roomId,
                         @AuthUser Long userId);
 }
