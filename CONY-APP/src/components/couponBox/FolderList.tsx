@@ -58,6 +58,19 @@ const RoomNameInput = styled.TextInput`
   margin-top: 12px;
 `;
 
+const RoomCodeInput = styled.TextInput`
+  border-width: 1px;
+  border-color: ${COLORS.background.lightGray};
+  border-radius: 8px;
+  padding-vertical: 12px;
+  padding-horizontal: 16px;
+  font-size: 14px;
+  color: ${COLORS.text.primary};
+  margin-bottom: 20px;
+  margin-top: 12px;
+  text-transform: uppercase;
+`;
+
 const ButtonGroup = styled.View`
   flex-direction: row;
   gap: 12px;
@@ -262,7 +275,112 @@ const FolderList = ({ folders, onFolderClick, onFolderLongPress, onRoomCreated }
         </ModalOverlay>
       </Modal>
 
-     
+      {/* 공유방 생성 모달 */}
+      <Modal
+        visible={isCreateModalOpen}
+        transparent
+        animationType="fade"
+        onRequestClose={() => setIsCreateModalOpen(false)}
+      >
+        <ModalOverlay
+          activeOpacity={1}
+          onPress={() => setIsCreateModalOpen(false)}
+        >
+          <ModalContent
+            activeOpacity={1}
+            onPress={(e) => e.stopPropagation()}
+          >
+            <StyledText fontSize={15} fontWeight={700} color={COLORS.text.primary} style={{ marginBottom: 12 }}>
+              새 공유방 만들기
+            </StyledText>
+            <StyledText fontSize={13} fontWeight={400} color={COLORS.text.secondary} style={{ marginBottom: 8 }}>
+              공유방 이름
+            </StyledText>
+            <RoomNameInput
+              placeholder="공유방 이름을 입력하세요"
+              value={newRoomName}
+              onChangeText={setNewRoomName}
+              autoFocus
+            />
+            <ButtonGroup>
+              <ModalButton
+                variant="cancel"
+                onPress={() => {
+                  setIsCreateModalOpen(false);
+                  setNewRoomName('');
+                }}
+              >
+                <StyledText fontSize={13} fontWeight={700} color={COLORS.text.secondary}>
+                  취소
+                </StyledText>
+              </ModalButton>
+              <ModalButton
+                variant="confirm"
+                onPress={handleCreateRoom}
+                style={{ backgroundColor: COLORS.primary }}
+              >
+                <StyledText fontSize={13} fontWeight={700} color={COLORS.white}>
+                  생성
+                </StyledText>
+              </ModalButton>
+            </ButtonGroup>
+          </ModalContent>
+        </ModalOverlay>
+      </Modal>
+
+      {/* 초대코드로 참여하기 모달 */}
+      <Modal
+        visible={isJoinModalOpen}
+        transparent
+        animationType="fade"
+        onRequestClose={() => setIsJoinModalOpen(false)}
+      >
+        <ModalOverlay
+          activeOpacity={1}
+          onPress={() => setIsJoinModalOpen(false)}
+        >
+          <ModalContent
+            activeOpacity={1}
+            onPress={(e) => e.stopPropagation()}
+          >
+            <StyledText fontSize={15} fontWeight={700} color={COLORS.text.primary} style={{ marginBottom: 12 }}>
+              초대코드로 참여하기
+            </StyledText>
+            <StyledText fontSize={13} fontWeight={400} color={COLORS.text.secondary} style={{ marginBottom: 8 }}>
+              초대 코드
+            </StyledText>
+            <RoomCodeInput
+              placeholder="초대 코드를 입력하세요"
+              value={joinRoomCode}
+              onChangeText={(text) => setJoinRoomCode(text.toUpperCase())}
+              autoCapitalize="characters"
+              autoFocus
+            />
+            <ButtonGroup>
+              <ModalButton
+                variant="cancel"
+                onPress={() => {
+                  setIsJoinModalOpen(false);
+                  setJoinRoomCode('');
+                }}
+              >
+                <StyledText fontSize={13} fontWeight={700} color={COLORS.text.secondary}>
+                  취소
+                </StyledText>
+              </ModalButton>
+              <ModalButton
+                variant="confirm"
+                onPress={handleJoinRoom}
+                style={{ backgroundColor: COLORS.primary }}
+              >
+                <StyledText fontSize={13} fontWeight={700} color={COLORS.white}>
+                  참여
+                </StyledText>
+              </ModalButton>
+            </ButtonGroup>
+          </ModalContent>
+        </ModalOverlay>
+      </Modal>
     </>
   );
 };

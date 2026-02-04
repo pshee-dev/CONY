@@ -185,17 +185,25 @@ const CommonCouponCard = ({
           <View style={styles.priceContainer}>
             {displayDiscountRate > 0 && (
               <>
-                <StyledText fontSize={16} fontWeight={700} color={COLORS.primary}>{`${displayDiscountRate}%`}</StyledText>
-                {hasValidPrice && (
-                  <StyledText fontSize={18} fontWeight={700} color={COLORS.text.primary}>{formattedPrice}원</StyledText>
+                <StyledText fontSize={16} fontWeight={700} color={COLORS.primary}>
+                  {`${displayDiscountRate}%`}
+                </StyledText>
+                {hasValidPrice && formattedPrice && (
+                  <StyledText fontSize={18} fontWeight={700} color={COLORS.text.primary}>
+                    {`${formattedPrice}원`}
+                  </StyledText>
                 )}
               </>
             )}
-            {!displayDiscountRate && hasValidPrice && (
-              <StyledText fontSize={18} fontWeight={700} color={COLORS.text.primary}>{formattedPrice}원</StyledText>
+            {!displayDiscountRate && hasValidPrice && formattedPrice && (
+              <StyledText fontSize={18} fontWeight={700} color={COLORS.text.primary}>
+                {`${formattedPrice}원`}
+              </StyledText>
             )}
             {formattedOriginalPrice && (
-              <StyledText fontSize={14} fontWeight={400} color={COLORS.text.secondary}>{formattedOriginalPrice}원</StyledText>
+              <StyledText fontSize={14} fontWeight={400} color={COLORS.text.secondary}>
+                {`${formattedOriginalPrice}원`}
+              </StyledText>
             )}
           </View>
         )}

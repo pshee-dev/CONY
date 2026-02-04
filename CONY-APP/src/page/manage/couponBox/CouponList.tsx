@@ -57,6 +57,7 @@ const CouponList = () => {
   const [selectedSort, setSelectedSort] = useState<SortType>(routeParams?.initialSort || 'period');
   const [selectedType, setSelectedType] = useState<AvailableType>('available');
   const [expiringSoon, setExpiringSoon] = useState<boolean>(routeParams?.initialExpiringSoon || false);
+  const [searchKeyword, setSearchKeyword] = useState<string>('');
   const [rooms, setRooms] = useState<RoomResponseDto[]>([]);
   const [selectedRoomId, setSelectedRoomId] = useState<number | null>(null);
   const [loadingRooms, setLoadingRooms] = useState(true);
@@ -88,7 +89,7 @@ const CouponList = () => {
         const response = await getGifticonsInRoom(
           selectedRoomId,
           status,
-          undefined, // keyword
+          searchKeyword.trim() || undefined, // keyword
           { page: 0, size: 50, sort }
         );
 
@@ -154,6 +155,12 @@ const CouponList = () => {
         condition.expiringSoon = true;
       }
 
+      // 검색어가 있으면 brandName과 productName에 모두 설정 (백엔드에서 OR 검색)
+      if (searchKeyword.trim()) {
+        condition.brandName = searchKeyword.trim();
+        condition.productName = searchKeyword.trim();
+      }
+
       const response = await getMyGifticons(
         { page: 0, size: 50, sort },
         condition
@@ -192,7 +199,7 @@ const CouponList = () => {
       // 에러 발생 시 빈 배열로 설정하여 앱이 크래시되지 않도록 함
       setCoupons([]);
     }
-  }, [selectedSort, selectedType, expiringSoon, selectedRoomId]);
+  }, [selectedSort, selectedType, expiringSoon, selectedRoomId, searchKeyword]);
 
   // route params 변경 감지 및 상태 업데이트
   // route.params를 JSON.stringify로 비교하여 변경 감지
@@ -358,6 +365,7 @@ const CouponList = () => {
             key={`filter-${selectedSort}`}
             selectedSort={selectedSort}
             onSortChange={setSelectedSort}
+            onSearch={(query) => setSearchKeyword(query)}
           />
           <AvailableFilter 
             selectedType={selectedType}

@@ -36,13 +36,21 @@ async function apiCall<T>(
       let errorMessage = `HTTP ${response.status}: ${response.statusText}`;
       try {
         const errorText = await response.text();
+        console.error(`[apiCall] 에러 응답 (${endpoint}):`, {
+          status: response.status,
+          statusText: response.statusText,
+          errorText,
+        });
         if (errorText) {
           try {
             const errorJson = JSON.parse(errorText);
+            console.error('[apiCall] 에러 JSON:', errorJson);
             if (errorJson.head?.retmsg) {
               errorMessage = errorJson.head.retmsg;
             } else if (errorJson.message) {
               errorMessage = errorJson.message;
+            } else if (errorJson.data?.message) {
+              errorMessage = errorJson.data.message;
             }
           } catch {
             if (errorText.length < 200) {
@@ -175,12 +183,25 @@ export const getGifticonsInRoom = async (
 export const joinRoomByCode = async (
   roomCode: string
 ): Promise<RoomResponseDto> => {
-  const response = await apiCall<RoomResponseDto>(
-    API_ENDPOINTS.ROOM_JOIN,
-    {
-      method: 'POST',
-      body: JSON.stringify({ roomCode }),
-    }
-  );
-  return response.body as RoomResponseDto;
+  console.log('[joinRoomByCode] 요청 시작:', { roomCode, endpoint: API_ENDPOINTS.ROOM_JOIN });
+  
+  try {
+    const response = await apiCall<RoomResponseDto>(
+      API_ENDPOINTS.ROOM_JOIN,
+      {
+        method: 'POST',
+        body: JSON.stringify({ roomCode }),
+      }
+    );
+    console.log('[joinRoomByCode] 성공:', response);
+    return response.body as RoomResponseDto;
+  } catch (error: any) {
+    console.error('[joinRoomByCode] 에러 상세:', {
+      message: error?.message,
+      roomCode,
+      endpoint: API_ENDPOINTS.ROOM_JOIN,
+      fullError: error,
+    });
+    throw error;
+  }
 };

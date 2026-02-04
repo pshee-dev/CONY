@@ -10,6 +10,7 @@ const Container = styled.View`
   flex: 1;
   width: 100%;
   background-color: '#f5f5f5';
+  position: relative;
 `;
 
 const HeaderSection = styled.View`
@@ -34,6 +35,7 @@ interface ContentLayoutProps {
   onBack?: () => void;
   onNotificationClick?: () => void;
   onProfileClick?: () => void;
+  stickyHeaderIndices?: number[];
 }
 
 const ContentLayout = ({
@@ -43,6 +45,7 @@ const ContentLayout = ({
   onBack,
   onNotificationClick,
   onProfileClick,
+  stickyHeaderIndices,
 }: ContentLayoutProps) => {
   return (
     <Container>
@@ -55,7 +58,10 @@ const ContentLayout = ({
           onProfileClick={onProfileClick}
         />
       </HeaderSection>
-      <ContentSection showsVerticalScrollIndicator={false}>
+      <ContentSection 
+        showsVerticalScrollIndicator={false}
+        stickyHeaderIndices={stickyHeaderIndices}
+      >
         {children}
       </ContentSection>
       <Footer />
