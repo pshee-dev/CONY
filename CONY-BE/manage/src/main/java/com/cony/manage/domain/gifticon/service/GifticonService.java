@@ -15,6 +15,7 @@ public interface GifticonService {
     GifticonDetailResponseDto getGifticonDetail(Long gifticonId, Long userId);
 
     Long updateGifticon(Long gifticonId, Long userId, GifticonUpdateRequestDto request, MultipartFile image, MultipartFile thumbnail);
+    void deleteGifticon(Long gifticonId, Long userId);
 
     Long useGifticon(Long gifticonId, Long userId, GifticonUseRequestDto request);
     void cancelUseGifticon(Long logId, Long userId, boolean isProduct);

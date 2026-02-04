@@ -8,9 +8,11 @@ import com.cony.manage.global.error.CustomException;
 import com.cony.manage.global.error.ErrorCode;
 import jakarta.persistence.*;
 import lombok.*;
+import org.hibernate.annotations.ColumnDefault;
 import org.hibernate.annotations.Formula;
 
 import java.time.LocalDate;
+import java.util.UUID;
 
 @Entity
 @Getter
@@ -37,6 +39,8 @@ public class Gifticon {
     private String barcodeNumber;
     @Enumerated(EnumType.STRING)
     private GifticonStatus status;
+    @ColumnDefault("false")
+    private boolean isDeleted;
 
     // === 자동판매 설정 === //
     private LocalDate scheduledSaleDate;            // 판매 예정일 (null이면 자동판매 OFF)
@@ -75,6 +79,15 @@ public class Gifticon {
         this.expiryDate = expiryDate;
         this.originalPrice = originalPrice;
         this.currentBalance = originalPrice;
+    }
+
+    /**
+     * 비지니스 로직(삭제)
+     */
+    public void delete() {
+        this.barcodeNumber = "deleted:" + UUID.randomUUID();
+        this.scheduledSaleDate = null;
+        this.isDeleted = true;
     }
 
     /**

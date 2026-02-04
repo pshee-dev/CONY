@@ -28,7 +28,7 @@ public interface GifticonRepository extends JpaRepository<Gifticon, Long>, JpaSp
 
         Page<Gifticon> findByUserIdAndStatus(Long userId, GifticonStatus status, Pageable pageable);
 
-        @Query("SELECT DISTINCT g.brand.id as id, g.brand.name as name, g.brand.iconUrl as iconUrl FROM Gifticon g WHERE g.user.id = :userId AND g.status <> :excludeStatus")
+        @Query("SELECT DISTINCT g.brand.id as id, g.brand.name as name, g.brand.iconUrl as iconUrl FROM Gifticon g WHERE g.user.id = :userId AND g.status <> :excludeStatus AND g.isDeleted = false")
         List<BrandProjection> findDistinctBrandsByUserId(@Param("userId") Long userId,
                         @Param("excludeStatus") GifticonStatus excludeStatus);
 
@@ -37,10 +37,12 @@ public interface GifticonRepository extends JpaRepository<Gifticon, Long>, JpaSp
          * - 판매 예정일이 설정되어 있고 (scheduledSaleDate IS NOT NULL)
          * - 판매 예정일이 오늘 이전이거나 오늘
          * - 미사용 상태
+         * - 삭제되지 않은 상태
          */
         @Query("SELECT g FROM Gifticon g WHERE g.scheduledSaleDate IS NOT NULL " +
                         "AND g.scheduledSaleDate <= :today " +
-                        "AND g.status = :status")
+                        "AND g.status = :status " +
+                        "AND g.isDeleted = false")
         List<Gifticon> findAutoSaleTargetsWithoutNotification(@Param("today") LocalDate today,
                         @Param("status") GifticonStatus status);
 
@@ -49,17 +51,19 @@ public interface GifticonRepository extends JpaRepository<Gifticon, Long>, JpaSp
          * - 자동판매 미설정 (scheduledSaleDate IS NULL)
          * - 유효기간이 1달 이내
          * - 미사용 상태
+         * - 삭제되지 않은 상태
          */
         @Query("SELECT g FROM Gifticon g WHERE g.scheduledSaleDate IS NULL " +
                         "AND g.expiryDate <= :oneMonthLater " +
                         "AND g.expiryDate > :today " +
-                        "AND g.status = :status")
+                        "AND g.status = :status " +
+                        "AND g.isDeleted = false")
         List<Gifticon> findAutoSaleTargetsWithNotification(
                         @Param("today") LocalDate today,
                         @Param("oneMonthLater") LocalDate oneMonthLater,
                         @Param("status") GifticonStatus status);
 
-        @Query("SELECT g FROM Gifticon g WHERE g.room.id = :roomId")
+        @Query("SELECT g FROM Gifticon g WHERE g.room.id = :roomId AND g.isDeleted = false")
         Page<Gifticon> findAllByRoomId(@Param("roomId") Long roomId, Pageable pageable);
 
         /**
@@ -69,19 +73,23 @@ public interface GifticonRepository extends JpaRepository<Gifticon, Long>, JpaSp
 
         // --- 알림 관련 메서드 ---
 
-        // 특정 브랜드의 사용 가능한 기프티콘 개수
-        int countByUserIdAndBrandIdAndStatus(Long userId, Integer brandId, GifticonStatus status);
+        // 특정 브랜드의 사용 가능한 기프티콘 개수 (삭제되지 않은 것만)
+        @Query("SELECT COUNT(g) FROM Gifticon g WHERE g.user.id = :userId AND g.brand.id = :brandId AND g.status = :status AND g.isDeleted = false")
+        int countByUserIdAndBrandIdAndStatus(@Param("userId") Long userId, @Param("brandId") Integer brandId,
+                        @Param("status") GifticonStatus status);
 
-        // 여러 브랜드 중 사용 가능한 기프티콘 개수 (클러스터용)
-        int countByUserIdAndBrandIdInAndStatus(Long userId, Collection<Integer> brandIds, GifticonStatus status);
+        // 여러 브랜드 중 사용 가능한 기프티콘 개수 (클러스터용, 삭제되지 않은 것만)
+        @Query("SELECT COUNT(g) FROM Gifticon g WHERE g.user.id = :userId AND g.brand.id IN :brandIds AND g.status = :status AND g.isDeleted = false")
+        int countByUserIdAndBrandIdInAndStatus(@Param("userId") Long userId,
+                        @Param("brandIds") Collection<Integer> brandIds, @Param("status") GifticonStatus status);
 
-        // 유효기간 만료일이 특정 날짜들에 포함되는 기프티콘 조회 (사용자 정보 Fetch Join)
-        @Query("SELECT g FROM Gifticon g JOIN FETCH g.user WHERE g.expiryDate IN :dates AND g.status = :status")
+        // 유효기간 만료일이 특정 날짜들에 포함되는 기프티콘 조회 (사용자 정보 Fetch Join, 삭제되지 않은 것만)
+        @Query("SELECT g FROM Gifticon g JOIN FETCH g.user WHERE g.expiryDate IN :dates AND g.status = :status AND g.isDeleted = false")
         List<Gifticon> findByExpiryDateInAndStatus(@Param("dates") Collection<LocalDate> dates,
                         @Param("status") GifticonStatus status);
 
-        // 유효기간 만료일이 특정 기간 내인 기프티콘 조회 (사용자 정보 Fetch Join)
-        @Query("SELECT g FROM Gifticon g JOIN FETCH g.user WHERE g.expiryDate BETWEEN :startDate AND :endDate AND g.status = :status")
+        // 유효기간 만료일이 특정 기간 내인 기프티콘 조회 (사용자 정보 Fetch Join, 삭제되지 않은 것만)
+        @Query("SELECT g FROM Gifticon g JOIN FETCH g.user WHERE g.expiryDate BETWEEN :startDate AND :endDate AND g.status = :status AND g.isDeleted = false")
         List<Gifticon> findByExpiryDateBetweenAndStatus(@Param("startDate") LocalDate startDate,
                         @Param("endDate") LocalDate endDate, @Param("status") GifticonStatus status);
 }

@@ -18,6 +18,9 @@ public class GifticonSpecification {
             // WHERE user_id = ?
             predicates.add(criteriaBuilder.equal(root.get("user").get("id"), userId));
 
+            // AND is_deleted = false (기본 조건)
+            predicates.add(criteriaBuilder.isFalse(root.get("isDeleted")));
+
             if (Boolean.TRUE.equals(condition.getExpiringSoon())) {
                 LocalDate today = LocalDate.now();
                 LocalDate oneMonthLater = today.plusMonths(1);
