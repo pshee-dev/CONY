@@ -30,4 +30,7 @@ public interface RoomMemberRepository extends JpaRepository<RoomMember, Long> {
      * 사용자가 특정 역할로 공유방에 참여 중인지 확인 (탈퇴 검증용)
      */
     boolean existsByUserIdAndRole(Long userId, RoomRole role);
+
+    // 방에 참여 중인 멤버 수를 조회합니다 (정원 초과 확인용).
+    long countByRoomId(Long roomId);
 }

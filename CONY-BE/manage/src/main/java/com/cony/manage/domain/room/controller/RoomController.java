@@ -2,6 +2,7 @@ package com.cony.manage.domain.room.controller;
 
 import com.cony.manage.domain.room.controller.docs.RoomControllerDocs;
 import com.cony.manage.domain.room.dto.request.RoomCreateRequestDto;
+import com.cony.manage.domain.room.dto.request.RoomJoinRequestDto;
 import com.cony.manage.domain.room.dto.request.RoomUpdateRequestDto;
 import com.cony.manage.domain.room.dto.response.GifticonRoomResponseDto;
 import com.cony.manage.domain.room.dto.response.RoomResponseDto;
@@ -62,5 +63,13 @@ public class RoomController implements RoomControllerDocs {
             @AuthUser Long userId) {
         roomService.updateRoomName(userId, roomId, requestDto);
         return ApiResponse.success(null);
+    }
+
+    @Override
+    @PostMapping("/join")
+    public ApiResponse<Long> joinRoom(
+            @RequestBody RoomJoinRequestDto requestDto,
+            @AuthUser Long userId) {
+        return ApiResponse.success(roomService.joinRoom(userId, requestDto));
     }
 }
