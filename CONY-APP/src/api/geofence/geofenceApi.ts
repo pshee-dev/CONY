@@ -1,6 +1,6 @@
 import { API_BASE_URL, API_ENDPOINTS } from '@/constants/api';
 import AsyncStorage from '@react-native-async-storage/async-storage';
-import type { GeofenceRequestDto, GeofenceResponseDto } from '@/types/geofence/geofence';
+import type { GeofenceRequestDto, GeofenceResponseDto, GeofenceEntryRequestDto } from '@/types/geofence/geofence';
 
 interface ApiResponseData<T> {
   status: string;
@@ -106,4 +106,22 @@ export const getNearbyStores = async (
   );
 
   return response.data;
+};
+
+/**
+ * 지오펜스 진입 이벤트 전송
+ * 사용자가 지오펜스 영역에 진입했을 때 호출합니다.
+ */
+export const handleEntryEvent = async (
+  request: GeofenceEntryRequestDto
+): Promise<void> => {
+  console.log('[handleEntryEvent] 진입 이벤트 전송:', request);
+
+  await apiCall<void>(
+    API_ENDPOINTS.GEOFENCE_ENTRY,
+    {
+      method: 'POST',
+      body: JSON.stringify(request),
+    }
+  );
 };

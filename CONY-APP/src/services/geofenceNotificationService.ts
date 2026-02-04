@@ -1,19 +1,3 @@
-/**
- * 백그라운드 Geofence 알림 서비스 (React Native)
- * 사용자가 가진 기프티콘의 매장 근처에 있을 때 알림을 보냅니다.
- * 
- * ✅ React Native의 장점:
- * - 완전한 백그라운드 위치 추적 가능
- * - 앱이 종료되어도 백그라운드에서 동작
- * - 네이티브 알림 지원
- * 
- * 필요한 라이브러리:
- * - @react-native-async-storage/async-storage (토큰 저장)
- * - @react-native-community/geolocation 또는 react-native-geolocation-service (위치 추적)
- * - @notifee/react-native 또는 react-native-push-notification (알림)
- * - react-native-background-geolocation (백그라운드 위치 추적, 유료) 또는 BackgroundFetch
- */
-
 import Geolocation from '@react-native-community/geolocation';
 import notifee, { AndroidImportance } from '@notifee/react-native';
 import AsyncStorage from '@react-native-async-storage/async-storage';
@@ -360,9 +344,9 @@ class GeofenceNotificationService {
   }
 
   /**
-   * 현재 위치 가져오기
+   * 현재 위치 가져오기 (재시도 로직 포함)
    */
-  private getCurrentPosition(): Promise<{ lat: number; lon: number }> {
+  private getCurrentPosition(retryCount: number = 0): Promise<{ lat: number; lon: number }> {
     return new Promise((resolve, reject) => {
       Geolocation.getCurrentPosition(
         (position) => {
@@ -372,12 +356,26 @@ class GeofenceNotificationService {
           });
         },
         (error) => {
+          // 타임아웃 에러이고 재시도 횟수가 2회 미만이면 재시도
+          if (error.code === 3 && retryCount < 2) {
+            console.log(`[GeofenceService] 위치 요청 타임아웃, 재시도 ${retryCount + 1}/2`);
+            // 낮은 정확도로 재시도
+            setTimeout(() => {
+              this.getCurrentPosition(retryCount + 1)
+                .then(resolve)
+                .catch(reject);
+            }, 2000);
+            return;
+          }
+          
+          // 최종 실패 시 에러 반환
           reject(new Error(`위치 정보를 가져올 수 없습니다: ${error.message}`));
         },
         {
-          enableHighAccuracy: true,
-          timeout: 10000,
-          maximumAge: 60000,
+          // 재시도 시에는 낮은 정확도 사용
+          enableHighAccuracy: retryCount === 0,
+          timeout: 20000, // 20초로 증가
+          maximumAge: 300000, // 5분 캐시 허용 (배터리 절약)
         }
       );
     });
@@ -428,12 +426,15 @@ class GeofenceNotificationService {
         this.checkNearbyStores(latitude, longitude);
       },
       (error) => {
-        console.error('위치 감시 오류:', error);
+        // 백그라운드에서는 에러를 조용히 로그만 남김
+        if (AppState.currentState === 'active') {
+          console.error('위치 감시 오류:', error);
+        }
       },
       {
-        enableHighAccuracy: true,
-        timeout: 10000,
-        maximumAge: 30000, // 30초 캐시
+        enableHighAccuracy: false, // 배터리 절약 및 타임아웃 방지
+        timeout: 20000, // 20초로 증가
+        maximumAge: 300000, // 5분 캐시 허용 (배터리 절약)
         distanceFilter: 100, // 100m 이동 시에만 업데이트 (배터리 절약)
       }
     );
@@ -447,9 +448,11 @@ class GeofenceNotificationService {
         await this.checkNearbyStores(position.lat, position.lon);
       } catch (error) {
         // 백그라운드에서는 위치 권한이 제한될 수 있으므로 에러는 무시
+        // 포그라운드에서도 타임아웃은 정상적인 상황일 수 있으므로 경고만 출력
         if (AppState.currentState === 'active') {
-          console.error('주기적 위치 체크 실패:', error);
+          console.warn('주기적 위치 체크 실패 (다음 주기에 재시도):', error);
         }
+        // 에러를 무시하고 다음 주기에 재시도
       }
     }, this.checkIntervalMs);
 

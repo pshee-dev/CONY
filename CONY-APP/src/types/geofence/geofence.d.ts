@@ -35,3 +35,9 @@ export interface GeofenceResponseDto {
   center: CenterPoint;
   points: MapPoint[];
 }
+
+export interface GeofenceEntryRequestDto {
+  geofenceId: string; // 지오펜스 ID (단일 매장: '101', 클러스터: 'C_101')
+  lat: number; // 사용자 현재 위도
+  lon: number; // 사용자 현재 경도
+}

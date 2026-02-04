@@ -126,9 +126,10 @@ const PaymentDetail = () => {
                     partnerOrderId: paymentResponse.tid,
                     saleId: saleId,
                   });
-                } catch (error) {
+                } catch (error: any) {
                   console.error('결제 준비 오류:', error);
-                  Alert.alert('오류', '결제 준비 중 오류가 발생했습니다.');
+                  const errorMessage = error.message || '결제 준비 중 오류가 발생했습니다.';
+                  Alert.alert('결제 오류', errorMessage);
                 } finally {
                   setIsPurchasing(false);
                 }
@@ -178,9 +179,10 @@ const PaymentDetail = () => {
                     partnerOrderId: paymentResponse.tid,
                     saleId: saleId,
                   });
-                } catch (paymentError) {
+                } catch (paymentError: any) {
                   console.error('결제 준비 오류:', paymentError);
-                  Alert.alert('오류', '결제 준비 중 오류가 발생했습니다.');
+                  const errorMessage = paymentError.message || '결제 준비 중 오류가 발생했습니다.';
+                  Alert.alert('결제 오류', errorMessage);
                 }
               },
             },

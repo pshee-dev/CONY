@@ -10,12 +10,13 @@ import AutoSaleCard from '@/components/sale/AutoSaleCard';
 import AddProductButton from '@/components/sale/AddProductButton';
 import EmptyState from '@/components/sale/EmptyState';
 import { getMySales, cancelSale } from '@/api/sale/saleApi';
-import { getMyGifticons } from '@/api/gifticon/gifticonApi';
+import { getMyGifticons, cancelAutoSale } from '@/api/gifticon/gifticonApi';
 import { SaleListResponseDto, SaleStatus } from '@/types/sale/sale';
 import { GifticonListResponseDto } from '@/types/gifticon/gifticon';
 import { COLORS } from '@/constants/colors';
 
 const Container = styled.View`
+  padding-top: 10%;
   flex: 1;
 `;
 
@@ -25,7 +26,7 @@ const CouponListContainer = styled.View`
   padding-bottom: 100px;
 `;
 
-type TabType = 'PENDING' | 'ON_SALE' | 'SOLD_OUT';
+type TabType = 'PENDING' |'SOLD_OUT';
 
 const MySalesPage = () => {
   const navigation = useNavigation();
@@ -40,17 +41,16 @@ const MySalesPage = () => {
       setLoading(true);
       
       if (activeTab === 'PENDING') {
-        // 판매 대기: 자동 판매 등록된 기프티콘 조회
-        const response = await getMyGifticons({ page: 0, size: 50 });
+        // 판매 대기: 자동 판매 등록된 기프티콘과 판매 중인 쿠폰 모두 조회
+        // 1. 자동 판매 등록된 기프티콘 조회
+        const gifticonResponse = await getMyGifticons({ page: 0, size: 50 });
         
-        console.log('[MySalesPage] 전체 기프티콘 개수:', response.content.length);
-        console.log('[MySalesPage] 첫 번째 기프티콘:', JSON.stringify(response.content[0], null, 2));
+        console.log('[MySalesPage] 전체 기프티콘 개수:', gifticonResponse.content.length);
         
         // scheduledSaleDate가 있는 기프티콘만 필터링 (자동 판매 등록된 것)
-        const autoSaleList = response.content.filter(
+        const autoSaleList = gifticonResponse.content.filter(
           (gifticon) => {
             const hasScheduledDate = !!(gifticon.scheduledSaleDate || gifticon.autoSellDate);
-            // scheduledSaleDate만 있으면 자동 판매 등록된 것으로 간주 (plannedSalePrice는 선택사항)
             if (hasScheduledDate) {
               console.log('[MySalesPage] 자동 판매 기프티콘 발견:', {
                 gifticonId: gifticon.gifticonId,
@@ -68,7 +68,7 @@ const MySalesPage = () => {
         console.log('[MySalesPage] 자동 판매 등록된 기프티콘 개수:', autoSaleList.length);
         
         // 검색 키워드가 있으면 필터링
-        const filtered = searchKeyword
+        const filteredAutoSale = searchKeyword
           ? autoSaleList.filter(
               (gifticon) =>
                 gifticon.brandName.toLowerCase().includes(searchKeyword.toLowerCase()) ||
@@ -76,12 +76,22 @@ const MySalesPage = () => {
             )
           : autoSaleList;
         
-        setAutoSaleGifticons(filtered);
-        setSales([]);
+        // 2. 판매 중인 쿠폰 조회 (ON_SALE 상태)
+        const salesResponse = await getMySales('ON_SALE', searchKeyword || undefined, { page: 0, size: 50 });
+        console.log('[MySalesPage] 판매 중인 쿠폰 개수:', salesResponse.content.length);
+        
+        // 3. 판매 대기 중인 쿠폰도 조회 (PENDING 상태 - 자동 판매로 생성된 판매글 포함)
+        const pendingSalesResponse = await getMySales('PENDING', searchKeyword || undefined, { page: 0, size: 50 });
+        console.log('[MySalesPage] 판매 대기 중인 쿠폰 개수:', pendingSalesResponse.content.length);
+        
+        // 판매 중인 쿠폰과 판매 대기 중인 쿠폰을 합침
+        const allSales = [...salesResponse.content, ...pendingSalesResponse.content];
+        
+        setAutoSaleGifticons(filteredAutoSale);
+        setSales(allSales);
       } else {
-        // 판매중, 판매 완료: 실제 판매 목록 조회
-        const status: SaleStatus | undefined = activeTab === 'ON_SALE' ? 'ON_SALE' : 'SOLD_OUT';
-        const response = await getMySales(status, searchKeyword || undefined, { page: 0, size: 50 });
+        // 판매 완료: 실제 판매 목록 조회
+        const response = await getMySales('SOLD_OUT', searchKeyword || undefined, { page: 0, size: 50 });
         setSales(response.content);
         setAutoSaleGifticons([]);
       }
@@ -112,7 +122,8 @@ const MySalesPage = () => {
               fetchSales();
             } catch (error: any) {
               console.error('판매 취소 실패:', error);
-              Alert.alert('오류', '판매 취소에 실패했습니다.');
+              const errorMessage = error?.message || '판매 취소에 실패했습니다.';
+              Alert.alert('판매 취소 오류', errorMessage);
             }
           },
         },
@@ -130,13 +141,24 @@ const MySalesPage = () => {
           text: '예',
           onPress: async () => {
             try {
-              // TODO: 자동 판매 취소 API 호출 (기프티콘 수정 API 사용)
-              // await updateGifticon(gifticonId, { scheduledSaleDate: null, plannedSalePrice: null });
-              Alert.alert('알림', '자동 판매 설정이 취소되었습니다.');
+              // 해당 기프티콘의 판매글이 있는지 확인
+              const existingSale = sales.find(sale => sale.gifticonId === gifticonId);
+              
+              if (existingSale) {
+                // 판매글이 있으면 cancelSale 호출 (자동판매 설정 해제 포함)
+                await cancelSale(existingSale.saleId);
+                Alert.alert('알림', '판매가 취소되었습니다.');
+              } else {
+                // 판매글이 없으면 자동 판매 설정만 취소
+                await cancelAutoSale(gifticonId);
+                Alert.alert('알림', '자동 판매 설정이 취소되었습니다.');
+              }
+              
               fetchSales();
             } catch (error: any) {
               console.error('자동 판매 취소 실패:', error);
-              Alert.alert('오류', '자동 판매 취소에 실패했습니다.');
+              const errorMessage = error?.message || '자동 판매 취소에 실패했습니다.';
+              Alert.alert('자동 판매 취소 오류', errorMessage);
             }
           },
         },
@@ -151,7 +173,6 @@ const MySalesPage = () => {
 
   const getEmptyMessage = () => {
     if (activeTab === 'PENDING') return '판매 대기 중인 쿠폰이 없습니다.';
-    if (activeTab === 'ON_SALE') return '판매 중인 쿠폰이 없습니다.';
     return '판매 완료된 쿠폰이 없습니다.';
   };
 
@@ -166,16 +187,28 @@ const MySalesPage = () => {
             {loading ? (
               <EmptyState message="로딩 중..." />
             ) : activeTab === 'PENDING' ? (
-              autoSaleGifticons.length === 0 ? (
+              autoSaleGifticons.length === 0 && sales.length === 0 ? (
                 <EmptyState message={getEmptyMessage()} />
               ) : (
-                autoSaleGifticons.map((gifticon) => (
-                  <AutoSaleCard
-                    key={gifticon.gifticonId}
-                    gifticon={gifticon}
-                    onCancel={handleCancelAutoSale}
-                  />
-                ))
+                <>
+                  {/* 자동 판매 등록된 기프티콘 */}
+                  {autoSaleGifticons.map((gifticon) => (
+                    <AutoSaleCard
+                      key={gifticon.gifticonId}
+                      gifticon={gifticon}
+                      onCancel={handleCancelAutoSale}
+                    />
+                  ))}
+                  {/* 판매 중인 쿠폰 */}
+                  {sales.map((sale) => (
+                    <SaleCard
+                      key={sale.saleId}
+                      sale={sale}
+                      showCancelButton={true}
+                      onCancel={handleCancelSale}
+                    />
+                  ))}
+                </>
               )
             ) : sales.length === 0 ? (
               <EmptyState message={getEmptyMessage()} />
@@ -184,8 +217,8 @@ const MySalesPage = () => {
                 <SaleCard
                   key={sale.saleId}
                   sale={sale}
-                  showCancelButton={activeTab === 'ON_SALE'}
-                  onCancel={handleCancelSale}
+                  showCancelButton={false}
+                  onCancel={handleCancelAutoSale}
                 />
               ))
             )}

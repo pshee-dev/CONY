@@ -225,6 +225,54 @@ const OAuthWebView = () => {
       setError('로그인이 취소되었거나 실패했습니다.');
       setIsProcessing(false);
     }
+
+    // 카카오페이 결제 모드에서 에러 메시지 감지
+    if (paymentMode) {
+      // 카카오페이 에러 관련 키워드 확인
+      const errorKeywords = ['사용이 제한된', '제한된 계정', 'restricted', 'limit', 'error'];
+      const hasErrorKeyword = errorKeywords.some(keyword => 
+        currentUrl.toLowerCase().includes(keyword.toLowerCase())
+      );
+      
+      if (hasErrorKeyword) {
+        console.log('[OAuthWebView] 카카오페이 에러 키워드 감지:', currentUrl);
+        // WebView에서 에러 메시지를 추출하기 위해 JavaScript 실행
+        webViewRef.current?.injectJavaScript(`
+          (function() {
+            try {
+              // 페이지에서 에러 메시지 찾기
+              const errorElements = document.querySelectorAll('.error, .error-message, [class*="error"], [id*="error"]');
+              const errorTexts = [];
+              errorElements.forEach(el => {
+                const text = el.textContent || el.innerText;
+                if (text && text.trim()) {
+                  errorTexts.push(text.trim());
+                }
+              });
+              
+              // body의 텍스트에서 에러 메시지 찾기
+              const bodyText = document.body ? document.body.textContent || document.body.innerText : '';
+              if (bodyText.includes('사용이 제한된') || bodyText.includes('제한된 계정')) {
+                const match = bodyText.match(/([^\\n]{0,100}사용이 제한된[^\\n]{0,100}|[^\\n]{0,100}제한된 계정[^\\n]{0,100})/);
+                if (match) {
+                  errorTexts.push(match[0].trim());
+                }
+              }
+              
+              if (errorTexts.length > 0 && window.ReactNativeWebView) {
+                window.ReactNativeWebView.postMessage(JSON.stringify({
+                  type: 'PAYMENT_ERROR',
+                  message: errorTexts[0]
+                }));
+              }
+            } catch (e) {
+              console.error('에러 메시지 추출 실패:', e);
+            }
+          })();
+          true;
+        `);
+      }
+    }
   };
 
   const handleMessage = async (event: any) => {
@@ -244,6 +292,23 @@ const OAuthWebView = () => {
       if (paymentMode && data.type === 'PAYMENT_COMPLETE' && data.url) {
         console.log('[OAuthWebView] JavaScript에서 결제 완료 URL 감지:', data.url);
         handlePaymentSuccess(data.url);
+        return;
+      }
+
+      // 결제 모드: 에러 메시지 감지
+      if (paymentMode && data.type === 'PAYMENT_ERROR' && data.message) {
+        console.log('[OAuthWebView] 카카오페이 에러 메시지 감지:', data.message);
+        Alert.alert('결제 오류', data.message, [
+          {
+            text: '확인',
+            onPress: () => {
+              (navigation as any).goBack();
+            },
+          },
+        ]);
+        setError(data.message);
+        setIsProcessing(false);
+        processedRef.current = false;
         return;
       }
 
@@ -478,8 +543,56 @@ const OAuthWebView = () => {
               }
             };
             
+            // 카카오페이 에러 메시지 감지 함수
+            const checkPaymentError = function() {
+              try {
+                const bodyText = document.body ? document.body.textContent || document.body.innerText : '';
+                const errorKeywords = ['사용이 제한된', '제한된 계정', '카카오페이 사용이 제한된'];
+                
+                for (const keyword of errorKeywords) {
+                  if (bodyText.includes(keyword)) {
+                    // 에러 메시지 추출 시도
+                    const keywordIndex = bodyText.indexOf(keyword);
+                    if (keywordIndex !== -1) {
+                      const start = Math.max(0, keywordIndex - 100);
+                      const end = Math.min(bodyText.length, keywordIndex + keyword.length + 100);
+                      const errorMessage = bodyText.substring(start, end).trim();
+                      
+                      console.log('[OAuthWebView] 카카오페이 에러 메시지 감지:', errorMessage);
+                      if (window.ReactNativeWebView) {
+                        window.ReactNativeWebView.postMessage(JSON.stringify({
+                          type: 'PAYMENT_ERROR',
+                          message: errorMessage
+                        }));
+                      }
+                      return;
+                    }
+                  }
+                }
+                
+                // DOM에서 에러 메시지 찾기
+                const errorElements = document.querySelectorAll('.error, .error-message, [class*="error"], [id*="error"], .alert, .warning');
+                for (const el of errorElements) {
+                  const text = el.textContent || el.innerText || '';
+                  if (text && errorKeywords.some(keyword => text.includes(keyword))) {
+                    console.log('[OAuthWebView] 카카오페이 에러 메시지 감지 (DOM):', text.trim());
+                    if (window.ReactNativeWebView) {
+                      window.ReactNativeWebView.postMessage(JSON.stringify({
+                        type: 'PAYMENT_ERROR',
+                        message: text.trim()
+                      }));
+                    }
+                    return;
+                  }
+                }
+              } catch (e) {
+                console.error('[OAuthWebView] 에러 메시지 감지 실패:', e);
+              }
+            };
+            
             // 페이지 로드 시 확인
             checkPaymentComplete();
+            checkPaymentError();
             
             // URL 변경 감지 (History API 사용 시)
             let lastUrl = window.location.href;
@@ -487,8 +600,21 @@ const OAuthWebView = () => {
               if (window.location.href !== lastUrl) {
                 lastUrl = window.location.href;
                 checkPaymentComplete();
+                checkPaymentError();
               }
             }, 500);
+            
+            // DOM 변경 감지 (에러 메시지가 동적으로 추가될 수 있음)
+            const observer = new MutationObserver(function() {
+              checkPaymentError();
+            });
+            if (document.body) {
+              observer.observe(document.body, {
+                childList: true,
+                subtree: true,
+                characterData: true
+              });
+            }
             
             // 모든 링크 클릭 이벤트 가로채기
             document.addEventListener('click', function(e) {

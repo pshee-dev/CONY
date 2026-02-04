@@ -43,8 +43,10 @@ export const API_ENDPOINTS = {
   GIFTCON_ANALYZE: '/v1/gifticons/analyze',
   GIFTCON_LOG_UPDATE: (logId: number) => `/v1/gifticons/log/${logId}`,
   GIFTCON_LOG_CANCEL: (logId: number) => `/v1/gifticons/log/${logId}/cancel`,
+  GIFTCON_AUTO_SALE_PROCESSED: (id: number) => `/v1/gifticons/${id}/auto-sale/processed`,
   // Geofence
   GEOFENCE_NEARBY: '/v1/geofence/nearby',
+  GEOFENCE_ENTRY: '/v1/geofence/entry',
   // Room
   ROOMS: '/v1/rooms',
   ROOM_DETAIL: (id: number) => `/v1/rooms/${id}`,
