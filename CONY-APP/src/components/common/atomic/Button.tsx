@@ -12,19 +12,31 @@ const styles = StyleSheet.create({
     alignItems: 'center',
     justifyContent: 'center',
   },
+  disabled: {
+    opacity: 0.6,
+  },
 });
 
 interface DefaultButtonProps {
   onPress?: () => void;
-  children: string;
+  disabled?: boolean;
+  children: React.ReactNode;
 }
 
-const DefaultButton = ({ onPress, children }: DefaultButtonProps) => {
+const DefaultButton = ({ onPress, disabled, children }: DefaultButtonProps) => {
   return (
-    <TouchableOpacity style={styles.container} onPress={onPress}>
-      <StyledText fontSize={15} fontWeight={800} color={COLORS.white}>
-        {children}
-      </StyledText>
+    <TouchableOpacity 
+      style={[styles.container, disabled && styles.disabled]} 
+      onPress={onPress}
+      disabled={disabled}
+    >
+      {typeof children === 'string' ? (
+        <StyledText fontSize={15} fontWeight={800} color={COLORS.white}>
+          {children}
+        </StyledText>
+      ) : (
+        children
+      )}
     </TouchableOpacity>
   );
 };

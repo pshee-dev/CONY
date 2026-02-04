@@ -265,11 +265,49 @@ const Footer = () => {
     }
   };
 
-  const handleImageComplete = (selectedImages: string[]) => {
+  const handleImageComplete = async (selectedImages: string[]) => {
     console.log('선택된 이미지:', selectedImages);
     setIsModalOpen(false);
-    setGalleryImages([]);
-    // 이미지 분석 및 등록 로직 추가
+    
+    if (selectedImages.length === 0) {
+      setGalleryImages([]);
+      return;
+    }
+
+    try {
+      // 선택된 이미지를 ImagePickerResponse 형식으로 변환
+      const imageFiles = selectedImages.map(uri => ({
+        uri,
+        type: 'image/jpeg',
+        fileName: `image_${Date.now()}_${Math.random().toString(36).substr(2, 9)}.jpg`,
+      }));
+
+      // OCR 분석 호출
+      const { analyzeGifticon } = await import('@/api/gifticon/gifticonApi');
+      const analysisResults = await analyzeGifticon(imageFiles);
+      
+      console.log('OCR 분석 결과:', analysisResults);
+      
+      // 원본 이미지 파일 정보도 함께 전달
+      const ocrDataWithImages = analysisResults.map((result, index) => ({
+        ...result,
+        originalImageFile: imageFiles[index],
+      }));
+
+      // CouponCreate 페이지로 이동하면서 OCR 결과 전달
+      (navigation as any).navigate('CouponCreate', {
+        ocrResults: ocrDataWithImages,
+      });
+      
+      setGalleryImages([]);
+    } catch (error: any) {
+      console.error('OCR 분석 오류:', error);
+      Alert.alert(
+        '분석 실패',
+        error.message || '이미지 분석 중 오류가 발생했습니다. 다시 시도해주세요.'
+      );
+      setGalleryImages([]);
+    }
   };
 
   const handleModalClose = () => {
