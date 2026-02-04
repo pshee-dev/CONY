@@ -1,7 +1,34 @@
 import messaging from '@react-native-firebase/messaging';
+import firebase from '@react-native-firebase/app';
 import AsyncStorage from '@react-native-async-storage/async-storage';
 import { API_BASE_URL } from '@/constants/api';
 import { Platform, PermissionsAndroid } from 'react-native';
+
+/**
+ * Firebase가 초기화되었는지 확인
+ */
+function isFirebaseInitialized(): boolean {
+  try {
+    firebase.app();
+    return true;
+  } catch (error) {
+    return false;
+  }
+}
+
+/**
+ * Firebase가 초기화될 때까지 대기
+ */
+async function waitForFirebaseInit(maxWaitMs: number = 5000): Promise<boolean> {
+  const startTime = Date.now();
+  while (Date.now() - startTime < maxWaitMs) {
+    if (isFirebaseInitialized()) {
+      return true;
+    }
+    await new Promise(resolve => setTimeout(resolve, 100));
+  }
+  return isFirebaseInitialized();
+}
 
 /**
  * FCM 토큰을 백엔드에 등록
@@ -58,13 +85,22 @@ export async function requestFcmPermission(): Promise<boolean> {
     }
   }
   // iOS는 자동으로 권한 요청
-  const authStatus = await messaging().requestPermission();
-  const isAuthorized = authStatus === messaging.AuthorizationStatus.AUTHORIZED ||
-                       authStatus === messaging.AuthorizationStatus.PROVISIONAL;
-  if (!isAuthorized) {
-    console.warn('[FCM] 알림 권한이 거부되었습니다. 설정에서 수동으로 허용해주세요.');
+  try {
+    if (!isFirebaseInitialized()) {
+      console.warn('[FCM] Firebase가 아직 초기화되지 않아 권한 요청을 건너뜁니다.');
+      return false;
+    }
+    const authStatus = await messaging().requestPermission();
+    const isAuthorized = authStatus === messaging.AuthorizationStatus.AUTHORIZED ||
+                         authStatus === messaging.AuthorizationStatus.PROVISIONAL;
+    if (!isAuthorized) {
+      console.warn('[FCM] 알림 권한이 거부되었습니다. 설정에서 수동으로 허용해주세요.');
+    }
+    return isAuthorized;
+  } catch (error) {
+    console.warn('[FCM] 권한 요청 중 경고:', error);
+    return false;
   }
-  return isAuthorized;
 }
 
 /**
@@ -82,9 +118,18 @@ export async function checkNotificationPermission(): Promise<boolean> {
     return true;
   }
   // iOS
-  const authStatus = await messaging().hasPermission();
-  return authStatus === messaging.AuthorizationStatus.AUTHORIZED ||
-         authStatus === messaging.AuthorizationStatus.PROVISIONAL;
+  try {
+    if (!isFirebaseInitialized()) {
+      console.warn('[FCM] Firebase가 아직 초기화되지 않아 권한 확인을 건너뜁니다.');
+      return false;
+    }
+    const authStatus = await messaging().hasPermission();
+    return authStatus === messaging.AuthorizationStatus.AUTHORIZED ||
+           authStatus === messaging.AuthorizationStatus.PROVISIONAL;
+  } catch (error) {
+    console.warn('[FCM] 권한 확인 중 경고:', error);
+    return false;
+  }
 }
 
 /**
@@ -92,6 +137,13 @@ export async function checkNotificationPermission(): Promise<boolean> {
  */
 export async function initializeFCM(): Promise<string | null> {
   try {
+    // Firebase가 초기화될 때까지 대기
+    const isInitialized = await waitForFirebaseInit(5000);
+    if (!isInitialized) {
+      console.error('[FCM] Firebase 초기화 대기 시간 초과');
+      return null;
+    }
+
     // 알림 권한 요청
     const hasPermission = await requestFcmPermission();
     if (!hasPermission) {
@@ -125,23 +177,61 @@ export async function initializeFCM(): Promise<string | null> {
  * FCM 토큰 새로고침 (토큰이 변경되었을 때)
  */
 export function setupFCMTokenRefresh(): void {
-  messaging().onTokenRefresh(async (token) => {
-    console.log('[FCM] 토큰이 새로고침되었습니다:', token.substring(0, 20) + '...');
-    await AsyncStorage.setItem('fcmToken', token);
-    await registerFcmTokenToBackend(token);
-  });
+  try {
+    if (!isFirebaseInitialized()) {
+      console.warn('[FCM] Firebase가 아직 초기화되지 않아 토큰 새로고침 리스너 설정을 건너뜁니다.');
+      return;
+    }
+    messaging().onTokenRefresh(async (token) => {
+      console.log('[FCM] 토큰이 새로고침되었습니다:', token.substring(0, 20) + '...');
+      await AsyncStorage.setItem('fcmToken', token);
+      await registerFcmTokenToBackend(token);
+    });
+  } catch (error) {
+    console.warn('[FCM] 토큰 새로고침 리스너 설정 중 경고:', error);
+  }
 }
 
 /**
  * 백그라운드 메시지 핸들러 설정
  * 앱이 백그라운드에 있을 때 알림을 받으면 호출됨
+ * React Native Firebase는 이 함수를 index.js에서 호출해야 합니다.
  */
 export function setupBackgroundMessageHandler(): void {
-  messaging().setBackgroundMessageHandler(async (remoteMessage) => {
-    console.log('[FCM] 백그라운드 메시지:', remoteMessage);
-    // 백그라운드 알림은 자동으로 표시됨
-    // 추가 처리가 필요하면 여기에 작성
-  });
+  try {
+    // Firebase가 초기화되었는지 확인
+    if (!isFirebaseInitialized()) {
+      console.warn('[FCM] Firebase가 아직 초기화되지 않았습니다. 잠시 후 다시 시도합니다.');
+      // 비동기로 재시도
+      setTimeout(() => {
+        try {
+          if (isFirebaseInitialized()) {
+            messaging().setBackgroundMessageHandler(async (remoteMessage) => {
+              console.log('[FCM] 백그라운드 메시지:', remoteMessage);
+            });
+            console.log('[FCM] 백그라운드 메시지 핸들러 설정 완료 (재시도 성공)');
+          }
+        } catch (retryError) {
+          console.warn('[FCM] 백그라운드 메시지 핸들러 재시도 실패:', retryError);
+        }
+      }, 1000);
+      return;
+    }
+    
+    messaging().setBackgroundMessageHandler(async (remoteMessage) => {
+      console.log('[FCM] 백그라운드 메시지:', remoteMessage);
+      // 백그라운드 알림은 자동으로 표시됨
+      // 추가 처리가 필요하면 여기에 작성
+    });
+    console.log('[FCM] 백그라운드 메시지 핸들러 설정 완료');
+  } catch (error) {
+    // Firebase가 아직 초기화되지 않았을 수 있지만,
+    // React Native Firebase는 네이티브 레벨에서 자동으로 초기화되므로
+    // 실제로는 문제가 없을 수 있습니다.
+    // 에러를 다시 throw하지 않고 로그만 남깁니다.
+    console.warn('[FCM] 백그라운드 메시지 핸들러 설정 중 경고:', error);
+    // 에러를 무시하고 계속 진행합니다.
+  }
 }
 
 /**
@@ -151,12 +241,22 @@ export function setupBackgroundMessageHandler(): void {
 export function setupForegroundMessageHandler(
   onMessage: (message: any) => void
 ): () => void {
-  const unsubscribe = messaging().onMessage(async (remoteMessage) => {
-    console.log('[FCM] 포그라운드 메시지:', remoteMessage);
-    onMessage(remoteMessage);
-  });
+  try {
+    if (!isFirebaseInitialized()) {
+      console.warn('[FCM] Firebase가 아직 초기화되지 않아 포그라운드 메시지 핸들러 설정을 건너뜁니다.');
+      // 빈 unsubscribe 함수 반환
+      return () => {};
+    }
+    const unsubscribe = messaging().onMessage(async (remoteMessage) => {
+      console.log('[FCM] 포그라운드 메시지:', remoteMessage);
+      onMessage(remoteMessage);
+    });
 
-  return unsubscribe;
+    return unsubscribe;
+  } catch (error) {
+    console.warn('[FCM] 포그라운드 메시지 핸들러 설정 중 경고:', error);
+    return () => {};
+  }
 }
 
 /**
@@ -166,20 +266,29 @@ export function setupForegroundMessageHandler(
 export function setupNotificationOpenedHandler(
   onNotificationOpened: (message: any) => void
 ): () => void {
-  const unsubscribe = messaging().onNotificationOpenedApp((remoteMessage) => {
-    console.log('[FCM] 알림 탭됨 (앱이 백그라운드):', remoteMessage);
-    onNotificationOpened(remoteMessage);
-  });
-
-  // 앱이 종료된 상태에서 알림을 탭한 경우
-  messaging()
-    .getInitialNotification()
-    .then((remoteMessage) => {
-      if (remoteMessage) {
-        console.log('[FCM] 알림 탭됨 (앱이 종료됨):', remoteMessage);
-        onNotificationOpened(remoteMessage);
-      }
+  try {
+    if (!isFirebaseInitialized()) {
+      console.warn('[FCM] Firebase가 아직 초기화되지 않아 알림 탭 핸들러 설정을 건너뜁니다.');
+      return () => {};
+    }
+    const unsubscribe = messaging().onNotificationOpenedApp((remoteMessage) => {
+      console.log('[FCM] 알림 탭됨 (앱이 백그라운드):', remoteMessage);
+      onNotificationOpened(remoteMessage);
     });
 
-  return unsubscribe;
+    // 앱이 종료된 상태에서 알림을 탭한 경우
+    messaging()
+      .getInitialNotification()
+      .then((remoteMessage) => {
+        if (remoteMessage) {
+          console.log('[FCM] 알림 탭됨 (앱이 종료됨):', remoteMessage);
+          onNotificationOpened(remoteMessage);
+        }
+      });
+
+    return unsubscribe;
+  } catch (error) {
+    console.warn('[FCM] 알림 탭 핸들러 설정 중 경고:', error);
+    return () => {};
+  }
 }

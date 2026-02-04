@@ -1,5 +1,5 @@
 import React, { useState, useEffect, useRef } from 'react';
-import { View, StyleSheet, ActivityIndicator, TouchableOpacity, Linking, Alert } from 'react-native';
+import { View, StyleSheet, ActivityIndicator, TouchableOpacity, Linking, Alert, Platform } from 'react-native';
 import { WebView, WebViewNavigation } from 'react-native-webview';
 import { useNavigation, useRoute } from '@react-navigation/native';
 import { StyledText } from '@/utils/StyledText';
@@ -16,6 +16,7 @@ const OAuthWebView = () => {
   const [loading, setLoading] = useState(true);
   const [error, setError] = useState<string | null>(null);
   const [isProcessing, setIsProcessing] = useState(false);
+  const [errorUrl, setErrorUrl] = useState<string | null>(null);
   const webViewRef = useRef<WebView>(null);
 
   // 무한 리다이렉트 방지를 위한 처리 완료 플래그
@@ -281,10 +282,83 @@ const OAuthWebView = () => {
       const data = JSON.parse(event.nativeEvent.data);
       console.log('[OAuthWebView] 파싱된 WebView 메시지:', data);
 
-      // 결제 모드: 웹 URL로 리다이렉트 요청
-      if (paymentMode && data.type === 'PAYMENT_REDIRECT' && data.url) {
-        console.log('[OAuthWebView] 결제 웹 URL로 리다이렉트:', data.url);
-        setCurrentUrl(data.url);
+      // 결제 모드: intent:// URL 처리 (안드로이드에서 카카오톡 앱 열기)
+      if (paymentMode && data.type === 'PAYMENT_INTENT') {
+        const { intentUrl } = data;
+        console.log('[OAuthWebView] PAYMENT_INTENT 메시지 수신:', { intentUrl });
+        
+        if (intentUrl) {
+          // intent:// URL을 kakaotalk:// 스킴으로 변환
+          let kakaoTalkUrl: string | null = null;
+          
+          // Intent 부분에서 scheme 추출
+          const intentMatch = intentUrl.match(/#Intent;scheme=([^;]+)/);
+          if (intentMatch && intentMatch[1]) {
+            const scheme = intentMatch[1];
+            // intent:// 부분을 scheme://로 변환
+            kakaoTalkUrl = intentUrl.replace(/^intent:\/\//, `${scheme}://`).split('#Intent')[0];
+            console.log('[OAuthWebView] intent:// URL을 스킴으로 변환:', kakaoTalkUrl);
+          } else {
+            // Intent 부분이 없으면 기본적으로 kakaotalk://로 변환
+            kakaoTalkUrl = intentUrl.replace(/^intent:\/\/kakaopay/, 'kakaotalk://kakaopay').split('#Intent')[0];
+            console.log('[OAuthWebView] intent:// URL을 kakaotalk://로 변환:', kakaoTalkUrl);
+          }
+          
+          if (kakaoTalkUrl) {
+            if (Platform.OS === 'android') {
+              console.log('[OAuthWebView] 안드로이드: 카카오톡 앱으로 이동 시도:', kakaoTalkUrl);
+              Linking.openURL(kakaoTalkUrl)
+                .then(() => {
+                  console.log('[OAuthWebView] 카카오톡 앱 열기 성공');
+                })
+                .catch((err) => {
+                  console.error('[OAuthWebView] 카카오톡 앱 열기 실패:', err);
+                  Alert.alert('오류', '카카오톡 앱을 열 수 없습니다. 카카오톡이 설치되어 있는지 확인해주세요.', [
+                    {
+                      text: '확인',
+                      onPress: () => {
+                        (navigation as any).goBack();
+                      },
+                    },
+                  ]);
+                });
+            } else {
+              // iOS는 canOpenURL 확인 후 열기
+              Linking.canOpenURL(kakaoTalkUrl)
+                .then((supported) => {
+                  if (supported) {
+                    console.log('[OAuthWebView] iOS: 카카오톡 앱으로 이동 시도:', kakaoTalkUrl);
+                    return Linking.openURL(kakaoTalkUrl!);
+                  } else {
+                    console.log('[OAuthWebView] iOS: 카카오톡 앱이 설치되지 않음');
+                    Alert.alert(
+                      '카카오톡 앱 필요',
+                      '카카오페이 결제를 진행하려면 카카오톡 앱이 필요합니다. 카카오톡을 설치해주세요.',
+                      [
+                        {
+                          text: '확인',
+                          onPress: () => {
+                            (navigation as any).goBack();
+                          },
+                        },
+                      ]
+                    );
+                  }
+                })
+                .catch((err) => {
+                  console.error('[OAuthWebView] 카카오톡 앱 확인 실패:', err);
+                  Alert.alert('오류', '카카오톡 앱을 확인할 수 없습니다.', [
+                    {
+                      text: '확인',
+                      onPress: () => {
+                        (navigation as any).goBack();
+                      },
+                    },
+                  ]);
+                });
+            }
+          }
+        }
         return;
       }
 
@@ -399,11 +473,27 @@ const OAuthWebView = () => {
 
       {error && (
         <View style={styles.errorContainer}>
-          <StyledText fontSize={16} fontWeight={500} color={COLORS.text.secondary}>
+          <StyledText fontSize={16} fontWeight={500} color={COLORS.text.secondary} style={{ textAlign: 'center', marginBottom: 8 }}>
             {error}
           </StyledText>
-          <TouchableOpacity onPress={handleClose} style={[styles.button, { marginTop: 16 }]}>
-            <StyledText fontSize={14} fontWeight={500} color={COLORS.primary}>
+          {errorUrl && (
+            <TouchableOpacity 
+              onPress={() => {
+                console.log('[OAuthWebView] 재시도:', errorUrl);
+                setError(null);
+                setErrorUrl(null);
+                setLoading(true);
+                setCurrentUrl(errorUrl);
+              }} 
+              style={[styles.button, { marginTop: 8, backgroundColor: COLORS.primary }]}
+            >
+              <StyledText fontSize={14} fontWeight={500} color={COLORS.white}>
+                다시 시도
+              </StyledText>
+            </TouchableOpacity>
+          )}
+          <TouchableOpacity onPress={handleClose} style={[styles.button, { marginTop: 8, backgroundColor: COLORS.text.secondary + '20' }]}>
+            <StyledText fontSize={14} fontWeight={500} color={COLORS.text.primary}>
               닫기
             </StyledText>
           </TouchableOpacity>
@@ -447,45 +537,76 @@ const OAuthWebView = () => {
             return true; // URL 로드 허용
           }
           
-          // 카카오톡 앱으로 이동하려는 intent:// 스킴 처리
+          // 카카오톡 앱으로 이동하려는 intent:// 스킴 처리 (웹 URL 폴백 제거)
           if (paymentMode && requestUrl.startsWith('intent://')) {
             console.log('[OAuthWebView] 카카오톡 앱 이동 시도 감지:', requestUrl);
             
-            // intent:// URL에서 실제 결제 URL 추출
-            const paywebUrlMatch = requestUrl.match(/payweb_url=([^&]+)/);
-            const urlMatch = requestUrl.match(/url=([^&#]+)/);
+            // intent:// URL을 kakaotalk:// 스킴으로 변환
+            // intent://kakaopay/pg?...payweb_url=...&url=...#Intent;scheme=kakaotalk;package=com.kakao.talk;end
+            // -> kakaotalk://kakaopay/pg?...payweb_url=...&url=...
+            let kakaoTalkUrl: string | null = null;
             
-            if (paywebUrlMatch || urlMatch) {
-              const actualUrl = paywebUrlMatch 
-                ? decodeURIComponent(paywebUrlMatch[1])
-                : urlMatch 
-                ? decodeURIComponent(urlMatch[1])
-                : null;
-              
-              console.log('[OAuthWebView] 추출된 실제 결제 URL:', actualUrl);
-              
-              if (actualUrl) {
-                // 카카오톡 앱으로 이동 시도
-                Linking.canOpenURL(requestUrl).then((supported) => {
-                  if (supported) {
-                    console.log('[OAuthWebView] 카카오톡 앱으로 이동 시도');
-                    Linking.openURL(requestUrl).catch((err) => {
-                      console.error('[OAuthWebView] 카카오톡 앱 열기 실패:', err);
-                      // 카카오톡 앱이 없으면 웹 URL로 이동
-                      console.log('[OAuthWebView] 웹 URL로 대체 이동:', actualUrl);
-                      setCurrentUrl(actualUrl);
-                    });
-                  } else {
-                    console.log('[OAuthWebView] 카카오톡 앱이 설치되지 않음, 웹 URL로 이동:', actualUrl);
-                    // 카카오톡 앱이 없으면 웹 URL로 이동
-                    setCurrentUrl(actualUrl);
-                  }
-                }).catch((err) => {
-                  console.error('[OAuthWebView] 카카오톡 앱 확인 실패:', err);
-                  // 에러 발생 시 웹 URL로 이동
-                  console.log('[OAuthWebView] 에러 발생, 웹 URL로 이동:', actualUrl);
-                  setCurrentUrl(actualUrl);
-                });
+            // Intent 부분에서 scheme 추출
+            const intentMatch = requestUrl.match(/#Intent;scheme=([^;]+)/);
+            if (intentMatch && intentMatch[1]) {
+              const scheme = intentMatch[1];
+              // intent:// 부분을 scheme://로 변환
+              kakaoTalkUrl = requestUrl.replace(/^intent:\/\//, `${scheme}://`).split('#Intent')[0];
+              console.log('[OAuthWebView] intent:// URL을 스킴으로 변환:', kakaoTalkUrl);
+            } else {
+              // Intent 부분이 없으면 기본적으로 kakaotalk://로 변환
+              kakaoTalkUrl = requestUrl.replace(/^intent:\/\/kakaopay/, 'kakaotalk://kakaopay').split('#Intent')[0];
+              console.log('[OAuthWebView] intent:// URL을 kakaotalk://로 변환:', kakaoTalkUrl);
+            }
+            
+            if (kakaoTalkUrl) {
+              if (Platform.OS === 'android') {
+                console.log('[OAuthWebView] 안드로이드: 카카오톡 앱으로 이동 시도:', kakaoTalkUrl);
+                Linking.openURL(kakaoTalkUrl)
+                  .then(() => {
+                    console.log('[OAuthWebView] 카카오톡 앱 열기 성공');
+                  })
+                  .catch((err) => {
+                    console.error('[OAuthWebView] 카카오톡 앱 열기 실패:', err);
+                    Alert.alert('오류', '카카오톡 앱을 열 수 없습니다. 카카오톡이 설치되어 있는지 확인해주세요.', [
+                      {
+                        text: '확인',
+                        onPress: () => {
+                          (navigation as any).goBack();
+                        },
+                      },
+                    ]);
+                  });
+              } else {
+                // iOS는 canOpenURL 확인 후 열기
+                Linking.canOpenURL(kakaoTalkUrl)
+                  .then((supported) => {
+                    if (supported) {
+                      console.log('[OAuthWebView] iOS: 카카오톡 앱으로 이동');
+                      return Linking.openURL(kakaoTalkUrl!);
+                    } else {
+                      console.log('[OAuthWebView] iOS: 카카오톡 앱이 설치되지 않음');
+                      Alert.alert('카카오톡 필요', '카카오페이 결제를 진행하려면 카카오톡 앱이 필요합니다. 카카오톡을 설치해주세요.', [
+                        {
+                          text: '확인',
+                          onPress: () => {
+                            (navigation as any).goBack();
+                          },
+                        },
+                      ]);
+                    }
+                  })
+                  .catch((err) => {
+                    console.error('[OAuthWebView] 카카오톡 앱 확인 실패:', err);
+                    Alert.alert('오류', '카카오톡 앱을 확인할 수 없습니다.', [
+                      {
+                        text: '확인',
+                        onPress: () => {
+                          (navigation as any).goBack();
+                        },
+                      },
+                    ]);
+                  });
               }
             }
             
@@ -498,29 +619,66 @@ const OAuthWebView = () => {
           const { nativeEvent } = syntheticEvent;
           console.error('[OAuthWebView] WebView 오류:', nativeEvent);
           
-          // intent:// URL 관련 에러인 경우 처리
+          // intent:// URL 관련 에러인 경우 처리 (웹 URL 폴백 제거)
           if (paymentMode && nativeEvent.url && nativeEvent.url.includes('intent://')) {
-            console.log('[OAuthWebView] intent:// URL 에러 감지, 웹 URL로 대체');
-            const paywebUrlMatch = nativeEvent.url.match(/payweb_url=([^&]+)/);
-            const urlMatch = nativeEvent.url.match(/url=([^&#]+)/);
+            console.log('[OAuthWebView] intent:// URL 에러 감지');
+            Alert.alert('오류', '카카오톡 앱을 열 수 없습니다. 카카오톡이 설치되어 있는지 확인해주세요.', [
+              {
+                text: '확인',
+                onPress: () => {
+                  (navigation as any).goBack();
+                },
+              },
+            ]);
+            setError('카카오톡 앱을 열 수 없습니다.');
+            setLoading(false);
+            return;
+          }
+          
+          // 네트워크 연결 오류인 경우 (에러 코드 -1004, -1009 등)
+          const errorCode = nativeEvent.code;
+          const failedUrl = nativeEvent.url || currentUrl;
+          
+          // 에러가 발생한 URL 저장 (재시도용)
+          setErrorUrl(failedUrl);
+          
+          if (paymentMode && (errorCode === -1004 || errorCode === -1009 || errorCode === -1001)) {
+            console.log('[OAuthWebView] 네트워크 연결 오류 감지:', errorCode, failedUrl);
             
-            if (paywebUrlMatch || urlMatch) {
-              const actualUrl = paywebUrlMatch 
-                ? decodeURIComponent(paywebUrlMatch[1])
-                : urlMatch 
-                ? decodeURIComponent(urlMatch[1])
-                : null;
-              
-              if (actualUrl) {
-                console.log('[OAuthWebView] 웹 URL로 대체 이동:', actualUrl);
-                setCurrentUrl(actualUrl);
-                setError(null);
+            // 카카오페이 URL인 경우 자동 재시도
+            if (failedUrl && failedUrl.includes('kakaopay.com')) {
+              // HTTP를 HTTPS로 변경 시도
+              if (failedUrl.startsWith('http://')) {
+                const httpsUrl = failedUrl.replace('http://', 'https://');
+                console.log('[OAuthWebView] HTTP를 HTTPS로 변경:', httpsUrl);
+                setTimeout(() => {
+                  setCurrentUrl(httpsUrl);
+                  setError(null);
+                  setErrorUrl(null);
+                }, 1000);
                 return;
               }
+              
+              // 잠시 후 재시도
+              setTimeout(() => {
+                console.log('[OAuthWebView] 네트워크 오류 후 재시도:', failedUrl);
+                setCurrentUrl(failedUrl);
+                setError(null);
+                setErrorUrl(null);
+              }, 2000);
+              return;
             }
           }
           
-          setError('페이지를 불러올 수 없습니다.');
+          const errorMessage = errorCode === -1004 
+            ? '서버에 연결할 수 없습니다.\n네트워크 연결을 확인해주세요.'
+            : errorCode === -1009
+            ? '인터넷 연결이 없습니다.\n네트워크를 확인해주세요.'
+            : errorCode === -1001
+            ? '요청 시간이 초과되었습니다.\n다시 시도해주세요.'
+            : '페이지를 불러올 수 없습니다.';
+          
+          setError(errorMessage);
           setLoading(false);
         }}
         javaScriptEnabled={true}
@@ -648,31 +806,19 @@ const OAuthWebView = () => {
                   return true; // 링크 클릭 허용
                 }
                 
-                // intent:// 링크 처리
+                // intent:// 링크 처리 (안드로이드에서 카카오톡 앱 열기)
                 if (link.href.startsWith('intent://')) {
                   e.preventDefault();
                   e.stopPropagation();
                   
                   console.log('[OAuthWebView] intent:// 링크 클릭 감지:', link.href);
                   
-                  // intent:// URL에서 실제 웹 URL 추출
-                  const paywebUrlMatch = link.href.match(/payweb_url=([^&]+)/);
-                  const urlMatch = link.href.match(/url=([^&#]+)/);
-                  
-                  if (paywebUrlMatch || urlMatch) {
-                    const actualUrl = paywebUrlMatch 
-                      ? decodeURIComponent(paywebUrlMatch[1])
-                      : urlMatch 
-                      ? decodeURIComponent(urlMatch[1])
-                      : null;
-                    
-                    if (actualUrl && window.ReactNativeWebView) {
-                      console.log('[OAuthWebView] 웹 URL로 리다이렉트:', actualUrl);
-                      window.ReactNativeWebView.postMessage(JSON.stringify({
-                        type: 'PAYMENT_REDIRECT',
-                        url: actualUrl
-                      }));
-                    }
+                  if (window.ReactNativeWebView) {
+                    console.log('[OAuthWebView] intent:// 링크를 React Native로 전달:', link.href);
+                    window.ReactNativeWebView.postMessage(JSON.stringify({
+                      type: 'PAYMENT_INTENT',
+                      intentUrl: link.href
+                    }));
                   }
                   
                   return false;
@@ -700,24 +846,14 @@ const OAuthWebView = () => {
                 }
                 
                 if (url && url.startsWith('intent://')) {
-                  console.log('[OAuthWebView] window.location 변경 감지:', url);
-                  const paywebUrlMatch = url.match(/payweb_url=([^&]+)/);
-                  const urlMatch = url.match(/url=([^&#]+)/);
+                  console.log('[OAuthWebView] window.location 변경 감지 (intent://):', url);
                   
-                  if (paywebUrlMatch || urlMatch) {
-                    const actualUrl = paywebUrlMatch 
-                      ? decodeURIComponent(paywebUrlMatch[1])
-                      : urlMatch 
-                      ? decodeURIComponent(urlMatch[1])
-                      : null;
-                    
-                    if (actualUrl && window.ReactNativeWebView) {
-                      window.ReactNativeWebView.postMessage(JSON.stringify({
-                        type: 'PAYMENT_REDIRECT',
-                        url: actualUrl
-                      }));
-                      return;
-                    }
+                  if (window.ReactNativeWebView) {
+                    window.ReactNativeWebView.postMessage(JSON.stringify({
+                      type: 'PAYMENT_INTENT',
+                      intentUrl: url
+                    }));
+                    return;
                   }
                 }
                 originalLocation.href = url;
