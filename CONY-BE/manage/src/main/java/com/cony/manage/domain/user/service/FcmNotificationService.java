@@ -1,11 +1,14 @@
 package com.cony.manage.domain.user.service;
 
+import com.cony.manage.domain.notification.repository.NotificationRepository;
 import com.cony.manage.domain.user.entity.User;
 import com.cony.manage.domain.user.repository.UserRepository;
 import com.google.firebase.messaging.FirebaseMessaging;
 import com.google.firebase.messaging.FirebaseMessagingException;
 import com.google.firebase.messaging.Message;
 import com.google.firebase.messaging.Notification;
+
+import jakarta.transaction.Transactional;
 import lombok.RequiredArgsConstructor;
 import lombok.extern.slf4j.Slf4j;
 import org.springframework.scheduling.annotation.Async;
@@ -21,31 +24,67 @@ public class FcmNotificationService {
 
     private final FirebaseMessaging firebaseMessaging;
     private final UserRepository userRepository;
+    private final NotificationRepository notificationRepository;
 
     /**
      * 특정 사용자에게 알림 전송
      */
+    @Transactional
     public void sendNotificationToUser(Long userId, String title, String body) {
+        sendNotificationToUser(userId, title, body, null);
+    }
+
+    @Transactional
+    public void sendNotificationToUser(Long userId, String title, String body, String type) {
         User user = userRepository.findById(userId)
                 .orElseThrow(() -> new IllegalArgumentException("사용자를 찾을 수 없습니다."));
+
+        // 알림 히스토리 저장
+        com.cony.manage.domain.notification.entity.Notification notification = com.cony.manage.domain.notification.entity.Notification
+                .builder()
+                .user(user)
+                .title(title)
+                .body(body)
+                .notificationType(type)
+                .build();
+        notificationRepository.save(notification);
 
         if (user.getFcmToken() == null || user.getFcmToken().isEmpty()) {
             log.warn("사용자 {}의 FCM 토큰이 없습니다.", userId);
             return;
         }
 
-        sendNotification(user.getFcmToken(), title, body);
+        try {
+            sendNotification(user.getFcmToken(), title, body);
+        } catch (Exception e) {
+            log.error("FCM 전송 실패 (DB에는 저장됨): {}", e.getMessage());
+            // 푸시 전송 실패해도 히스토리에는 남도록 예외를 삼킴
+        }
     }
 
     /**
      * 여러 사용자에게 알림 전송
      */
+    @Transactional
     public void sendNotificationToUsers(List<Long> userIds, String title, String body) {
         List<User> users = userRepository.findAllById(userIds);
 
         for (User user : users) {
+            // 알림 히스토리 저장
+            com.cony.manage.domain.notification.entity.Notification notification = com.cony.manage.domain.notification.entity.Notification
+                    .builder()
+                    .user(user)
+                    .title(title)
+                    .body(body)
+                    .build();
+            notificationRepository.save(notification);
+
             if (user.getFcmToken() != null && !user.getFcmToken().isEmpty()) {
-                sendNotification(user.getFcmToken(), title, body);
+                try {
+                    sendNotification(user.getFcmToken(), title, body);
+                } catch (Exception e) {
+                    log.error("FCM 전송 실패 (DB에는 저장됨) - User {}: {}", user.getId(), e.getMessage());
+                }
             }
         }
     }
@@ -77,7 +116,7 @@ public class FcmNotificationService {
     public void sendGeofenceNotification(Long userId, String storeName, int count) {
         String title = "근처 매장 쿠폰 알림";
         String body = String.format("%s 근처에 사용 가능한 쿠폰이 %d개 있습니다!", storeName, count);
-        sendNotificationToUser(userId, title, body);
+        sendNotificationToUser(userId, title, body, "GEOFENCE");
     }
 
     /**
@@ -85,6 +124,6 @@ public class FcmNotificationService {
      */
     public void sendGifticonExpiryNotification(Long userId, String summary) {
         String title = "기프티콘 만료 예정 알림";
-        sendNotificationToUser(userId, title, summary);
+        sendNotificationToUser(userId, title, summary, "EXPIRY");
     }
 }

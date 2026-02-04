@@ -174,6 +174,14 @@ public class GifticonController implements GifticonControllerDocs {
     }
 
     @Override
+    @DeleteMapping("/{gifticonId}")
+    public ApiResponse<Void> deleteGifticon(@PathVariable Long gifticonId, @AuthUser Long userId) {
+        gifticonService.deleteGifticon(gifticonId, userId);
+
+        return ApiResponse.success("등록된 기프티콘이 삭제 완료되었습니다.");
+    }
+
+    @Override
     @PostMapping("/{gifticonId}/use")
     public ApiResponse<Long> useGifticon(@PathVariable Long gifticonId, @RequestBody GifticonUseRequestDto request,
             @AuthUser Long userId) {

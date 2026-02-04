@@ -414,4 +414,79 @@ class GifticonServiceImplTest {
         assertThat(log.getBalanceAfterUse()).isEqualTo(6000);
         assertThat(gifticon.getCurrentBalance()).isEqualTo(6000);
     }
+
+    @Test
+    @DisplayName("기프티콘 삭제 성공")
+    void deleteGifticon_Success() {
+        // given
+        Long userId = 1L;
+        Long gifticonId = 1L;
+        User user = createUser(userId);
+        Gifticon gifticon = org.mockito.Mockito.mock(Gifticon.class);
+
+        given(gifticon.getUser()).willReturn(user);
+        given(gifticon.isDeleted()).willReturn(false);
+        given(gifticonRepository.findById(gifticonId)).willReturn(Optional.of(gifticon));
+
+        // when
+        gifticonService.deleteGifticon(gifticonId, userId);
+
+        // then
+        verify(gifticon, times(1)).delete();
+    }
+
+    @Test
+    @DisplayName("기프티콘 삭제 실패 - 존재하지 않는 기프티콘")
+    void deleteGifticon_Fail_NotFound() {
+        // given
+        Long userId = 1L;
+        Long gifticonId = 1L;
+
+        given(gifticonRepository.findById(gifticonId)).willReturn(Optional.empty());
+
+        // when & then
+        assertThatThrownBy(() -> gifticonService.deleteGifticon(gifticonId, userId))
+                .isInstanceOf(CustomException.class)
+                .hasFieldOrPropertyWithValue("errorCode", ErrorCode.GIFTICON_NOT_FOUND);
+    }
+
+    @Test
+    @DisplayName("기프티콘 삭제 실패 - 권한 없는 사용자")
+    void deleteGifticon_Fail_Forbidden() {
+        // given
+        Long userId = 1L;
+        Long otherUserId = 2L;
+        Long gifticonId = 1L;
+        User otherUser = createUser(otherUserId);
+
+        Gifticon gifticon = org.mockito.Mockito.mock(Gifticon.class);
+        given(gifticon.getUser()).willReturn(otherUser);
+
+        given(gifticonRepository.findById(gifticonId)).willReturn(Optional.of(gifticon));
+
+        // when & then
+        assertThatThrownBy(() -> gifticonService.deleteGifticon(gifticonId, userId))
+                .isInstanceOf(CustomException.class)
+                .hasFieldOrPropertyWithValue("errorCode", ErrorCode.FORBIDDEN_USER);
+    }
+
+    @Test
+    @DisplayName("기프티콘 삭제 실패 - 이미 삭제된 기프티콘")
+    void deleteGifticon_Fail_AlreadyDeleted() {
+        // given
+        Long userId = 1L;
+        Long gifticonId = 1L;
+        User user = createUser(userId);
+
+        Gifticon gifticon = org.mockito.Mockito.mock(Gifticon.class);
+        given(gifticon.getUser()).willReturn(user);
+        given(gifticon.isDeleted()).willReturn(true);
+
+        given(gifticonRepository.findById(gifticonId)).willReturn(Optional.of(gifticon));
+
+        // when & then
+        assertThatThrownBy(() -> gifticonService.deleteGifticon(gifticonId, userId))
+                .isInstanceOf(CustomException.class)
+                .hasFieldOrPropertyWithValue("errorCode", ErrorCode.ALREADY_DELETED);
+    }
 }

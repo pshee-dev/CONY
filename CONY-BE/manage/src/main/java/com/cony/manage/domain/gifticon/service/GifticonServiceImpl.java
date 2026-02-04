@@ -74,6 +74,10 @@ public class GifticonServiceImpl implements GifticonService {
             String s3Key = fileUploader.upload(image, null);
 
             try {
+                String presignedUrl = fileUploader.getPresignedUrl(s3Key);
+                log.info(">>>> OCR Request Start for image: {}", s3Key);
+                log.info(">>>> Generated Presigned URL: {}", presignedUrl); // URL 확인용 로그
+
                 OcrRequestDto ocrRequest = OcrRequestDto.builder()
                         .imageUrl(fileUploader.getPresignedUrl(s3Key))
                         .imageType("ORIGINAL")
@@ -85,6 +89,7 @@ public class GifticonServiceImpl implements GifticonService {
                         .exchange((request, response) -> {
                             if (response.getStatusCode().is4xxClientError()
                                     || response.getStatusCode().is5xxServerError()) {
+                                log.error(">>>> OCR Server Error: status={}", response.getStatusCode());
                                 throw new CustomException(ErrorCode.INTERNAL_SERVER_ERROR);
                             }
 
@@ -93,6 +98,8 @@ public class GifticonServiceImpl implements GifticonService {
 
                             return new String(bytes, StandardCharsets.UTF_8);
                         });
+
+                log.info(">>>> OCR Request Success, response: {}", responseBody);
 
                 JsonNode rootNode = null;
                 if (responseBody != null && !responseBody.isEmpty()) {
@@ -115,13 +122,15 @@ public class GifticonServiceImpl implements GifticonService {
                     rootNode.path("data").path("needs_review").forEach(node -> needsReview.add(node.asText(null)));
 
                     results.add(GifticonAnalysisResponseDto.builder()
-                            .imageUrl(s3Key)
+                            .imageUrl(fileUploader.getPresignedUrl(s3Key))
                             .fields(ocrFields)
                             .needsReview(needsReview)
                             .build());
                 }
             } catch (Exception e) {
-                log.error("OCR Analysis failed for image: {}, error: {}", s3Key, e.getMessage());
+                log.error("OCR Analysis failed for image: {}, errorType: {}, message: {}", s3Key,
+                        e.getClass().getName(), e.getMessage());
+                e.printStackTrace(); // 디버깅용 스택 트레이스
 
                 // 1. 모든 필드를 '검토 필요(needsReview)' 항목으로 추가
                 // (프론트엔드에서 이 리스트를 보고 "아, 이 항목들을 입력받아야 하는구나"라고 판단하게 함)
@@ -139,7 +148,7 @@ public class GifticonServiceImpl implements GifticonService {
 
                 // 3. 결과 리스트에 추가 (이미지 URL은 유지하여 사용자가 원본을 보고 입력할 수 있게 함)
                 results.add(GifticonAnalysisResponseDto.builder()
-                        .imageUrl(s3Key)
+                        .imageUrl(fileUploader.getPresignedUrl(s3Key))
                         .fields(emptyFields)
                         .needsReview(allFieldsNeeded)
                         .build());
@@ -443,6 +452,10 @@ public class GifticonServiceImpl implements GifticonService {
         Gifticon gifticon = gifticonRepository.findById(gifticonId)
                 .orElseThrow(() -> new CustomException(ErrorCode.GIFTICON_NOT_FOUND));
 
+        if (gifticon.isDeleted()) {
+            throw new CustomException(ErrorCode.GIFTICON_NOT_FOUND);
+        }
+
         if (!gifticon.getUser().getId().equals(userId)) {
             throw new CustomException(ErrorCode.FORBIDDEN_USER);
         }
@@ -490,6 +503,10 @@ public class GifticonServiceImpl implements GifticonService {
             MultipartFile thumbnail) {
         Gifticon gifticon = gifticonRepository.findById(gifticonId)
                 .orElseThrow(() -> new CustomException(ErrorCode.GIFTICON_NOT_FOUND));
+
+        if (gifticon.isDeleted()) {
+            throw new CustomException(ErrorCode.GIFTICON_NOT_FOUND);
+        }
 
         if (!gifticon.getUser().getId().equals(userId)) {
             throw new CustomException(ErrorCode.FORBIDDEN_USER);
@@ -564,6 +581,23 @@ public class GifticonServiceImpl implements GifticonService {
         return gifticon.getId();
     }
 
+    @Override
+    @Transactional
+    public void deleteGifticon(Long gifticonId, Long userId) {
+        Gifticon gifticon = gifticonRepository.findById(gifticonId)
+                .orElseThrow(() -> new CustomException(ErrorCode.GIFTICON_NOT_FOUND));
+
+        if (!gifticon.getUser().getId().equals(userId)) {
+            throw new CustomException(ErrorCode.FORBIDDEN_USER);
+        }
+
+        if (gifticon.isDeleted()) {
+            throw new CustomException(ErrorCode.ALREADY_DELETED);
+        }
+
+        gifticon.delete();
+    }
+
     /**
      * 기프티콘 사용하기(금액권일 경우 부분 사용 가능해야함)
      */
@@ -572,6 +606,10 @@ public class GifticonServiceImpl implements GifticonService {
     public Long useGifticon(Long gifticonId, Long userId, GifticonUseRequestDto request) {
         Gifticon gifticon = gifticonRepository.findById(gifticonId)
                 .orElseThrow(() -> new CustomException(ErrorCode.GIFTICON_NOT_FOUND));
+
+        if (gifticon.isDeleted()) {
+            throw new CustomException(ErrorCode.GIFTICON_NOT_FOUND);
+        }
 
         if (!gifticon.getUser().getId().equals(userId)) {
             throw new CustomException(ErrorCode.FORBIDDEN_USER);
@@ -607,6 +645,11 @@ public class GifticonServiceImpl implements GifticonService {
             // 상품권 기프티콘이 아니라면 이력으로만 삭제해야함.
             Gifticon gifticon = gifticonRepository.findById(gifticonId)
                     .orElseThrow(() -> new CustomException(ErrorCode.GIFTICON_NOT_FOUND));
+
+            if (gifticon.isDeleted()) {
+                throw new CustomException(ErrorCode.GIFTICON_NOT_FOUND);
+            }
+
             if (gifticon.getGifticonType() != GifticonType.PRODUCT) {
                 throw new CustomException(ErrorCode.INVALID_INPUT_VALUE);
             }
@@ -624,6 +667,11 @@ public class GifticonServiceImpl implements GifticonService {
         }
 
         Gifticon gifticon = useLog.getGifticon();
+
+        if (gifticon.isDeleted()) {
+            throw new CustomException(ErrorCode.GIFTICON_NOT_FOUND);
+        }
+
         if (!gifticon.getUser().getId().equals(userId)) {
             throw new CustomException(ErrorCode.FORBIDDEN_USER);
         }
@@ -698,6 +746,10 @@ public class GifticonServiceImpl implements GifticonService {
         Gifticon gifticon = gifticonRepository.findById(gifticonId)
                 .orElseThrow(() -> new CustomException(ErrorCode.GIFTICON_NOT_FOUND));
 
+        if (gifticon.isDeleted()) {
+            throw new CustomException(ErrorCode.GIFTICON_NOT_FOUND);
+        }
+
         gifticon.clearAutoSaleSetting();
     }
 
@@ -716,13 +768,13 @@ public class GifticonServiceImpl implements GifticonService {
 
         // 이미지 일괄 조회
         // THUMBNAIL 이미지 먼저 조회
-        Map<Long, String> imageMap = gifticonImageRepository.findAllByGifticonIdIn(gifticonIds, ImageType.THUMBNAIL).stream()
+        Map<Long, String> imageMap = gifticonImageRepository.findAllByGifticonIdIn(gifticonIds, ImageType.THUMBNAIL)
+                .stream()
                 .filter(img -> img.getS3Key() != null && !img.getS3Key().isEmpty())
                 .collect(Collectors.toMap(
                         img -> img.getGifticon().getId(),
                         img -> fileUploader.getPresignedUrl(img.getS3Key()),
-                        (existing, replacement) -> existing
-                ));
+                        (existing, replacement) -> existing));
 
         return gifticons.stream()
                 .map(g -> GifticonResponseDto.builder()
