@@ -10,6 +10,7 @@ export interface KakaoPayReadyResponse {
   android_app_scheme: string;
   ios_app_scheme: string;
   created_at: string;
+  partner_order_id: string; // 가맹점 주문번호 (결제 승인 시 사용)
 }
 
 export interface KakaoPayApproveResponse {

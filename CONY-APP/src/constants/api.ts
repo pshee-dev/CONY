@@ -77,6 +77,7 @@ export const API_ENDPOINTS = {
   // Payment
   PAYMENT_READY: '/payments/ready',
   PAYMENT_APPROVE: '/payments/approve',
+  PAYMENT_APPROVE_MOBILE: '/payments/approve-mobile', // React Native용 JSON 응답
   PAYMENT_CANCEL: '/payments/cancel',
   PAYMENT_FAIL: '/payments/fail',
   HEALTH_CHECK: '/health-check',

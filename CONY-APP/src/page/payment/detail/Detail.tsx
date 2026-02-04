@@ -1,5 +1,5 @@
 import React, { useEffect, useState } from 'react';
-import { ScrollView, BackHandler, Alert, ActivityIndicator } from 'react-native';
+import { ScrollView, BackHandler, Alert, ActivityIndicator, Platform, Linking } from 'react-native';
 import styled from 'styled-components/native';
 import { useRoute, useNavigation } from '@react-navigation/native';
 import DetailInfoCard from '@/components/payment/common/detail/DetailInfoCard';
@@ -118,12 +118,24 @@ const PaymentDetail = () => {
                   // 카카오페이 결제 준비
                   const paymentResponse = await readyPayment({ amount: Math.floor(chargeAmount) });
                   
+                  // 앱 URL만 사용 (웹 URL 제거)
+                  if (!paymentResponse.next_redirect_app_url) {
+                    Alert.alert('결제 오류', '카카오톡 앱이 필요합니다. 카카오톡을 설치해주세요.');
+                    setIsPurchasing(false);
+                    return;
+                  }
+                  
+                  console.log('[PaymentDetail] 결제 URL 선택:', {
+                    platform: Platform.OS,
+                    appUrl: paymentResponse.next_redirect_app_url,
+                  });
+                  
                   // WebView로 카카오페이 결제 페이지 열기
                   (navigation as any).navigate('OAuthWebView', {
-                    url: paymentResponse.next_redirect_mobile_url || paymentResponse.next_redirect_app_url,
+                    url: paymentResponse.next_redirect_app_url,
                     provider: 'kakao',
                     paymentMode: true,
-                    partnerOrderId: paymentResponse.tid,
+                    partnerOrderId: paymentResponse.partner_order_id || paymentResponse.tid, // partner_order_id 우선 사용
                     saleId: saleId,
                   });
                 } catch (error: any) {
@@ -172,11 +184,18 @@ const PaymentDetail = () => {
               onPress: async () => {
                 try {
                   const paymentResponse = await readyPayment({ amount: Math.floor(chargeAmount) });
+                  
+                  // 앱 URL만 사용 (웹 URL 제거)
+                  if (!paymentResponse.next_redirect_app_url) {
+                    Alert.alert('결제 오류', '카카오톡 앱이 필요합니다. 카카오톡을 설치해주세요.');
+                    return;
+                  }
+                  
                   (navigation as any).navigate('OAuthWebView', {
-                    url: paymentResponse.next_redirect_mobile_url || paymentResponse.next_redirect_app_url,
+                    url: paymentResponse.next_redirect_app_url,
                     provider: 'kakao',
                     paymentMode: true,
-                    partnerOrderId: paymentResponse.tid,
+                    partnerOrderId: paymentResponse.partner_order_id || paymentResponse.tid, // partner_order_id 우선 사용
                     saleId: saleId,
                   });
                 } catch (paymentError: any) {

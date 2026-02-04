@@ -8,11 +8,20 @@ require Pod::Executable.execute_command('node', ['-p',
 platform :ios, min_ios_version_supported
 prepare_react_native_project!
 
+# ✅ RN + Hermes + Codegen 환경에서는 dynamic frameworks가 충돌을 잘 일으킴
+# USE_FRAMEWORKS를 쓰더라도 static만 허용하도록 강제
 linkage = ENV['USE_FRAMEWORKS']
 if linkage != nil
+  if linkage.to_s.downcase == 'dynamic'
+    Pod::UI.puts "⚠️ USE_FRAMEWORKS=dynamic is not recommended with RN/Hermes/Codegen. Forcing static.".yellow
+    linkage = 'static'
+  end
   Pod::UI.puts "Configuring Pod with #{linkage}ally linked Frameworks".green
   use_frameworks! :linkage => linkage.to_sym
 end
+
+# ✅ react-native-firebase 조합에서 static frameworks 권장
+$RNFirebaseAsStaticFramework = true
 
 target 'ConyApp' do
   config = use_native_modules!
@@ -23,12 +32,38 @@ target 'ConyApp' do
     :app_path => "#{Pod::Config.instance.installation_root}/.."
   )
 
+  # ❌ 전역 modular headers 금지 (ReactCommon/react_runtime redefinition 유발 가능)
+  # use_modular_headers!
+
+  # ✅ Swift Firebase pods를 static으로 통합할 때 필요한 의존성만 modular headers 적용
+  pod 'GoogleUtilities', :modular_headers => true
+  pod 'FirebaseCoreInternal', :modular_headers => true
+  pod 'FirebaseCore', :modular_headers => true
+
+  # ✅ Firebase 공통 의존성(자주 필요)
+  pod 'FirebaseInstallations', :modular_headers => true
+  pod 'FirebaseSharedSwift', :modular_headers => true
+  pod 'PromisesObjC', :modular_headers => true
+  # pod 'FBLPromises', :modular_headers => true
+  pod 'nanopb', :modular_headers => true
+
+  # # ✅ Auth 쓰는 경우 (이번 에러 해결 핵심)
+  # pod 'FirebaseAuth', :modular_headers => true
+  # pod 'FirebaseAuthInterop', :modular_headers => true
+  # pod 'FirebaseAppCheckInterop', :modular_headers => true
+  # pod 'FirebaseCoreExtension', :modular_headers => true
+  # pod 'RecaptchaInterop', :modular_headers => true
+
   post_install do |installer|
     react_native_post_install(
       installer,
       config[:reactNativePath],
-      :mac_catalyst_enabled => false,
+      :mac_catalyst_enabled => false
       # :ccache_enabled => true
     )
+
+    # ✅ RN/Hermes/Codegen 충돌 방지를 위해
+    # RN 타겟들의 DEFINES_MODULE / CLANG_ENABLE_MODULES를 임의로 끄는 커스텀은 넣지 않음.
+    # 문제가 생기면 특정 Pod에 modular_headers를 "추가"하는 방식으로 해결.
   end
 end
