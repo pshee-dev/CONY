@@ -62,4 +62,10 @@ public class GifticonDetailResponseDto {
     @Schema(description = "본인 소유 여부", example = "true")
     @JsonProperty("isOwner")
     private Boolean isOwner;
+
+    @Schema(description = "방 ID (공유방이면 ID, 기본방이면 null)", example = "1")
+    private Long roomId;
+
+    @Schema(description = "방 이름", example = "가족 공유방")
+    private String roomName;
 }
