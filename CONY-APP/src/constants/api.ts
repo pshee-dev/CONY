@@ -81,4 +81,6 @@ export const API_ENDPOINTS = {
   PAYMENT_CANCEL: '/payments/cancel',
   PAYMENT_FAIL: '/payments/fail',
   HEALTH_CHECK: '/health-check',
+  // User Interaction
+  INTERACTIONS: '/interactions',
 } as const;

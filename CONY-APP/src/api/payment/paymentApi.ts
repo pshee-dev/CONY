@@ -239,3 +239,43 @@ export const failPayment = async (
     }
   );
 };
+
+/**
+ * 사용자 상호작용 로그 생성 (CLICK, PURCHASE 등)
+ */
+export interface CreateInteractionRequest {
+  saleId: number;
+  eventType: 'CLICK' | 'PURCHASE';
+}
+
+export interface InteractionResponse {
+  interactionId: number;
+  userId: number;
+  saleId: number;
+  eventType: 'CLICK' | 'PURCHASE';
+  createdAt: string;
+}
+
+export const createInteraction = async (
+  request: CreateInteractionRequest
+): Promise<InteractionResponse> => {
+  console.log('[paymentApi] 상호작용 로그 생성 요청:', request);
+  try {
+    const response = await apiCall<InteractionResponse>(
+      API_ENDPOINTS.INTERACTIONS,
+      {
+        method: 'POST',
+        body: JSON.stringify(request),
+      }
+    );
+    console.log('[paymentApi] 상호작용 로그 생성 성공:', response);
+    return response.data;
+  } catch (error: any) {
+    console.error('[paymentApi] 상호작용 로그 생성 실패:', {
+      message: error.message,
+      stack: error.stack,
+      request: request,
+    });
+    throw error;
+  }
+};
