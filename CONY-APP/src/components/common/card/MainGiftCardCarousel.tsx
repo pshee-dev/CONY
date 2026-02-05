@@ -1,5 +1,6 @@
 import React from 'react';
-import { View, StyleSheet, ScrollView, Dimensions } from 'react-native';
+import { View, StyleSheet, Dimensions } from 'react-native';
+import { ScrollView } from 'react-native-gesture-handler';
 import { GifticonDetailResponseDto, GifticonListResponseDto } from '@/types/gifticon/gifticon';
 import MainGiftCard from './atomic/MainGiftCard';
 import { COLORS } from '@/constants/colors';

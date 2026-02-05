@@ -22,6 +22,7 @@ const MAX_RECENT_SEARCHES = 10;
 
 const screenWidth = Dimensions.get('window').width;
 const cardWidth = (screenWidth - 60) / 2; // 화면 너비에서 패딩과 gap 제외 후 2로 나눔
+const SWIPE_AREA_WIDTH = screenWidth * 0.1; // 좌측 10% 영역
 
 const SearchBarContainer = styled.View`
   padding-top: 10%;
@@ -68,6 +69,8 @@ const Main = () => {
   const [loading, setLoading] = useState(true);
   const [searchKeyword, setSearchKeyword] = useState<string>('');
   const [menuVisible, setMenuVisible] = useState(false);
+  const [gestureStartX, setGestureStartX] = useState<number | null>(null);
+  const [isGestureEnabled, setIsGestureEnabled] = useState(false);
   const panGestureRef = useRef(null);
 
   // 최근 검색어 불러오기
@@ -124,6 +127,9 @@ const Main = () => {
   }, [searchKeyword]);
 
   const handleGestureEvent = (event: any) => {
+    // 제스처가 활성화된 경우에만 처리
+    if (!isGestureEnabled) return;
+    
     const { translationX } = event.nativeEvent;
     // 좌측에서 우측으로 스와이프 (translationX > 0)
     if (translationX > 50 && !menuVisible) {
@@ -132,15 +138,36 @@ const Main = () => {
   };
 
   const handleGestureStateChange = (event: any) => {
-    const { state, translationX } = event.nativeEvent;
+    const { state, translationX, x, absoluteX } = event.nativeEvent;
     
-    if (state === State.END) {
-      // 스와이프 거리가 충분하면 메뉴 열기/닫기
-      if (translationX > 100 && !menuVisible) {
-        setMenuVisible(true);
-      } else if (translationX < -100 && menuVisible) {
-        setMenuVisible(false);
+    if (state === State.BEGAN) {
+      // 제스처 시작 위치 확인 (좌측 10% 영역인지 체크)
+      const startX = absoluteX !== undefined ? absoluteX : x;
+      setGestureStartX(startX);
+      
+      // 좌측 10% 영역에서 시작한 경우에만 제스처 활성화
+      if (startX !== undefined && startX <= SWIPE_AREA_WIDTH) {
+        setIsGestureEnabled(true);
+        console.log('[PaymentMain] 좌측 10% 영역에서 제스처 시작:', startX);
+      } else {
+        setIsGestureEnabled(false);
       }
+    } else if (state === State.END || state === State.CANCELLED || state === State.FAILED) {
+      // 제스처가 활성화된 경우에만 메뉴 열기/닫기 처리
+      if (isGestureEnabled) {
+        if (state === State.END) {
+          // 스와이프 거리가 충분하면 메뉴 열기/닫기
+          if (translationX > 100 && !menuVisible) {
+            setMenuVisible(true);
+          } else if (translationX < -100 && menuVisible) {
+            setMenuVisible(false);
+          }
+        }
+      }
+      
+      // 제스처 종료 시 상태 초기화
+      setGestureStartX(null);
+      setIsGestureEnabled(false);
     }
   };
 
