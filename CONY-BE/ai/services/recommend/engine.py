@@ -27,7 +27,10 @@ def _fetch_embeddings_by_sale_ids(sale_ids: List[int]) -> Dict[int, np.ndarray]:
     if not sale_ids: return {}
 
     collection = get_chroma_collection()
-    ids = [f"sale_{sid}" for sid in sale_ids]
+    # Chroma는 중복 ID를 허용하지 않으므로 조회는 유니크하게 하되,
+    # 호출부에서 원래 순서/중복을 유지하도록 매핑으로 복원한다.
+    unique_ids = list(dict.fromkeys(sale_ids))
+    ids = [f"sale_{sid}" for sid in unique_ids]
 
     res = collection.get(ids=ids, include=["embeddings", "metadatas"])
     embeddings = res.get("embeddings") or []
