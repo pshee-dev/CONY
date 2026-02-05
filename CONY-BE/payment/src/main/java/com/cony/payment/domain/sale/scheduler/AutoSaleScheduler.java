@@ -130,8 +130,8 @@ public class AutoSaleScheduler {
 
         for (AutoSaleTargetResponse target : targets) {
             try {
-                // 이미 Sale 등록된 기프티콘은 제외
-                if (saleRepository.existsByGifticonId(target.getGifticonId())) {
+                // 이미 Sale 등록된 기프티콘은 제외 (판매완료 제외)
+                if (saleRepository.existsByGifticonIdAndStatusNot(target.getGifticonId(), SaleStatus.SOLD_OUT)) {
                     log.info("이미 판매 등록됨, 스킵: gifticonId={}", target.getGifticonId());
                     skipCount++;
                     continue;

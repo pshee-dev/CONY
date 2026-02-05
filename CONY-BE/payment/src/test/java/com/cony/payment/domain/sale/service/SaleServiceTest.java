@@ -54,7 +54,7 @@ class SaleServiceTest {
         );
 
         given(userRepository.existsById(sellerId)).willReturn(true);
-        given(saleRepository.existsByGifticonId(request.getGifticonId())).willReturn(false);
+        given(saleRepository.existsByGifticonIdAndStatusNot(request.getGifticonId(), SaleStatus.SOLD_OUT)).willReturn(false);
 
         GifticonResponse gifticonResponse = GifticonResponse.builder()
                 .brandId(1)
