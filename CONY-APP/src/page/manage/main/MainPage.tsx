@@ -1,6 +1,6 @@
-import React, { useState, useEffect } from 'react';
+import React, { useState, useEffect, useCallback } from 'react';
 import { View } from 'react-native';
-import { useNavigation } from '@react-navigation/native';
+import { useNavigation, useFocusEffect } from '@react-navigation/native';
 import styled from 'styled-components/native';
 import LinearGradient from 'react-native-linear-gradient';
 import Geolocation from '@react-native-community/geolocation';
@@ -45,57 +45,72 @@ const MainPage = () => {
   const [isAtTop, setIsAtTop] = useState(true);
   const [userName, setUserName] = useState('CONY');
 
-  useEffect(() => {
-    const fetchCoupons = async () => {
-      try {
-        // 전체 쿠폰 목록 (캐러셀용) - 사용 불가능한 기프티콘 제외
-        const response = await getMyGifticons(
-          { page: 0, size: 20 },
-          { excludeUsed: true }
-        );
-        setCoupons(response.content);
+  const fetchCoupons = useCallback(async () => {
+    try {
+      console.log('[MainPage] 쿠폰 데이터 불러오기 시작...');
+      
+      // 전체 쿠폰 목록 (캐러셀용) - 사용 불가능한 기프티콘 제외
+      const response = await getMyGifticons(
+        { page: 0, size: 20 },
+        { excludeUsed: true }
+      );
+      setCoupons(response.content);
+      console.log('[MainPage] 전체 쿠폰 목록 불러오기 완료:', response.content.length, '개');
 
-        // 위치 정보 가져오기
-        Geolocation.getCurrentPosition(
-          async (position) => {
-            const { latitude, longitude } = position.coords;
-            try {
-              // 근처 사용 가능 쿠폰 (거리 순) - 사용 불가능한 기프티콘 제외
-              const nearbyResponse = await getMyGifticons(
-                { page: 0, size: 10 },
-                {
-                  latitude,
-                  longitude,
-                  radius: 1000, // 1km 반경
-                  excludeUsed: true,
-                }
-              );
-              setNearbyCoupons(nearbyResponse.content);
-            } catch (err) {
-              console.error('근처 쿠폰 조회 실패:', err);
-            }
-          },
-          (error) => {
-            console.warn('위치 정보를 가져올 수 없습니다:', error);
-            // 위치 정보가 없어도 유효기간 임박 쿠폰은 조회 가능
+      // 위치 정보 가져오기
+      Geolocation.getCurrentPosition(
+        async (position) => {
+          const { latitude, longitude } = position.coords;
+          try {
+            // 근처 사용 가능 쿠폰 (거리 순) - 사용 불가능한 기프티콘 제외
+            const nearbyResponse = await getMyGifticons(
+              { page: 0, size: 10 },
+              {
+                latitude,
+                longitude,
+                radius: 1000, // 1km 반경
+                excludeUsed: true,
+              }
+            );
+            setNearbyCoupons(nearbyResponse.content);
+            console.log('[MainPage] 근처 쿠폰 목록 불러오기 완료:', nearbyResponse.content.length, '개');
+          } catch (err) {
+            console.error('근처 쿠폰 조회 실패:', err);
           }
-        );
+        },
+        (error) => {
+          console.warn('위치 정보를 가져올 수 없습니다:', error);
+          // 위치 정보가 없어도 유효기간 임박 쿠폰은 조회 가능
+        }
+      );
 
-        // 유효기간 임박 쿠폰 (유효기간 임박 순) - 사용 불가능한 기프티콘 제외
-        const expiringResponse = await getMyGifticons(
-          { page: 0, size: 10, sort: ['expiryDate,asc'] },
-          {
-            expiringSoon: true,
-            excludeUsed: true,
-          }
-        );
-        setExpiringSoonCoupons(expiringResponse.content);
-      } catch (err) {
-        console.error('기프티콘 목록 조회 실패:', err);
-      }
-    };
-    fetchCoupons();
+      // 유효기간 임박 쿠폰 (유효기간 임박 순) - 사용 불가능한 기프티콘 제외
+      const expiringResponse = await getMyGifticons(
+        { page: 0, size: 10, sort: ['expiryDate,asc'] },
+        {
+          expiringSoon: true,
+          excludeUsed: true,
+        }
+      );
+      setExpiringSoonCoupons(expiringResponse.content);
+      console.log('[MainPage] 유효기간 임박 쿠폰 목록 불러오기 완료:', expiringResponse.content.length, '개');
+    } catch (err) {
+      console.error('[MainPage] 기프티콘 목록 조회 실패:', err);
+    }
   }, []);
+
+  // 초기 로드 시 데이터 불러오기
+  useEffect(() => {
+    fetchCoupons();
+  }, [fetchCoupons]);
+
+  // 화면이 포커스될 때마다 데이터 다시 불러오기 (쿠폰 수정 후 돌아올 때 갱신)
+  useFocusEffect(
+    useCallback(() => {
+      console.log('[MainPage] 화면 포커스됨, 데이터 다시 불러오기...');
+      fetchCoupons();
+    }, [fetchCoupons])
+  );
 
   const handleScroll = (scrollTop: number) => {
     setIsAtTop(scrollTop === 0);

@@ -1,7 +1,7 @@
-import React, { useState, useEffect } from 'react';
+import React, { useState, useEffect, useCallback } from 'react';
 import { ScrollView, BackHandler } from 'react-native';
 import styled from 'styled-components/native';
-import { useRoute, useNavigation } from '@react-navigation/native';
+import { useRoute, useNavigation, useFocusEffect } from '@react-navigation/native';
 import InfoDetailCard from '@/components/InfoDetail/InfoDetailCard';
 import RemainMoneyCard from '@/components/InfoDetail/RemainMoneyCard';
 import AutoSellInfoCard from '@/components/InfoDetail/atomic/AutoSellInfoCard';
@@ -74,31 +74,43 @@ const CouponDetail = () => {
     }
   };
 
-  useEffect(() => {
-    const fetchCoupon = async () => {
-      if (!id) {
-        setError('쿠폰 ID가 없습니다.');
-        setLoading(false);
-        return;
-      }
+  const fetchCoupon = useCallback(async () => {
+    if (!id) {
+      setError('쿠폰 ID가 없습니다.');
+      setLoading(false);
+      return;
+    }
 
-      try {
-        const data = await getGifticonDetail(id);
-        console.log('[CouponDetail] 받아온 쿠폰 데이터:', JSON.stringify(data, null, 2));
-        console.log('[CouponDetail] scheduledSaleDate:', data.scheduledSaleDate);
-        console.log('[CouponDetail] plannedSalePrice:', data.plannedSalePrice);
-        console.log('[CouponDetail] autoSellDate:', data.autoSellDate);
-        console.log('[CouponDetail] autoSellAmount:', data.autoSellAmount);
-        setCoupon(data);
-      } catch (err: any) {
-        setError(err.message || '쿠폰 정보를 불러오는데 실패했습니다.');
-      } finally {
-        setLoading(false);
-      }
-    };
-
-    fetchCoupon();
+    try {
+      setLoading(true);
+      const data = await getGifticonDetail(id);
+      console.log('[CouponDetail] 받아온 쿠폰 데이터:', JSON.stringify(data, null, 2));
+      console.log('[CouponDetail] scheduledSaleDate:', data.scheduledSaleDate);
+      console.log('[CouponDetail] plannedSalePrice:', data.plannedSalePrice);
+      console.log('[CouponDetail] autoSellDate:', data.autoSellDate);
+      console.log('[CouponDetail] autoSellAmount:', data.autoSellAmount);
+      setCoupon(data);
+      setError(null);
+    } catch (err: any) {
+      console.error('[CouponDetail] 쿠폰 조회 실패:', err);
+      setError(err.message || '쿠폰 정보를 불러오는데 실패했습니다.');
+    } finally {
+      setLoading(false);
+    }
   }, [id]);
+
+  // 초기 로드 시 데이터 불러오기
+  useEffect(() => {
+    fetchCoupon();
+  }, [fetchCoupon]);
+
+  // 화면이 포커스될 때마다 데이터 다시 불러오기 (수정 후 돌아올 때 자동 리로드)
+  useFocusEffect(
+    useCallback(() => {
+      console.log('[CouponDetail] 화면 포커스됨, 데이터 다시 불러오기...');
+      fetchCoupon();
+    }, [fetchCoupon])
+  );
 
   const handleUse = async () => {
     if (!coupon) return;

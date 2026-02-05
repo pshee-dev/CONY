@@ -269,12 +269,55 @@ const CouponModify = () => {
         expiryDate: formattedDate,
       };
       
-      await updateGifticonInfo(id, updateData);
+      console.log('[CouponModify] 수정 요청 데이터:', JSON.stringify(updateData, null, 2));
+      
+      const updatedId = await updateGifticonInfo(id, updateData);
+      console.log('[CouponModify] 수정 완료, 반환된 ID:', updatedId);
+      
+      if (!updatedId || updatedId !== id) {
+        console.warn('[CouponModify] 수정된 ID가 예상과 다릅니다:', { expected: id, received: updatedId });
+      }
+      
+      // 수정 후 실제로 데이터가 반영되었는지 확인하기 위해 상세 정보 다시 불러오기
+      try {
+        console.log('[CouponModify] 수정된 데이터 확인을 위해 상세 정보 다시 불러오기...');
+        const updatedCoupon = await getGifticonDetail(id);
+        console.log('[CouponModify] 수정된 쿠폰 데이터:', updatedCoupon);
+        
+        // 수정된 데이터 검증
+        if (updatedCoupon.productName !== updateData.productName) {
+          console.warn('[CouponModify] 상품명이 일치하지 않습니다:', {
+            expected: updateData.productName,
+            actual: updatedCoupon.productName,
+          });
+        }
+        if (updatedCoupon.brandName !== updateData.brandName) {
+          console.warn('[CouponModify] 브랜드명이 일치하지 않습니다:', {
+            expected: updateData.brandName,
+            actual: updatedCoupon.brandName,
+          });
+        }
+        if (updatedCoupon.originalPrice !== updateData.originalPrice) {
+          console.warn('[CouponModify] 가격이 일치하지 않습니다:', {
+            expected: updateData.originalPrice,
+            actual: updatedCoupon.originalPrice,
+          });
+        }
+      } catch (verifyErr) {
+        console.error('[CouponModify] 수정된 데이터 확인 실패:', verifyErr);
+        // 검증 실패해도 수정은 완료된 것으로 간주
+      }
+      
       Alert.alert('성공', '쿠폰이 성공적으로 수정되었습니다.');
       handleBack();
     } catch (err: any) {
-      console.error('기프티콘 수정 실패:', err);
-      Alert.alert('오류', `기프티콘 수정에 실패했습니다. ${err.message || '서버 오류가 발생했습니다.'}`);
+      console.error('[CouponModify] 기프티콘 수정 실패:', err);
+      console.error('[CouponModify] 에러 상세:', {
+        message: err.message,
+        stack: err.stack,
+        name: err.name,
+      });
+      Alert.alert('오류', `기프티콘 수정에 실패했습니다.\n\n${err.message || '서버 오류가 발생했습니다.'}`);
     }
   };
 

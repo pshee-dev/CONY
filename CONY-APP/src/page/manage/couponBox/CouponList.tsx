@@ -255,7 +255,7 @@ const CouponList = () => {
     }
   }, [selectedSort, expiringSoon]);
 
-  // 화면이 포커스될 때마다 route params 확인하여 필터 상태 업데이트
+  // 화면이 포커스될 때마다 route params 확인하여 필터 상태 업데이트 및 데이터 리로드
   useFocusEffect(
     useCallback(() => {
       const params = route.params as { initialSort?: SortType; initialExpiringSoon?: boolean } | undefined;
@@ -272,7 +272,11 @@ const CouponList = () => {
         console.log('[CouponList] useFocusEffect에서 initialExpiringSoon 설정:', params.initialExpiringSoon);
         setExpiringSoon(params.initialExpiringSoon);
       }
-    }, [])
+      
+      // 화면 포커스 시 데이터 다시 불러오기 (쿠폰 수정 후 돌아올 때 갱신)
+      console.log('[CouponList] 화면 포커스됨, 데이터 다시 불러오기...');
+      fetchCoupons();
+    }, [fetchCoupons])
   );
 
   // Room 목록 가져오기
