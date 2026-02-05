@@ -491,6 +491,9 @@ public class GifticonServiceImpl implements GifticonService {
                 .imageUrl(imageMap.getOrDefault(g.getId(), null))
                 .originalPrice(g.getOriginalPrice())
                 .isOwner(g.getUser().getId().equals(userId))
+                .roomId(g.getRoom() != null && !Boolean.TRUE.equals(g.getRoom().getIsDefault()) ? g.getRoom().getId()
+                        : null)
+                .roomName(g.getRoom() != null ? g.getRoom().getName() : "기본 쿠폰함")
                 .build());
     }
 
@@ -543,6 +546,10 @@ public class GifticonServiceImpl implements GifticonService {
                 .plannedSalePrice(gifticon.getPlannedSalePrice())
                 .histories(useLogs)
                 .isOwner(gifticon.getUser().getId().equals(userId))
+                .roomId(gifticon.getRoom() != null && !Boolean.TRUE.equals(gifticon.getRoom().getIsDefault())
+                        ? gifticon.getRoom().getId()
+                        : null)
+                .roomName(gifticon.getRoom() != null ? gifticon.getRoom().getName() : "기본 쿠폰함")
                 .build();
     }
 
