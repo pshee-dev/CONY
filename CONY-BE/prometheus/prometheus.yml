@@ -1,0 +1,18 @@
+global:
+  scrape_interval: 15s # Metrics collection interval
+  evaluation_interval: 15s
+
+scrape_configs:
+  - job_name: 'manage-server'
+    metrics_path: '/actuator/prometheus'
+    static_configs:
+      - targets: ['manage:8080']
+        labels:
+          application: 'manage-server'
+
+  - job_name: 'payment-server'
+    metrics_path: '/actuator/prometheus'
+    static_configs:
+      - targets: ['payment:8080']
+        labels:
+          application: 'payment-server'

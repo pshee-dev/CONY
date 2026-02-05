@@ -54,6 +54,8 @@ pipeline {
                             string(credentialsId: 'PAYMENT_SERVICE_URL', variable: 'PAYMENT_SERVICE_URL'),
                             string(credentialsId: 'EMBEDDING_MODEL', variable: 'EMBEDDING_MODEL'),
                             string(credentialsId: 'RUN_EMBEDDING_INTEGRATION', variable: 'RUN_EMBEDDING_INTEGRATION'),
+                            string(credentialsId: 'INTERNAL_API_KEY', variable: 'INTERNAL_API_KEY'),
+                            string(credentialsId: 'GF_SECURITY_ADMIN_PASSWORD', variable: 'GF_SECURITY_ADMIN_PASSWORD'),
                         ]) {
 
                             // .env 파일 생성
@@ -78,6 +80,8 @@ pipeline {
                                 echo "PAYMENT_SERVICE_URL=${PAYMENT_SERVICE_URL}" >> .env
                                 echo "EMBEDDING_MODEL=${EMBEDDING_MODEL}" >> .env
                                 echo "RUN_EMBEDDING_INTEGRATION=${RUN_EMBEDDING_INTEGRATION}" >> .env
+                                echo "INTERNAL_API_KEY=${INTERNAL_API_KEY}" >> .env
+                                echo "GF_SECURITY_ADMIN_PASSWORD=${GF_SECURITY_ADMIN_PASSWORD}" >> .env
                             """
                         }
 
@@ -87,36 +91,9 @@ pipeline {
                 }
             }
         }
-
-        // =========================================================
-        // 2. Frontend 배포 (CONY-WEB 폴더가 변경되었을 때만 실행)
-        // =========================================================
-        stage('Deploy Frontend') {
-            when {
-                changeset "CONY-WEB/**"
-            }
-            steps {
-                dir('CONY-WEB') {
-                    script {
-                        echo "🎨 Frontend 변경 감지! 배포 시작..."
-
-                        // 1. 기존 컨테이너 중지 및 삭제 (에러 무시: || true)
-                        // 처음 배포할 땐 컨테이너가 없어서 에러 날 수 있으므로 || true를 붙임
-                        sh 'docker stop cony-web || true'
-                        sh 'docker rm cony-web || true'
-
-                        // 2. Docker 이미지 빌드
-                        sh 'docker build -t cony-web .'
-
-                        // 3. Docker 컨테이너 실행 (3000번 포트)
-                        sh 'docker run -d --name cony-web -p 3000:3000 cony-web'
-                    }
-                }
-            }
-        }
         
         // =========================================================
-        // 3. 공통 작업 (이미지 정리)
+        // 2. 공통 작업 (이미지 정리)
         // =========================================================
         stage('Clean up Image') {
              steps {
