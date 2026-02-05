@@ -62,33 +62,7 @@ services:
       - "8000:8000"
     networks:
       - cony-net
-
-  prometheus:
-    image: prom/prometheus
-    container_name: cony-prometheus
-    volumes:
-      - ./prometheus/prometheus.yml:/etc/prometheus/prometheus.yml
-    ports:
-      - "9091:9090"
-    networks:
-      - cony-net
-
-  grafana:
-    image: grafana/grafana
-    container_name: cony-grafana
-    ports:
-      - "9092:3000"
-    environment:
-      - GF_SECURITY_ADMIN_USER=admin
-      - GF_SECURITY_ADMIN_PASSWORD=${GF_SECURITY_ADMIN_PASSWORD}
-      - GF_SERVER_ROOT_URL=https://i14c106.p.ssafy.io/grafana/
-      - GF_SERVER_SERVE_FROM_SUB_PATH=true
-    volumes:
-      - ./grafana/provisioning:/etc/grafana/provisioning
-    networks:
-      - cony-net
-    depends_on:
-      - prometheus
+      
 
 # 중요: 외부 네트워크 사용 선언
 networks:

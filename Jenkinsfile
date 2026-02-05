@@ -85,11 +85,6 @@ pipeline {
                             """
                         }
 
-                        // 디버깅: 파일 시스템 확인
-                        sh 'echo "Current directory: $(pwd)"'
-                        sh 'ls -al'
-                        sh 'ls -al ./prometheus || echo "prometheus directory not found"'
-
                         // Docker Compose 실행
                         sh 'docker compose up -d --build'
                     }
