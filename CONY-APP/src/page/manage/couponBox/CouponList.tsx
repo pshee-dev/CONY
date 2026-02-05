@@ -316,7 +316,7 @@ const CouponList = () => {
   const folders: FolderData[] = [
     {
       id: 'ALL',
-      title: '전체보기',
+      title: '전체',
       type: (selectedRoomId === null ? 'selected' : 'unselected') as 'selected' | 'unselected',
     },
     ...rooms.map(room => ({
