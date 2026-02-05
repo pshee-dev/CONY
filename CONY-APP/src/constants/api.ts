@@ -52,6 +52,7 @@ export const API_ENDPOINTS = {
   ROOM_DETAIL: (id: number) => `/v1/rooms/${id}`,
   ROOM_GIFTICONS: (id: number) => `/v1/rooms/${id}/gifticons`,
   ROOM_JOIN: '/v1/rooms/join',
+  ROOM_MEMBERS: (id: number) => `/v1/rooms/${id}/members`,
   // Point
   POINTS: '/points',
   // Sale

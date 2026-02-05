@@ -17,6 +17,14 @@ export interface RoomMemberDto {
   profileImageUrl?: string;
 }
 
+export interface RoomMemberResponseDto {
+  memberId: number;
+  userId: number;
+  name: string;
+  profileImageUrl: string | null;
+  role: 'OWNER' | 'MEMBER';
+}
+
 export type GifticonSearchStatus = 'ALL' | 'AVAILABLE' | 'USED';
 
 export interface GifticonRoomResponseDto {

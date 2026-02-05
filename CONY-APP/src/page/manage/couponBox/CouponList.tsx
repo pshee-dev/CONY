@@ -14,6 +14,8 @@ import { getMyRooms, getRoomDetail, getGifticonsInRoom } from '@/api/room/roomAp
 import { GifticonListResponseDto, GifticonSearchCondition } from '@/types/gifticon/gifticon';
 import { RoomResponseDto } from '@/types/room/room';
 import RoomDetailModal from '@/components/couponBox/RoomDetailModal';
+import { StyledText } from '@/utils/StyledText';
+import { COLORS } from '@/constants/colors';
 
 const StyledScrollView = styled.ScrollView`
   margin-top: 10%;
@@ -384,13 +386,21 @@ const CouponList = () => {
             onTypeChange={setSelectedType}
           />
           <CouponsContainer>
-            {coupons.map((coupon) => (
-              <HorizontalGiftCard 
-                key={coupon.gifticonId} 
-                coupon={coupon}
-                filter={routeFilter}
-              />
-            ))}
+            {coupons.length > 0 ? (
+              coupons.map((coupon) => (
+                <HorizontalGiftCard 
+                  key={coupon.gifticonId} 
+                  coupon={coupon}
+                  filter={routeFilter}
+                />
+              ))
+            ) : (
+              <StyledText fontSize={14} fontWeight={400} color={COLORS.text.secondary}>
+                {selectedRoomId 
+                  ? `이 폴더에 쿠폰이 없습니다` 
+                  : `쿠폰이 없습니다`}
+              </StyledText>
+            )}
           </CouponsContainer>
         </ContentContainer>
       </StyledScrollView>

@@ -7,6 +7,7 @@ import type {
   GifticonRoomResponseDto,
   GifticonSearchStatus,
   PageGifticonRoomResponseDto,
+  RoomMemberResponseDto,
 } from '@/types/room/room';
 import type { Pageable } from '@/types/gifticon/gifticon';
 
@@ -204,4 +205,17 @@ export const joinRoomByCode = async (
     });
     throw error;
   }
+};
+
+/**
+ * 방 멤버 목록 조회
+ */
+export const getRoomMembers = async (
+  roomId: number
+): Promise<RoomMemberResponseDto[]> => {
+  const response = await apiCall<RoomMemberResponseDto[]>(
+    API_ENDPOINTS.ROOM_MEMBERS(roomId),
+    { method: 'GET' }
+  );
+  return (response.body as RoomMemberResponseDto[]) || [];
 };
