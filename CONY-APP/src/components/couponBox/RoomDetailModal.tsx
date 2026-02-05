@@ -1,9 +1,9 @@
 import React, { useState, useEffect } from 'react';
-import { View, StyleSheet, Modal, TouchableOpacity, ScrollView, Alert } from 'react-native';
+import { View, StyleSheet, Modal, TouchableOpacity, ScrollView, Alert, Image } from 'react-native';
 import { COLORS } from '@/constants/colors';
 import { StyledText } from '@/utils/StyledText';
-import { getRoomDetail } from '@/api/room/roomApi';
-import { RoomResponseDto } from '@/types/room/room';
+import { getRoomDetail, getRoomMembers } from '@/api/room/roomApi';
+import { RoomResponseDto, RoomMemberResponseDto } from '@/types/room/room';
 import { Svg, Path, Circle } from 'react-native-svg';
 import Clipboard from '@react-native-clipboard/clipboard';
 
@@ -111,6 +111,7 @@ interface RoomDetailModalProps {
 
 const RoomDetailModal = ({ visible, roomId, onClose }: RoomDetailModalProps) => {
   const [roomDetail, setRoomDetail] = useState<RoomResponseDto | null>(null);
+  const [members, setMembers] = useState<RoomMemberResponseDto[]>([]);
   const [loading, setLoading] = useState(false);
   const [error, setError] = useState<string | null>(null);
 
@@ -119,6 +120,7 @@ const RoomDetailModal = ({ visible, roomId, onClose }: RoomDetailModalProps) => 
       fetchRoomDetail();
     } else {
       setRoomDetail(null);
+      setMembers([]);
       setError(null);
     }
   }, [visible, roomId]);
@@ -129,8 +131,12 @@ const RoomDetailModal = ({ visible, roomId, onClose }: RoomDetailModalProps) => 
     try {
       setLoading(true);
       setError(null);
-      const detail = await getRoomDetail(roomId);
+      const [detail, memberList] = await Promise.all([
+        getRoomDetail(roomId),
+        getRoomMembers(roomId),
+      ]);
       setRoomDetail(detail);
+      setMembers(memberList);
     } catch (err: any) {
       console.error('Room 상세 정보 조회 실패:', err);
       setError(err?.message || 'Room 정보를 불러올 수 없습니다.');
@@ -224,26 +230,42 @@ const RoomDetailModal = ({ visible, roomId, onClose }: RoomDetailModalProps) => 
                 <View style={styles.section}>
                   <View style={styles.sectionTitle}>
                     <StyledText fontSize={14} fontWeight={600} color={COLORS.text.primary}>
-                      멤버 ({roomDetail.memberCount}명)
+                      멤버 ({members.length}명)
                     </StyledText>
                   </View>
                   <View style={styles.memberList}>
-                    {/* TODO: 실제 멤버 목록 API가 있으면 여기에 표시 */}
-                    <View style={styles.memberItem}>
-                      <View style={styles.memberAvatar}>
-                        <StyledText fontSize={14} fontWeight={600} color={COLORS.text.secondary}>
-                          ?
+                    {members.length > 0 ? (
+                      members.map((member) => (
+                        <View key={member.memberId} style={styles.memberItem}>
+                          <View style={styles.memberAvatar}>
+                            {member.profileImageUrl ? (
+                              <Image
+                                source={{ uri: member.profileImageUrl }}
+                                style={{ width: 40, height: 40, borderRadius: 20 }}
+                              />
+                            ) : (
+                              <StyledText fontSize={14} fontWeight={600} color={COLORS.text.secondary}>
+                                {member.name.charAt(0).toUpperCase()}
+                              </StyledText>
+                            )}
+                          </View>
+                          <View style={styles.memberInfo}>
+                            <StyledText fontSize={12} fontWeight={600} color={COLORS.text.primary}>
+                              {member.name}
+                            </StyledText>
+                            <StyledText fontSize={11} fontWeight={400} color={COLORS.text.secondary} style={styles.memberRole}>
+                              {member.role === 'OWNER' ? '방장' : '멤버'}
+                            </StyledText>
+                          </View>
+                        </View>
+                      ))
+                    ) : (
+                      <View style={styles.memberItem}>
+                        <StyledText fontSize={12} fontWeight={400} color={COLORS.text.secondary}>
+                          멤버가 없습니다
                         </StyledText>
                       </View>
-                      <View style={styles.memberInfo}>
-                        <StyledText fontSize={12} fontWeight={600} color={COLORS.text.primary}>
-                          멤버 정보
-                        </StyledText>
-                        <StyledText fontSize={11} fontWeight={400} color={COLORS.text.secondary} style={styles.memberRole}>
-                          멤버 목록 API가 필요합니다
-                        </StyledText>
-                      </View>
-                    </View>
+                    )}
                   </View>
                 </View>
               </>
