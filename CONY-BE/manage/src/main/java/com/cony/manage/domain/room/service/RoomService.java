@@ -76,7 +76,8 @@ public class RoomService {
                 .map(rm -> {
                     Room room = rm.getRoom();
                     int count = memberCountMap.getOrDefault(room.getId(), 0);
-                    return RoomResponseDto.of(room, count, List.of());
+                    boolean isOwner = room.getOwner().getId().equals(userId);
+                    return RoomResponseDto.of(room, count, List.of(), isOwner);
                 })
                 .collect(Collectors.toList());
     }
@@ -160,7 +161,8 @@ public class RoomService {
     public RoomResponseDto getRoomDetail(Long userId, Long roomId) {
         RoomMember member = checkRoomAccess(userId, roomId);
         Room room = member.getRoom();
-        return RoomResponseDto.of(room, 1, List.of());
+        boolean isOwner = member.getRole() == RoomRole.OWNER;
+        return RoomResponseDto.of(room, 1, List.of(), isOwner);
     }
 
     // 방 멤버 목록 조회
