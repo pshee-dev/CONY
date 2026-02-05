@@ -8,6 +8,7 @@ export interface RoomResponseDto {
   memberCount: number;
   thumbnailUrls: string[];
   roomCode?: string; // 초대 코드
+  owner?: boolean; // 현재 사용자가 방장인지 여부
 }
 
 export interface RoomMemberDto {

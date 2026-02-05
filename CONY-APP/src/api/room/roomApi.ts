@@ -28,10 +28,14 @@ async function apiCall<T>(
   }
 
   try {
-    const response = await fetch(`${API_BASE_URL}${endpoint}`, {
+    const fullUrl = `${API_BASE_URL}${endpoint}`;
+    console.log(`[roomApi] API 호출 시작: ${options.method || 'GET'} ${fullUrl}`);
+    console.log(`[roomApi] 헤더:`, headers);
+    const response = await fetch(fullUrl, {
       ...options,
       headers,
     });
+    console.log(`[roomApi] 응답 상태: ${response.status} ${response.statusText}`);
 
     if (!response.ok) {
       let errorMessage = `HTTP ${response.status}: ${response.statusText}`;
@@ -117,11 +121,25 @@ async function apiCall<T>(
  * 내 방 목록 조회
  */
 export const getMyRooms = async (): Promise<RoomResponseDto[]> => {
-  const response = await apiCall<RoomResponseDto[]>(
-    API_ENDPOINTS.ROOMS,
-    { method: 'GET' }
-  );
-  return (response.body as RoomResponseDto[]) || [];
+  try {
+    console.log('[roomApi] getMyRooms 호출 시작, 엔드포인트:', API_ENDPOINTS.ROOMS);
+    console.log('[roomApi] API_BASE_URL:', API_BASE_URL);
+    const response = await apiCall<RoomResponseDto[]>(
+      API_ENDPOINTS.ROOMS,
+      { method: 'GET' }
+    );
+    console.log('[roomApi] getMyRooms 응답 성공:', response);
+    console.log('[roomApi] getMyRooms response.body:', response.body);
+    return (response.body as RoomResponseDto[]) || [];
+  } catch (error: any) {
+    console.error('[roomApi] getMyRooms 실패 상세:', {
+      message: error.message,
+      stack: error.stack,
+      endpoint: API_ENDPOINTS.ROOMS,
+      baseUrl: API_BASE_URL,
+    });
+    throw error;
+  }
 };
 
 /**
@@ -150,6 +168,9 @@ export const getRoomDetail = async (
     API_ENDPOINTS.ROOM_DETAIL(roomId),
     { method: 'GET' }
   );
+  console.log('[roomApi] getRoomDetail 원본 응답:', JSON.stringify(response, null, 2));
+  console.log('[roomApi] getRoomDetail response.body:', JSON.stringify(response.body, null, 2));
+  console.log('[roomApi] getRoomDetail owner:', (response.body as any)?.owner);
   return response.body as RoomResponseDto;
 };
 
@@ -218,4 +239,39 @@ export const getRoomMembers = async (
     { method: 'GET' }
   );
   return (response.body as RoomMemberResponseDto[]) || [];
+};
+
+/**
+ * 방 이름 수정
+ */
+export const updateRoomName = async (
+  roomId: number,
+  name: string
+): Promise<RoomResponseDto> => {
+  const response = await apiCall<RoomResponseDto>(
+    API_ENDPOINTS.ROOM_UPDATE(roomId),
+    {
+      method: 'PATCH',
+      body: JSON.stringify({ name }),
+    }
+  );
+  return response.body as RoomResponseDto;
+};
+
+/**
+ * 방 삭제
+ */
+export const deleteRoom = async (roomId: number): Promise<void> => {
+  await apiCall<void>(API_ENDPOINTS.ROOM_DELETE(roomId), {
+    method: 'DELETE',
+  });
+};
+
+/**
+ * 방 멤버 강퇴 (방장만 가능)
+ */
+export const kickMember = async (roomId: number, memberId: number): Promise<void> => {
+  await apiCall<void>(API_ENDPOINTS.ROOM_KICK_MEMBER(roomId, memberId), {
+    method: 'DELETE',
+  });
 };
