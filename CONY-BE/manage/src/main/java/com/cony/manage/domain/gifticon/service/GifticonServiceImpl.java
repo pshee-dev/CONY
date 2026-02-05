@@ -288,23 +288,33 @@ public class GifticonServiceImpl implements GifticonService {
             Category category = brand.getCategory();
 
             // 방 찾기 또는 생성
-            Room room;
+            Room room = null; // 기본값 null (기본 쿠폰함)
             if (request.getRoomId() != null) {
-                // 지정된 방이 있는 경우
+                // 지정된 방이 있는 경우 (공유 방 등록)
                 // 1. 방 조회
-                room = roomRepository.findById(request.getRoomId())
+                Room sharedRoom = roomRepository.findById(request.getRoomId())
                         .orElseThrow(() -> new CustomException(ErrorCode.ROOM_NOT_FOUND));
 
                 // 2. 사용자가 해당 방의 멤버인지 확인
-                if (!roomMemberRepository.existsByRoomIdAndUserId(room.getId(), userId)) {
+                if (!roomMemberRepository.existsByRoomIdAndUserId(sharedRoom.getId(), userId)) {
                     throw new CustomException(ErrorCode.ACCESS_DENIED);
                 }
+
+                // 3. 기본 방인지 확인 (기본 방에는 공유 불가)
+                // if (Boolean.TRUE.equals(sharedRoom.getIsDefault())) {
+                // throw new CustomException(ErrorCode.CANNOT_INVITE_TO_DEFAULT_ROOM);
+                // } -> 이미 RoomService.join에서 막히므로 여기서는 멤버 확인만되면 공유방임. (하지만 확실히 하려면 체크)
+                if (Boolean.TRUE.equals(sharedRoom.getIsDefault())) {
+                    throw new CustomException(ErrorCode.INVALID_INPUT_VALUE); // 기본방 ID로 공유 등록 시도 시
+                }
+
+                room = sharedRoom;
             } else {
-                // 지정된 방이 없는 경우 (기본값: 사용자의 기본 Room 찾기 또는 생성)
+                // request.getRoomId()가 null인 경우, 사용자의 기본 Room 찾기 또는 생성
                 room = roomMemberRepository.findAllByUserId(userId).stream()
-                        .map(RoomMember::getRoom)
-                        // TODO: 실제로는 '기본 쿠폰함'을 구분할 수 있는 로직이 필요할 수 있음 (현재는 첫 번째 방 사용)
+                        .filter(rm -> Boolean.TRUE.equals(rm.getRoom().getIsDefault())) // 기본 방만 필터링
                         .findFirst()
+                        .map(RoomMember::getRoom)
                         .orElseGet(() -> {
                             log.info("사용자 {}의 기본 Room 생성", userId);
                             // 기본 Room 생성
@@ -313,6 +323,7 @@ public class GifticonServiceImpl implements GifticonService {
                                     .roomCode(java.util.UUID.randomUUID().toString().substring(0, 8))
                                     .maxMembers(10)
                                     .owner(user)
+                                    .isDefault(true) // 기본 방으로 설정
                                     .build();
                             Room savedRoom = roomRepository.save(defaultRoom);
 
@@ -413,13 +424,14 @@ public class GifticonServiceImpl implements GifticonService {
             pageable = PageRequest.of(pageable.getPageNumber(), pageable.getPageSize(), finalSort);
         }
 
-        // 사용자가 속한 방 ID 목록 조회
-        List<Long> roomIds = roomMemberRepository.findAllByUserId(userId).stream()
+        // 사용자가 속한 공유 방 ID 목록 조회 (기본 방 제외)
+        List<Long> sharedRoomIds = roomMemberRepository.findAllByUserId(userId).stream()
                 .map(RoomMember::getRoom)
+                .filter(r -> !Boolean.TRUE.equals(r.getIsDefault())) // 기본 방 제외
                 .map(Room::getId)
                 .toList();
 
-        Specification<Gifticon> specification = GifticonSpecification.search(roomIds, condition);
+        Specification<Gifticon> specification = GifticonSpecification.search(userId, sharedRoomIds, condition);
 
         Page<Gifticon> gifticonPage = gifticonRepository.findAll(specification, pageable);
         if (gifticonPage.isEmpty()) {
@@ -635,6 +647,7 @@ public class GifticonServiceImpl implements GifticonService {
             throw new CustomException(ErrorCode.GIFTICON_NOT_FOUND);
         }
 
+        // 권한 확인: 해당 기프티콘이 속한 방의 멤버여야 함
         if (!roomMemberRepository.existsByRoomIdAndUserId(gifticon.getRoom().getId(), userId)) {
             throw new CustomException(ErrorCode.ACCESS_DENIED);
         }

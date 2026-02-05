@@ -39,6 +39,10 @@ public class Room {
     @JoinColumn(name = "creator_id", nullable = false)
     private User owner;
 
+    @Column(name = "is_default", nullable = false)
+    @Builder.Default
+    private Boolean isDefault = false;
+
     // === 비즈니스 로직 === //
     public void updateName(String name) {
         this.name = name;

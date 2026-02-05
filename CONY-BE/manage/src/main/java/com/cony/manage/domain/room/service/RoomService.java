@@ -131,6 +131,11 @@ public class RoomService {
             throw new CustomException(ErrorCode.ALREADY_JOINED_ROOM);
         }
 
+        // 기본 방에는 참여 불가
+        if (Boolean.TRUE.equals(room.getIsDefault())) {
+            throw new CustomException(ErrorCode.CANNOT_INVITE_TO_DEFAULT_ROOM);
+        }
+
         // 강퇴(차단)된 사용자인지 확인합니다.
         if (bannedRoomMemberRepository.existsByRoomIdAndUserId(room.getId(), userId)) {
             throw new CustomException(ErrorCode.BANNED_USER_IN_ROOM);

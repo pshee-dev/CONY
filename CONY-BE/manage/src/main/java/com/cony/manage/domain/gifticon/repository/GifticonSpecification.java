@@ -11,16 +11,26 @@ import java.util.ArrayList;
 import java.util.List;
 
 public class GifticonSpecification {
-    public static Specification<Gifticon> search(List<Long> roomIds, GifticonSearchCondition condition) {
+    public static Specification<Gifticon> search(Long userId, List<Long> sharedRoomIds,
+            GifticonSearchCondition condition) {
         return (root, query, criteriaBuilder) -> {
             List<Predicate> predicates = new ArrayList<>();
 
-            // WHERE room_id IN (roomIds)
-            if (roomIds != null && !roomIds.isEmpty()) {
-                predicates.add(root.get("room").get("id").in(roomIds));
+            // (user_id = ? OR room_id IN (?))
+            // 1. 내 소유 (기본 쿠폰함 포함 모든 내 기프티콘)
+            Predicate myGifticons = criteriaBuilder.equal(root.get("user").get("id"), userId);
+
+            // 2. 공유받은 기프티콘 (shared_room_id IN sharedRoomIds)
+            Predicate sharedGifticons = null;
+            if (sharedRoomIds != null && !sharedRoomIds.isEmpty()) {
+                sharedGifticons = root.get("room").get("id").in(sharedRoomIds);
+            }
+
+            // (1 OR 2)
+            if (sharedGifticons != null) {
+                predicates.add(criteriaBuilder.or(myGifticons, sharedGifticons));
             } else {
-                // 방이 없으면 조회 결과 없음
-                predicates.add(criteriaBuilder.disjunction());
+                predicates.add(myGifticons);
             }
 
             // AND is_deleted = false (기본 조건)
