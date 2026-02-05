@@ -19,7 +19,7 @@ public class RecommendController {
      * [GET] /recommend?context=market|owned&limit=10
      */
     @GetMapping
-    public ApiResponse<RecommendResponseDto> getRecommendations(@RequestPart RecommendRequestDto request) {
+    public ApiResponse<RecommendResponseDto> getRecommendations(@RequestBody RecommendRequestDto request) {
 
         Long testUserId = 1L;
         RecommendResponseDto response = recommendService.getRecommendations(testUserId, request);
