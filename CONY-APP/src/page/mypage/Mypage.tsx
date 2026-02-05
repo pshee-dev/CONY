@@ -1,6 +1,6 @@
-import React, { useEffect, useState } from 'react';
+import React, { useEffect, useState, useCallback } from 'react';
 import { View, StyleSheet, ScrollView } from 'react-native';
-import { useNavigation } from '@react-navigation/native';
+import { useNavigation, useFocusEffect } from '@react-navigation/native';
 import MyInfoCard from '@/components/mypage/MyInfoCard';
 import ContentLayout from '@/components/layout/ContentLayout';
 import ConnectAccount from '@/components/mypage/ConnectAccount';
