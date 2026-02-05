@@ -3,6 +3,7 @@ import { View } from 'react-native';
 import { useNavigation } from '@react-navigation/native';
 import styled from 'styled-components/native';
 import LinearGradient from 'react-native-linear-gradient';
+import Geolocation from '@react-native-community/geolocation';
 import { COLORS } from '@/constants/colors';
 import MainGiftCardCarousel from '@/components/common/card/MainGiftCardCarousel';
 import CouponList from '@/components/common/card/CouponList';
@@ -10,7 +11,6 @@ import MainLayout from '@/components/layout/MainLayout';
 import { StyledText } from '@/utils/StyledText';
 import { getMyGifticons } from '@/api/gifticon/gifticonApi';
 import { GifticonListResponseDto } from '@/types/gifticon/gifticon';
-import { calculateDaysUntilExpiration } from '@/utils/DayUtils';
 
 const GradientContainer = styled.View`
   padding-top: 5%;
@@ -40,14 +40,56 @@ const TitleRow2 = styled.View`
 const MainPage = () => {
   const navigation = useNavigation();
   const [coupons, setCoupons] = useState<GifticonListResponseDto[]>([]);
+  const [nearbyCoupons, setNearbyCoupons] = useState<GifticonListResponseDto[]>([]);
+  const [expiringSoonCoupons, setExpiringSoonCoupons] = useState<GifticonListResponseDto[]>([]);
   const [isAtTop, setIsAtTop] = useState(true);
   const [userName, setUserName] = useState('CONY');
 
   useEffect(() => {
     const fetchCoupons = async () => {
       try {
-        const response = await getMyGifticons({ page: 0, size: 20 });
+        // 전체 쿠폰 목록 (캐러셀용) - 사용 불가능한 기프티콘 제외
+        const response = await getMyGifticons(
+          { page: 0, size: 20 },
+          { excludeUsed: true }
+        );
         setCoupons(response.content);
+
+        // 위치 정보 가져오기
+        Geolocation.getCurrentPosition(
+          async (position) => {
+            const { latitude, longitude } = position.coords;
+            try {
+              // 근처 사용 가능 쿠폰 (거리 순) - 사용 불가능한 기프티콘 제외
+              const nearbyResponse = await getMyGifticons(
+                { page: 0, size: 10 },
+                {
+                  latitude,
+                  longitude,
+                  radius: 1000, // 1km 반경
+                  excludeUsed: true,
+                }
+              );
+              setNearbyCoupons(nearbyResponse.content);
+            } catch (err) {
+              console.error('근처 쿠폰 조회 실패:', err);
+            }
+          },
+          (error) => {
+            console.warn('위치 정보를 가져올 수 없습니다:', error);
+            // 위치 정보가 없어도 유효기간 임박 쿠폰은 조회 가능
+          }
+        );
+
+        // 유효기간 임박 쿠폰 (유효기간 임박 순) - 사용 불가능한 기프티콘 제외
+        const expiringResponse = await getMyGifticons(
+          { page: 0, size: 10, sort: ['expiryDate,asc'] },
+          {
+            expiringSoon: true,
+            excludeUsed: true,
+          }
+        );
+        setExpiringSoonCoupons(expiringResponse.content);
       } catch (err) {
         console.error('기프티콘 목록 조회 실패:', err);
       }
@@ -106,26 +148,6 @@ const MainPage = () => {
     );
   };
 
-  // 유효기간 임박 쿠폰 필터링 (D-day가 30일 이하인 쿠폰, 만료되지 않은 쿠폰만)
-  const expiringSoonCoupons = coupons
-    .map((coupon) => {
-      const daysUntilExpiration = calculateDaysUntilExpiration(coupon.expiryDate);
-      return { coupon, daysUntilExpiration };
-    })
-    .filter(({ daysUntilExpiration }) => daysUntilExpiration >= 0 && daysUntilExpiration <= 30)
-    .sort((a, b) => a.daysUntilExpiration - b.daysUntilExpiration) // D-day가 가까운 순으로 정렬
-    .slice(0, 10) // 최대 10개만 표시
-    .map(({ coupon }) => coupon);
-
-  console.log('전체 쿠폰 수:', coupons.length);
-  console.log('유효기간 임박 쿠폰 수:', expiringSoonCoupons.length);
-  if (expiringSoonCoupons.length > 0) {
-    console.log('유효기간 임박 쿠폰 목록:', expiringSoonCoupons.map(c => ({
-      name: c.productName,
-      expiryDate: c.expiryDate,
-      dday: calculateDaysUntilExpiration(c.expiryDate)
-    })));
-  }
 
 
   return (
@@ -146,23 +168,25 @@ const MainPage = () => {
           </GradientContainer>
         </LinearGradient>
       
-      {coupons.length > 0 && (
-        <View >
+      {nearbyCoupons.length > 0 && (
+        <View>
           <CouponList
-            coupons={coupons}
+            coupons={nearbyCoupons}
             title="근처 사용 가능 쿠폰"
-            onMoreClick={() => handleMoreClick('distance', true)}
+            onMoreClick={() => handleMoreClick('distance', false)}
           />
         </View>
       )}
 
-        <View style={{ marginTop: coupons.length > 0 ? 32 : 0 }}>
+      {expiringSoonCoupons.length > 0 && (
+        <View style={{ marginTop: nearbyCoupons.length > 0 ? 32 : 0 }}>
           <CouponList
             coupons={expiringSoonCoupons}
             title="유효기간 임박 쿠폰"
             onMoreClick={() => handleMoreClick('period', true)}
           />
         </View>
+      )}
       
     </MainLayout>
   );

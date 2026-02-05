@@ -88,6 +88,7 @@ interface HeaderProps {
   onBack?: () => void;
   onNotificationClick?: () => void;
   onProfileClick?: () => void;
+  onMenuClick?: () => void;
   isAtTop?: boolean;
   scrollTop?: number;
 }
@@ -98,6 +99,7 @@ const Header = ({
   onBack,
   onNotificationClick,
   onProfileClick,
+  onMenuClick,
   isAtTop = false,
   scrollTop = 0,
 }: HeaderProps) => {

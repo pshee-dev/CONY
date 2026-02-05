@@ -1,9 +1,11 @@
-import React, { useEffect, useState } from 'react';
+import React, { useEffect, useState, useRef } from 'react';
 import { View, StyleSheet, Dimensions } from 'react-native';
 import { useNavigation } from '@react-navigation/native';
 import styled from 'styled-components/native';
+import { GestureHandlerRootView, PanGestureHandler, State } from 'react-native-gesture-handler';
 import AsyncStorage from '@react-native-async-storage/async-storage';
 import ContentLayout from '@/components/layout/ContentLayout';
+import SideMenu from '@/components/common/sideMenu/SideMenu';
 import BarFilter from '@/components/payment/common/BarFilter';
 import Filter from '@/components/payment/common/Filter';
 import CouponList from '@/components/common/card/CouponList';
@@ -65,6 +67,8 @@ const Main = () => {
   const [recentSearches, setRecentSearches] = useState<string[]>([]);
   const [loading, setLoading] = useState(true);
   const [searchKeyword, setSearchKeyword] = useState<string>('');
+  const [menuVisible, setMenuVisible] = useState(false);
+  const panGestureRef = useRef(null);
 
   // 최근 검색어 불러오기
   useEffect(() => {
@@ -119,8 +123,38 @@ const Main = () => {
     fetchData();
   }, [searchKeyword]);
 
+  const handleGestureEvent = (event: any) => {
+    const { translationX } = event.nativeEvent;
+    // 좌측에서 우측으로 스와이프 (translationX > 0)
+    if (translationX > 50 && !menuVisible) {
+      setMenuVisible(true);
+    }
+  };
+
+  const handleGestureStateChange = (event: any) => {
+    const { state, translationX } = event.nativeEvent;
+    
+    if (state === State.END) {
+      // 스와이프 거리가 충분하면 메뉴 열기/닫기
+      if (translationX > 100 && !menuVisible) {
+        setMenuVisible(true);
+      } else if (translationX < -100 && menuVisible) {
+        setMenuVisible(false);
+      }
+    }
+  };
+
   return (
-    <ContentLayout headerTitle="쿠폰 구매">
+    <GestureHandlerRootView style={{ flex: 1 }}>
+      <PanGestureHandler
+        ref={panGestureRef}
+        onGestureEvent={handleGestureEvent}
+        onHandlerStateChange={handleGestureStateChange}
+        activeOffsetX={10}
+        failOffsetY={[-10, 10]}
+      >
+        <View style={{ flex: 1 }}>
+          <ContentLayout headerTitle="쿠폰 구매">
       <SearchBarContainer>
         <SearchBar 
           value={searchKeyword}
@@ -189,6 +223,10 @@ const Main = () => {
         </CouponContainer>
       </ContentContainer>
     </ContentLayout>
+    <SideMenu visible={menuVisible} onClose={() => setMenuVisible(false)} />
+        </View>
+      </PanGestureHandler>
+    </GestureHandlerRootView>
   );
 };
 
