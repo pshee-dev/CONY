@@ -871,6 +871,122 @@ public class GifticonServiceImpl implements GifticonService {
                 .collect(Collectors.toList());
     }
 
+    /**
+     * 기프티콘 상태 변경 (내부 API)
+     * Payment 서버로부터 기프티콘 상태 변경 요청을 받아 처리합니다.
+     * 판매 등록 시 ON_SALE, 판매 취소 시 NOT_USED 등으로 변경됩니다.
+     * 
+     * @param gifticonId 기프티콘 ID
+     * @param status     변경할 상태
+     */
+    @Override
+    @Transactional
+    public void updateGifticonStatus(Long gifticonId, GifticonStatus status) {
+        Gifticon gifticon = gifticonRepository.findById(gifticonId)
+                .orElseThrow(() -> new CustomException(ErrorCode.GIFTICON_NOT_FOUND));
+
+        if (gifticon.isDeleted()) {
+            throw new CustomException(ErrorCode.GIFTICON_NOT_FOUND);
+        }
+
+        // 상태 변경
+        // ON_SALE로 변경 시에는 scheduledSaleDate 초기화 (수동/자동 판매 등록 모두 해당)
+        if (status == GifticonStatus.ON_SALE) {
+            gifticon.clearAutoSaleSetting();
+        }
+
+        gifticon.changeStatus(status);
+    }
+
+    /**
+     * 기프티콘 소유권 이전 (내부 API)
+     * Payment 서버에서 구매 완료 시 호출됩니다.
+     * 기프티콘의 소유자를 구매자로 변경하고, 구매자의 기본 방(Room)으로 기프티콘을 이동시킵니다.
+     * 또한 상태를 NOT_USED로 초기화하여 바로 사용할 수 있게 합니다.
+     * 
+     * @param gifticonId 기프티콘 ID
+     * @param newUserId  새로운 소유자(구매자) ID
+     */
+    @Override
+    @Transactional
+    public void transferGifticonOwnership(Long gifticonId, Long newUserId) {
+        Gifticon gifticon = gifticonRepository.findById(gifticonId)
+                .orElseThrow(() -> new CustomException(ErrorCode.GIFTICON_NOT_FOUND));
+
+        if (gifticon.isDeleted()) {
+            throw new CustomException(ErrorCode.GIFTICON_NOT_FOUND);
+        }
+
+        User newUser = userRepository.findById(newUserId)
+                .orElseThrow(() -> new CustomException(ErrorCode.USER_NOT_FOUND));
+
+        // 새 소유자의 기본 룸 찾기 (없으면 예외 처리, 일반적으로 회원가입 시 생성됨)
+        Room newRoom = roomMemberRepository.findAllByUserId(newUserId).stream()
+                .findFirst()
+                .map(RoomMember::getRoom)
+                .orElseThrow(() -> new CustomException(ErrorCode.ROOM_NOT_FOUND));
+
+        gifticon.transferOwnership(newUser, newRoom);
+    }
+
+    /**
+     * 판매 중인 기프티콘 목록 조회
+     * 사용자가 현재 판매 중(ON_SALE)인 기프티콘 목록을 조회합니다.
+     * '내 기프티콘' 목록에서는 제외되므로, 판매 내역을 별도로 확인하기 위해 제공됩니다.
+     * 
+     * @param userId   사용자 ID
+     * @param pageable 페이징 정보
+     * @return 판매 중인 기프티콘 목록 (이미지 포함)
+     */
+    @Override
+    public Page<GifticonListResponseDto> getMySellingGifticons(Long userId, Pageable pageable) {
+        Specification<Gifticon> spec = (root, query, cb) -> cb.and(
+                cb.equal(root.get("user").get("id"), userId),
+                cb.equal(root.get("status"), GifticonStatus.ON_SALE),
+                cb.isFalse(root.get("isDeleted")));
+
+        Page<Gifticon> gifticonPage = gifticonRepository.findAll(spec, pageable);
+
+        if (gifticonPage.isEmpty()) {
+            return Page.empty(pageable);
+        }
+
+        // 이미지 매핑 로직
+        // todo: getMyGifticons와 중복되므로 추후 리팩토링 필요
+        List<Long> gifticonIds = gifticonPage.getContent().stream().map(Gifticon::getId).toList();
+
+        Map<Long, String> thumbnailMap = gifticonImageRepository.findAllByGifticonIdIn(gifticonIds, ImageType.THUMBNAIL)
+                .stream()
+                .filter(img -> img.getS3Key() != null && !img.getS3Key().isEmpty())
+                .collect(Collectors.toMap(
+                        img -> img.getGifticon().getId(),
+                        img -> fileUploader.getPresignedUrl(img.getS3Key()),
+                        (existing, replacement) -> existing));
+
+        Map<Long, String> originalMap = gifticonImageRepository.findAllByGifticonIdIn(gifticonIds, ImageType.ORIGINAL)
+                .stream()
+                .filter(img -> img.getS3Key() != null && !img.getS3Key().isEmpty())
+                .filter(img -> !thumbnailMap.containsKey(img.getGifticon().getId()))
+                .collect(Collectors.toMap(
+                        img -> img.getGifticon().getId(),
+                        img -> fileUploader.getPresignedUrl(img.getS3Key()),
+                        (existing, replacement) -> existing));
+
+        Map<Long, String> imageMap = new HashMap<>(thumbnailMap);
+        imageMap.putAll(originalMap);
+
+        return gifticonPage.map(g -> GifticonListResponseDto.builder()
+                .gifticonId(g.getId())
+                .brandName(g.getBrand().getName())
+                .productName(g.getProductName())
+                .barcodeNumber(g.getBarcodeNumber())
+                .expiryDate(g.getExpiryDate())
+                .status(g.getStatus())
+                .imageUrl(imageMap.getOrDefault(g.getId(), null))
+                .originalPrice(g.getOriginalPrice())
+                .build());
+    }
+
     private List<AutoSaleTargetResponseDto> convertToAutoSaleTargetDtos(List<Gifticon> gifticons) {
         if (gifticons.isEmpty()) {
             return List.of();

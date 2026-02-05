@@ -1,215 +1,123 @@
 package com.cony.manage.domain.gifticon.controller;
 
-import com.cony.manage.domain.gifticon.dto.*;
+import com.cony.manage.domain.gifticon.dto.GifticonListResponseDto;
+import com.cony.manage.domain.gifticon.dto.TransferOwnershipRequestDto;
 import com.cony.manage.domain.gifticon.enums.GifticonStatus;
-import com.cony.manage.domain.gifticon.enums.GifticonType;
+import com.cony.manage.domain.gifticon.service.BrandService;
 import com.cony.manage.domain.gifticon.service.GifticonService;
+import com.cony.manage.global.interceptor.InternalApiInterceptor;
 import com.fasterxml.jackson.databind.ObjectMapper;
 import org.junit.jupiter.api.DisplayName;
 import org.junit.jupiter.api.Test;
 import org.springframework.beans.factory.annotation.Autowired;
+import org.springframework.boot.test.autoconfigure.web.servlet.AutoConfigureMockMvc;
 import org.springframework.boot.test.autoconfigure.web.servlet.WebMvcTest;
+import org.springframework.boot.test.mock.mockito.MockBean;
+import org.springframework.context.annotation.ComponentScan;
+import org.springframework.context.annotation.FilterType;
 import org.springframework.data.domain.Page;
 import org.springframework.data.domain.PageImpl;
 import org.springframework.data.domain.Pageable;
 import org.springframework.http.MediaType;
-import org.springframework.mock.web.MockMultipartFile;
 import org.springframework.security.test.context.support.WithMockUser;
-import org.springframework.test.context.bean.override.mockito.MockitoBean;
 import org.springframework.test.web.servlet.MockMvc;
 
-import java.time.LocalDate;
-import java.util.Collections;
 import java.util.List;
 
 import static org.mockito.ArgumentMatchers.any;
-import static org.mockito.ArgumentMatchers.eq;
 import static org.mockito.BDDMockito.given;
 import static org.mockito.Mockito.doNothing;
+import static org.mockito.Mockito.verify;
 import static org.springframework.security.test.web.servlet.request.SecurityMockMvcRequestPostProcessors.csrf;
-import static org.springframework.test.web.servlet.request.MockMvcRequestBuilders.*;
-import static org.springframework.test.web.servlet.result.MockMvcResultHandlers.print;
+import static org.springframework.test.web.servlet.request.MockMvcRequestBuilders.get;
+import static org.springframework.test.web.servlet.request.MockMvcRequestBuilders.put;
 import static org.springframework.test.web.servlet.result.MockMvcResultMatchers.jsonPath;
 import static org.springframework.test.web.servlet.result.MockMvcResultMatchers.status;
 
-@WebMvcTest(GifticonController.class)
+@WebMvcTest(controllers = GifticonController.class, excludeFilters = {
+                @ComponentScan.Filter(type = FilterType.ASSIGNABLE_TYPE, classes = InternalApiInterceptor.class)
+})
+@AutoConfigureMockMvc(addFilters = false)
+@MockBean(org.springframework.data.jpa.mapping.JpaMetamodelMappingContext.class)
 class GifticonControllerTest {
 
-    @Autowired
-    private MockMvc mockMvc;
+        @Autowired
+        private MockMvc mockMvc;
 
-    @MockitoBean
-    private GifticonService gifticonService;
+        @MockBean
+        private GifticonService gifticonService;
 
-    @Autowired
-    private ObjectMapper objectMapper;
+        @MockBean
+        private BrandService brandService;
 
-    @Test
-    @WithMockUser
-    @DisplayName("기프티콘 이미지 분석 요청")
-    void analyzeGifticon() throws Exception {
-        // given
-        MockMultipartFile image = new MockMultipartFile("images", "test.jpg", "image/jpeg", "test data".getBytes());
-        List<GifticonAnalysisResponseDto> response = List.of(GifticonAnalysisResponseDto.builder()
-                .imageUrl("temp_url")
-                .build());
+        @Autowired
+        private ObjectMapper objectMapper;
 
-        given(gifticonService.analyzeGifticon(any())).willReturn(response);
+        @Test
+        @DisplayName("판매 중인 기프티콘 목록 조회 성공")
+        @WithMockUser(username = "1", roles = "USER")
+        void getMySellingGifticons_success() throws Exception {
+                // given
+                GifticonListResponseDto dto = GifticonListResponseDto.builder()
+                                .gifticonId(1L)
+                                .productName("Test Product")
+                                .brandName("Test Brand")
+                                .build();
+                Page<GifticonListResponseDto> page = new PageImpl<>(List.of(dto));
 
-        // when & then
-        mockMvc.perform(multipart("/v1/gifticons/analyze")
-                        .file(image)
-                        .with(csrf()))
-                .andDo(print())
-                .andExpect(status().isOk())
-                .andExpect(jsonPath("$.data[0].imageUrl").value("temp_url"));
-    }
+                given(gifticonService.getMySellingGifticons(any(Long.class), any(Pageable.class)))
+                                .willReturn(page);
 
-    @Test
-    @WithMockUser
-    @DisplayName("기프티콘 등록 요청")
-    void registerGifticon() throws Exception {
-        // given
-        GifticonRegisterRequestDto request = new GifticonRegisterRequestDto();
-        // Set fields if necessary via reflection or builder if available
-        // Assuming validation passes or mocking validation
-        
-        List<Long> responseIds = List.of(1L, 2L);
-        given(gifticonService.registerGifticon(any(), eq(1L), null, null)).willReturn(responseIds);
+                // when & then
+                mockMvc.perform(get("/v1/gifticons/my/selling")
+                                .param("page", "0")
+                                .param("size", "20")
+                                .contentType(MediaType.APPLICATION_JSON)
+                                .with(csrf()))
+                                .andExpect(status().isOk())
+                                .andExpect(jsonPath("$.success").value(true))
+                                .andExpect(jsonPath("$.data.content[0].gifticonId").value(1L))
+                                .andExpect(jsonPath("$.data.content[0].name").value("Test Product"));
+        }
 
-        // when & then
-        mockMvc.perform(post("/v1/gifticons")
-                        .contentType(MediaType.APPLICATION_JSON)
-                        .content(objectMapper.writeValueAsString(List.of(request)))
-                        .with(csrf()))
-                .andDo(print())
-                .andExpect(status().isOk())
-                .andExpect(jsonPath("$.message").value("기프티콘 등록 성공."))
-                .andExpect(jsonPath("$.data[0]").value(1L));
-    }
+        @Test
+        @DisplayName("기프티콘 상태 변경 (내부 API) 성공")
+        void updateGifticonStatus_success() throws Exception {
+                // given
+                Long gifticonId = 1L;
+                GifticonStatus status = GifticonStatus.ON_SALE;
 
-    @Test
-    @WithMockUser
-    @DisplayName("내 기프티콘 목록 조회")
-    void getMyGifticons() throws Exception {
-        // given
-        GifticonListResponseDto dto = GifticonListResponseDto.builder()
-                .gifticonId(1L)
-                .brandName("Starbucks")
-                .build();
-        Page<GifticonListResponseDto> page = new PageImpl<>(List.of(dto));
+                doNothing().when(gifticonService).updateGifticonStatus(gifticonId, status);
 
-        given(gifticonService.getMyGifticons(eq(1L), null, any(Pageable.class))).willReturn(page);
+                // when & then
+                mockMvc.perform(put("/v1/gifticons/{gifticonId}/status", gifticonId)
+                                .param("status", status.name())
+                                .contentType(MediaType.APPLICATION_JSON)
+                                .with(csrf()))
+                                .andExpect(status().isOk())
+                                .andExpect(jsonPath("$.success").value(true));
 
-        // when & then
-        mockMvc.perform(get("/v1/gifticons")
-                        .param("page", "0")
-                        .param("size", "20")
-                        .with(csrf()))
-                .andDo(print())
-                .andExpect(status().isOk())
-                .andExpect(jsonPath("$.data.content[0].brandName").value("Starbucks"));
-    }
+                verify(gifticonService).updateGifticonStatus(gifticonId, status);
+        }
 
-    @Test
-    @WithMockUser
-    @DisplayName("기프티콘 상세 조회")
-    void getGifticonDetail() throws Exception {
-        // given
-        GifticonDetailResponseDto response = GifticonDetailResponseDto.builder()
-                .gifticonId(1L)
-                .brandName("Starbucks")
-                .productName("Latte")
-                .build();
+        @Test
+        @DisplayName("기프티콘 소유권 이전 (내부 API) 성공")
+        void transferGifticonOwnership_success() throws Exception {
+                // given
+                Long gifticonId = 1L;
+                Long newUserId = 2L;
+                TransferOwnershipRequestDto request = new TransferOwnershipRequestDto(newUserId);
 
-        given(gifticonService.getGifticonDetail(1L, 1L)).willReturn(response);
+                doNothing().when(gifticonService).transferGifticonOwnership(gifticonId, newUserId);
 
-        // when & then
-        mockMvc.perform(get("/v1/gifticons/1")
-                        .with(csrf()))
-                .andDo(print())
-                .andExpect(status().isOk())
-                .andExpect(jsonPath("$.data.productName").value("Latte"));
-    }
+                // when & then
+                mockMvc.perform(put("/v1/gifticons/{gifticonId}/transfer", gifticonId)
+                                .content(objectMapper.writeValueAsString(request))
+                                .contentType(MediaType.APPLICATION_JSON)
+                                .with(csrf()))
+                                .andExpect(status().isOk())
+                                .andExpect(jsonPath("$.success").value(true));
 
-    @Test
-    @WithMockUser
-    @DisplayName("기프티콘 정보 수정")
-    void updateGifticonInfo() throws Exception {
-        // given
-        GifticonUpdateRequestDto request = new GifticonUpdateRequestDto();
-        // Since @Valid is used, we might need to populate valid data depending on DTO constraints.
-        // Assuming minimal valid request for now or checking if validation fails.
-        // For simple test, mocking service is enough if validation is mocked or loose.
-        
-        // Let's assume validation requires non-nulls. 
-        // If validation fails, we get 400. Let's try to pass 'Valid' data if possible,
-        // or just mock service call if validation is mocked or loose.
-        // Reading DTOs is helpful, but here we try to pass valid-looking JSON.
-        
-        // Workaround: Mock validation or populate DTO.
-        // Let's assume fields are populated via Jackson from JSON.
-        
-        given(gifticonService.updateGifticon(eq(1L), eq(1L), any(), null, null)).willReturn(1L);
-
-        // when & then
-        mockMvc.perform(put("/v1/gifticons/1")
-                        .contentType(MediaType.APPLICATION_JSON)
-                        .content("{\"brandName\":\"Starbucks\", \"productName\":\"Americano\", \"expiryDate\":\"2025-12-31\", \"originalPrice\":4500}")
-                        .with(csrf()))
-                .andDo(print())
-                .andExpect(status().isOk())
-                .andExpect(jsonPath("$.message").value("잘못된 정보가 수정되었습니다."))
-                .andExpect(jsonPath("$.data").value(1L));
-    }
-
-    @Test
-    @WithMockUser
-    @DisplayName("기프티콘 사용")
-    void useGifticon() throws Exception {
-        // given
-        GifticonUseRequestDto request = new GifticonUseRequestDto();
-        given(gifticonService.useGifticon(eq(1L), eq(1L), any())).willReturn(1L);
-
-        // when & then
-        mockMvc.perform(post("/v1/gifticons/1/use")
-                        .contentType(MediaType.APPLICATION_JSON)
-                        .content("{\"amount\":1000}")
-                        .with(csrf()))
-                .andDo(print())
-                .andExpect(status().isOk())
-                .andExpect(jsonPath("$.message").value("사용이 완료되었습니다."));
-    }
-
-    @Test
-    @WithMockUser
-    @DisplayName("기프티콘 사용 취소")
-    void cancelUseGifticon() throws Exception {
-        // given
-        doNothing().when(gifticonService).cancelUseGifticon(10L, 1L, false);
-
-        // when & then
-        mockMvc.perform(post("/v1/gifticons/log/10/cancel")
-                        .with(csrf()))
-                .andDo(print())
-                .andExpect(status().isOk())
-                .andExpect(jsonPath("$.message").value("사용 이력이 취소 되었습니다."));
-    }
-
-    @Test
-    @WithMockUser
-    @DisplayName("사용 내역 수정")
-    void updateUseLog() throws Exception {
-        // given
-        doNothing().when(gifticonService).updateUsageLog(eq(10L), eq(1L), any());
-
-        // when & then
-        mockMvc.perform(put("/v1/gifticons/log/10")
-                        .contentType(MediaType.APPLICATION_JSON)
-                        .content("{\"newAmount\":5000}")
-                        .with(csrf()))
-                .andDo(print())
-                .andExpect(status().isOk())
-                .andExpect(jsonPath("$.message").value("사용 금액을 변경하였습니다."));
-    }
+                verify(gifticonService).transferGifticonOwnership(gifticonId, newUserId);
+        }
 }

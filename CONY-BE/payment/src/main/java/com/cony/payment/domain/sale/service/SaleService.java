@@ -119,6 +119,12 @@ public class SaleService {
                     sale.getId(), sellerId, sale.getScheduledSaleDate());
         } else {
             log.info("즉시 판매 등록: saleId={}, sellerId={}", sale.getId(), sellerId);
+            try {
+                manageClient.updateGifticonStatus(sale.getGifticonId(), "ON_SALE");
+            } catch (Exception e) {
+                log.error("Manage 서버 기프티콘 상태 변경(ON_SALE) 실패: gifticonId={}", sale.getGifticonId(), e);
+                throw new CustomException(ErrorCode.GIFTICON_UPDATE_FAILED);
+            }
         }
 
         return sale.getId();
@@ -186,7 +192,8 @@ public class SaleService {
     /**
      * 거리순 정렬 적용
      */
-    private List<SaleListResponseDto> applyDistanceSorting(List<SaleListResponseDto> list, SaleSearchCondition condition) {
+    private List<SaleListResponseDto> applyDistanceSorting(List<SaleListResponseDto> list,
+            SaleSearchCondition condition) {
         Map<String, Double> brandDistanceMap = Collections.emptyMap();
         if (condition.getLatitude() != null && condition.getLongitude() != null) {
             brandDistanceMap = getBrandMinDistances(condition.getLatitude(), condition.getLongitude());
@@ -199,8 +206,9 @@ public class SaleService {
         Map<String, Double> finalBrandDistanceMap = brandDistanceMap;
         return list.stream()
                 .sorted(Comparator.comparing(
-                        (SaleListResponseDto dto) -> finalBrandDistanceMap.getOrDefault(dto.getBrandName(), Double.MAX_VALUE)
-                ).thenComparing(SaleListResponseDto::getCreatedAt, Comparator.reverseOrder()))
+                        (SaleListResponseDto dto) -> finalBrandDistanceMap.getOrDefault(dto.getBrandName(),
+                                Double.MAX_VALUE))
+                        .thenComparing(SaleListResponseDto::getCreatedAt, Comparator.reverseOrder()))
                 .collect(Collectors.toList());
     }
 
@@ -460,6 +468,15 @@ public class SaleService {
             log.warn("판매 취소 후 Manage 서버 자동판매 설정 해제 실패: gifticonId={}", gifticonId, e);
         }
 
+        // Manage 서버 상태 복구 (NOT_USED)
+        try {
+            // 판매 취소 시 Manage 서버의 상태를 다시 '미사용(NOT_USED)'으로 되돌립니다.
+            manageClient.updateGifticonStatus(gifticonId, "NOT_USED");
+        } catch (Exception e) {
+            log.error("판매 취소 후 Manage 서버 상태 복구(NOT_USED) 실패: gifticonId={}", gifticonId, e);
+            throw new CustomException(ErrorCode.GIFTICON_UPDATE_FAILED);
+        }
+
         log.info("판매 취소(삭제) 완료: saleId={}, userId={}, status={}", saleId, userId, sale.getStatus());
     }
 
@@ -511,7 +528,6 @@ public class SaleService {
         Sale sale = saleRepository.findById(saleId)
                 .orElseThrow(() -> new CustomException(ErrorCode.SALE_NOT_FOUND));
 
-
         // 본인 판매글인지 확인
         if (!sale.getSellerId().equals(userId)) {
             throw new CustomException(ErrorCode.SALE_NOT_OWNED);
@@ -529,6 +545,15 @@ public class SaleService {
         } catch (Exception e) {
             log.warn("AI 임베딩 상태 변경 실패(판매 시작): saleId={}, reason={}",
                     sale.getId(), e.getMessage());
+        }
+
+        // Manage 서버 상태 변경 (ON_SALE)
+        try {
+            // 판매 대기 -> 판매 시작으로 변경 시 Manage 서버에도 ON_SALE 상태를 반영합니다.
+            manageClient.updateGifticonStatus(sale.getGifticonId(), "ON_SALE");
+        } catch (Exception e) {
+            log.error("판매 시작 후 Manage 서버 상태 변경(ON_SALE) 실패: gifticonId={}", sale.getGifticonId(), e);
+            throw new CustomException(ErrorCode.GIFTICON_UPDATE_FAILED);
         }
 
         log.info("판매 시작 완료: saleId={}, userId={}", saleId, userId);
@@ -556,7 +581,6 @@ public class SaleService {
     public void updateSale(Long userId, Long saleId, Integer newSalePrice) {
         Sale sale = saleRepository.findById(saleId)
                 .orElseThrow(() -> new CustomException(ErrorCode.SALE_NOT_FOUND));
-
 
         // 본인 판매글인지 확인
         if (!sale.getSellerId().equals(userId)) {
@@ -635,9 +659,9 @@ public class SaleService {
      * 시스템 제안 승인 (유효기간 임박 기프티콘 판매 등록)
      * - 사용자가 제안을 승인하면 즉시 판매 등록
      *
-     * @param userId 사용자 ID
+     * @param userId     사용자 ID
      * @param gifticonId 기프티콘 ID
-     * @param salePrice 판매가격 (null이면 기본 20% 할인 적용)
+     * @param salePrice  판매가격 (null이면 기본 20% 할인 적용)
      * @return 등록된 Sale ID
      */
     @Transactional
@@ -667,6 +691,14 @@ public class SaleService {
                 .build();
 
         saleRepository.save(sale);
+
+        // Manage 서버 상태 변경 (ON_SALE)
+        try {
+            manageClient.updateGifticonStatus(gifticonId, "ON_SALE");
+        } catch (Exception e) {
+            log.error("제안 승인 후 Manage 서버 상태 변경(ON_SALE) 실패: gifticonId={}", gifticonId, e);
+            throw new CustomException(ErrorCode.GIFTICON_UPDATE_FAILED);
+        }
 
         log.info("제안 승인 판매 등록: saleId={}, userId={}, gifticonId={}, salePrice={}",
                 sale.getId(), userId, gifticonId, finalSalePrice);

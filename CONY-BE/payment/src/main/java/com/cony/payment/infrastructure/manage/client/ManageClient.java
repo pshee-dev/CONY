@@ -9,6 +9,8 @@ import com.cony.payment.infrastructure.manage.dto.GifticonResponse;
 import com.cony.payment.infrastructure.manage.dto.NearbyStoreIdsResponse;
 import lombok.RequiredArgsConstructor;
 import lombok.extern.slf4j.Slf4j;
+
+import org.springframework.beans.factory.annotation.Value;
 import org.springframework.core.ParameterizedTypeReference;
 import org.springframework.http.HttpEntity;
 import org.springframework.http.HttpHeaders;
@@ -38,8 +40,14 @@ public class ManageClient {
     private final RestTemplate restTemplate;
     private final ManageServerProperties manageServerProperties;
 
+    @Value("${internal.api.key}")
+    private String internalApiKey;
+
+    private static final String HEADER_INTERNAL_KEY = "X-Internal-Key";
+
     /**
      * 기프티콘 상세 정보 조회
+     * 
      * @param gifticonId 기프티콘 ID
      * @return 기프티콘 정보
      */
@@ -52,8 +60,8 @@ public class ManageClient {
                     url,
                     HttpMethod.GET,
                     createHttpEntity(),
-                    new ParameterizedTypeReference<ApiResponse<GifticonResponse>>() {}
-            );
+                    new ParameterizedTypeReference<ApiResponse<GifticonResponse>>() {
+                    });
 
             if (response.getBody() != null && response.getBody().getData() != null) {
                 log.info("Manage 서버 기프티콘 조회 성공: gifticonId={}", gifticonId);
@@ -78,6 +86,7 @@ public class ManageClient {
 
     /**
      * 기프티콘 존재 여부 확인
+     * 
      * @param gifticonId 기프티콘 ID
      * @return 존재 여부
      */
@@ -95,6 +104,7 @@ public class ManageClient {
 
     /**
      * 기프티콘 다건 조회 (ID 목록으로) - 배치 API 사용
+     * 
      * @param gifticonIds 기프티콘 ID 목록
      * @return 기프티콘 정보 맵 (gifticonId -> GifticonResponse)
      */
@@ -108,7 +118,7 @@ public class ManageClient {
                 .queryParam("ids", gifticonIds.stream().map(String::valueOf).collect(Collectors.joining(",")))
                 .build()
                 .toUriString();
-                
+
         log.info("Manage 서버 기프티콘 일괄 조회 요청: count={}, url={}", gifticonIds.size(), url);
 
         try {
@@ -116,17 +126,17 @@ public class ManageClient {
                     url,
                     HttpMethod.GET,
                     createHttpEntity(), // 헤더 포함 (필수는 아니지만 일관성 유지)
-                    new ParameterizedTypeReference<ApiResponse<List<GifticonResponse>>>() {}
-            );
+                    new ParameterizedTypeReference<ApiResponse<List<GifticonResponse>>>() {
+                    });
 
             if (response.getBody() != null && response.getBody().getData() != null) {
                 List<GifticonResponse> list = response.getBody().getData();
                 log.info("Manage 서버 기프티콘 일괄 조회 성공: received={}", list.size());
-                
+
                 return list.stream()
                         .collect(Collectors.toMap(GifticonResponse::getGifticonId, g -> g));
             }
-            
+
             return Collections.emptyMap();
 
         } catch (Exception e) {
@@ -138,6 +148,7 @@ public class ManageClient {
     /**
      * 시스템 제안 대상 기프티콘 조회 (알림 필요)
      * - 유효기간 1달 이내인데 자동판매 미설정된 기프티콘
+     * 
      * @return 시스템 제안 대상 기프티콘 목록
      */
     public List<AutoSaleTargetResponse> getAutoSaleTargetsWithNotification() {
@@ -149,8 +160,8 @@ public class ManageClient {
                     url,
                     HttpMethod.GET,
                     createHttpEntity(),
-                    new ParameterizedTypeReference<ApiResponse<List<AutoSaleTargetResponse>>>() {}
-            );
+                    new ParameterizedTypeReference<ApiResponse<List<AutoSaleTargetResponse>>>() {
+                    });
 
             if (response.getBody() != null && response.getBody().getData() != null) {
                 log.info("시스템 제안 대상 조회 성공 (알림 필요): count={}", response.getBody().getData().size());
@@ -168,6 +179,7 @@ public class ManageClient {
     /**
      * 자동판매 대상 기프티콘 조회 (알림 불필요 - 바로 판매 등록)
      * - 사용자가 직접 자동판매 설정한 기프티콘 (판매일 도래)
+     * 
      * @return 자동판매 대상 기프티콘 목록
      */
     public List<AutoSaleTargetResponse> getAutoSaleTargetsWithoutNotification() {
@@ -179,8 +191,8 @@ public class ManageClient {
                     url,
                     HttpMethod.GET,
                     createHttpEntity(),
-                    new ParameterizedTypeReference<ApiResponse<List<AutoSaleTargetResponse>>>() {}
-            );
+                    new ParameterizedTypeReference<ApiResponse<List<AutoSaleTargetResponse>>>() {
+                    });
 
             if (response.getBody() != null && response.getBody().getData() != null) {
                 log.info("자동판매 대상 조회 성공 (알림 불필요): count={}", response.getBody().getData().size());
@@ -198,6 +210,7 @@ public class ManageClient {
     /**
      * 자동판매 처리 완료 표시
      * - 판매 등록 완료 후 Manage 서버의 자동판매 설정 초기화
+     * 
      * @param gifticonId 기프티콘 ID
      */
     public void markAutoSaleProcessed(Long gifticonId) {
@@ -215,7 +228,8 @@ public class ManageClient {
 
     /**
      * 현재 위치 기반 거리별 매장 ID 목록 조회
-     * @param latitude 위도
+     * 
+     * @param latitude  위도
      * @param longitude 경도
      * @return 거리 구간별(200m, 500m, 1000m) 매장 ID 리스트
      */
@@ -233,10 +247,10 @@ public class ManageClient {
                     url,
                     HttpMethod.GET,
                     createHttpEntity(),
-                    new ParameterizedTypeReference<ApiResponse<NearbyStoreIdsResponse>>() {}
-            );
+                    new ParameterizedTypeReference<ApiResponse<NearbyStoreIdsResponse>>() {
+                    });
 
-            if(response.getBody() != null && response.getBody().getData() != null) {
+            if (response.getBody() != null && response.getBody().getData() != null) {
                 NearbyStoreIdsResponse data = response.getBody().getData();
                 log.info("주변 매장 조회 성공: 200m({}개), 500m({}개), 1km({}개)",
                         data.getWithin200().size(),
@@ -250,16 +264,59 @@ public class ManageClient {
             return new NearbyStoreIdsResponse(
                     Collections.emptyList(),
                     Collections.emptyList(),
-                    Collections.emptyList()
-            );
+                    Collections.emptyList());
         } catch (Exception e) {
             log.error("주변 매장 ID 조회 실패: lat={}, lon={}", latitude, longitude, e);
             // 비즈니스 로직에 따라 빈 리스트를 줄지, 예외를 던질지 결정 (여기선 빈 리스트 반환으로 처리)
             return new NearbyStoreIdsResponse(
                     Collections.emptyList(),
                     Collections.emptyList(),
-                    Collections.emptyList()
-            );
+                    Collections.emptyList());
+        }
+    }
+
+    /**
+     * 기프티콘 상태 변경 요청
+     * Manage 서버의 내부 API를 호출하여 기프티콘 상태를 변경합니다.
+     * 판매 시작(ON_SALE), 취소(NOT_USED) 등의 상태 동기화에 사용됩니다.
+     * 
+     * @param gifticonId 기프티콘 ID
+     * @param status     변경할 상태 문자열 (ON_SALE, NOT_USED 등)
+     */
+    public void updateGifticonStatus(Long gifticonId, String status) {
+        String url = manageServerProperties.getUrl() + "/v1/gifticons/" + gifticonId + "/status?status=" + status;
+        log.info("Manage 서버 기프티콘 상태 변경 요청: gifticonId={}, status={}", gifticonId, status);
+
+        try {
+            restTemplate.exchange(url, HttpMethod.PUT, createHttpEntityWithInternalKey(), Void.class);
+            log.info("Manage 서버 기프티콘 상태 변경 성공");
+        } catch (Exception e) {
+            log.error("Manage 서버 기프티콘 상태 변경 실패", e);
+            // 중요한 상태 동기화이므로 예외를 던지는 것이 좋을 수 있음
+            throw new CustomException(ErrorCode.INTERNAL_SERVER_ERROR);
+        }
+    }
+
+    /**
+     * 기프티콘 소유권 이전 요청
+     * Manage 서버의 내부 API를 호출하여 기프티콘의 소유권을 변경합니다.
+     * 구매가 완료된 후 호출되며, 소유자 변경 및 보관함 이동이 수행됩니다.
+     * 
+     * @param gifticonId 기프티콘 ID
+     * @param newUserId  새로운 소유자 ID
+     */
+    public void transferGifticonOwnership(Long gifticonId, Long newUserId) {
+        String url = manageServerProperties.getUrl() + "/v1/gifticons/" + gifticonId + "/transfer";
+        log.info("Manage 서버 기프티콘 소유권 이전 요청: gifticonId={}, newUserId={}", gifticonId, newUserId);
+
+        Map<String, Long> body = Map.of("newUserId", newUserId);
+
+        try {
+            restTemplate.exchange(url, HttpMethod.PUT, createHttpEntityWithInternalKey(body), Void.class);
+            log.info("Manage 서버 기프티콘 소유권 이전 성공");
+        } catch (Exception e) {
+            log.error("Manage 서버 기프티콘 소유권 이전 실패", e);
+            throw new CustomException(ErrorCode.INTERNAL_SERVER_ERROR);
         }
     }
 
@@ -267,9 +324,19 @@ public class ManageClient {
      * 현재 요청의 Authorization 헤더를 포함한 HttpEntity 생성
      */
     private HttpEntity<?> createHttpEntity() {
+        return createHttpEntityWithInternalKey(null);
+    }
+
+    private HttpEntity<?> createHttpEntityWithInternalKey() {
+        return createHttpEntityWithInternalKey(null);
+    }
+
+    private <T> HttpEntity<T> createHttpEntityWithInternalKey(T body) {
         HttpHeaders headers = new HttpHeaders();
+        // 1. Authorization 헤더 전파 (기존 로직 유지)
         try {
-            ServletRequestAttributes attributes = (ServletRequestAttributes) RequestContextHolder.getRequestAttributes();
+            ServletRequestAttributes attributes = (ServletRequestAttributes) RequestContextHolder
+                    .getRequestAttributes();
             if (attributes != null) {
                 String authHeader = attributes.getRequest().getHeader("Authorization");
                 if (authHeader != null && !authHeader.isEmpty()) {
@@ -277,8 +344,16 @@ public class ManageClient {
                 }
             }
         } catch (Exception e) {
-            log.warn("Authorization 헤더 전파 중 오류 발생 (무시하고 진행): {}", e.getMessage());
+            log.warn("Authorization 헤더 전파 중 오류 발생: {}", e.getMessage());
         }
-        return new HttpEntity<>(headers);
+
+        // 2. Internal Key 헤더 추가
+        if (internalApiKey != null && !internalApiKey.isEmpty()) {
+            headers.set(HEADER_INTERNAL_KEY, internalApiKey);
+        } else {
+            log.warn("Internal API Key is missing in Payment Server configuration.");
+        }
+
+        return new HttpEntity<>(body, headers);
     }
 }

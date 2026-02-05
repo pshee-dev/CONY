@@ -1,6 +1,7 @@
 package com.cony.manage.global.config;
 
 import com.cony.manage.global.auth.resolver.AuthUserArgumentResolver;
+import com.cony.manage.global.interceptor.InternalApiInterceptor;
 import lombok.RequiredArgsConstructor;
 import org.springframework.context.annotation.Configuration;
 import org.springframework.context.annotation.Profile;
@@ -16,6 +17,7 @@ import java.util.List;
 public class WebMvcConfig implements WebMvcConfigurer {
     private final AuthUserArgumentResolver authUserArgumentResolver;
     private final UserStatusInterceptor userStatusInterceptor;
+    private final InternalApiInterceptor internalApiInterceptor;
 
     @Override
     public void addArgumentResolvers(List<HandlerMethodArgumentResolver> resolvers) {
@@ -27,5 +29,8 @@ public class WebMvcConfig implements WebMvcConfigurer {
         registry.addInterceptor(userStatusInterceptor)
                 .addPathPatterns("/**")
                 .excludePathPatterns("/swagger-ui/**", "/v3/api-docs/**", "/health-check", "/login/**", "/oauth2/**");
+
+        registry.addInterceptor(internalApiInterceptor)
+                .addPathPatterns("/v1/gifticons/*/status", "/v1/gifticons/*/transfer");
     }
 }
