@@ -11,10 +11,12 @@ import com.cony.manage.domain.room.dto.response.RoomMemberResponseDto;
 import com.cony.manage.domain.room.dto.response.RoomResponseDto;
 import com.cony.manage.domain.room.entity.Room;
 import com.cony.manage.domain.room.entity.RoomMember;
+import com.cony.manage.domain.room.entity.BannedRoomMember;
 import com.cony.manage.domain.room.enums.GifticonSearchStatus;
 import com.cony.manage.domain.room.enums.RoomRole;
 import com.cony.manage.domain.room.repository.RoomMemberRepository;
 import com.cony.manage.domain.room.repository.RoomRepository;
+import com.cony.manage.domain.room.repository.BannedRoomMemberRepository;
 import com.cony.manage.domain.user.entity.User;
 import com.cony.manage.domain.user.repository.UserRepository;
 import com.cony.manage.domain.gifticon.repository.GifticonImageRepository;
@@ -45,6 +47,7 @@ public class RoomService {
 
     private final RoomRepository roomRepository;
     private final RoomMemberRepository roomMemberRepository;
+    private final BannedRoomMemberRepository bannedRoomMemberRepository;
     private final UserRepository userRepository;
     private final GifticonRepository gifticonRepository;
     private final GifticonImageRepository gifticonImageRepository;
@@ -125,6 +128,11 @@ public class RoomService {
         // 이미 참여 중인 사용자인지 확인합니다.
         if (roomMemberRepository.existsByRoomIdAndUserId(room.getId(), userId)) {
             throw new CustomException(ErrorCode.ALREADY_JOINED_ROOM);
+        }
+
+        // 강퇴(차단)된 사용자인지 확인합니다.
+        if (bannedRoomMemberRepository.existsByRoomIdAndUserId(room.getId(), userId)) {
+            throw new CustomException(ErrorCode.BANNED_USER_IN_ROOM);
         }
 
         // 방 정원 초과 여부를 확인합니다.
@@ -233,6 +241,51 @@ public class RoomService {
                         (existing, replacement) -> existing));
 
         return gifticons.map(g -> GifticonRoomResponseDto.from(g, imageMap.get(g.getId())));
+    }
+
+    // 방 멤버 강퇴 (방장만 가능)
+    @Transactional
+    public void kickMember(Long userId, Long roomId, Long targetMemberId) {
+        // 1. 요청자 권한 확인 (방장 여부)
+        RoomMember requestor = checkRoomAccess(userId, roomId);
+        if (requestor.getRole() != RoomRole.OWNER) {
+            throw new CustomException(ErrorCode.ACCESS_DENIED);
+        }
+
+        // 2. 강퇴 대상 조회
+        RoomMember targetMember = roomMemberRepository.findById(targetMemberId)
+                .orElseThrow(() -> new CustomException(ErrorCode.ROOM_MEMBER_NOT_FOUND));
+
+        // 3. 강퇴 대상이 해당 방의 멤버인지 확인
+        if (!targetMember.getRoom().getId().equals(roomId)) {
+            throw new CustomException(ErrorCode.ROOM_MEMBER_NOT_FOUND);
+        }
+
+        // 4. 차단 목록에 추가
+        BannedRoomMember bannedMember = BannedRoomMember.create(targetMember.getRoom(), targetMember.getUser());
+        bannedRoomMemberRepository.save(bannedMember);
+
+        // 5. 멤버 삭제 (강퇴)
+        roomMemberRepository.delete(targetMember);
+    }
+
+    // 방 삭제 (방장만 가능)
+    @Transactional
+    public void deleteRoom(Long userId, Long roomId) {
+        // 1. 요청자 권한 확인 (방장 여부)
+        RoomMember requestor = checkRoomAccess(userId, roomId);
+        if (requestor.getRole() != RoomRole.OWNER) {
+            throw new CustomException(ErrorCode.ACCESS_DENIED);
+        }
+
+        // 2. 방에 속한 모든 멤버 삭제 (Cascade)
+        roomMemberRepository.deleteAllByRoomId(roomId);
+
+        // 3. 강퇴(차단) 내역 삭제 (Cascade)
+        bannedRoomMemberRepository.deleteAllByRoomId(roomId);
+
+        // 4. 방 삭제
+        roomRepository.deleteById(roomId);
     }
 
     private RoomMember checkRoomAccess(Long userId, Long roomId) {

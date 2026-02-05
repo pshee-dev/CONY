@@ -37,4 +37,7 @@ public interface RoomMemberRepository extends JpaRepository<RoomMember, Long> {
 
     // 방에 참여 중인 멤버 수를 조회합니다 (정원 초과 확인용).
     long countByRoomId(Long roomId);
+
+    // 방의 모든 멤버를 삭제합니다 (방 삭제 시 사용).
+    void deleteAllByRoomId(Long roomId);
 }

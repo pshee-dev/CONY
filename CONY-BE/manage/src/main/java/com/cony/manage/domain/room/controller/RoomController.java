@@ -81,4 +81,23 @@ public class RoomController implements RoomControllerDocs {
             @AuthUser Long userId) {
         return ApiResponse.success(roomService.getRoomMembers(userId, roomId));
     }
+
+    @Override
+    @DeleteMapping("/{roomId}/members/{memberId}")
+    public ApiResponse<Void> kickMember(
+            @PathVariable("roomId") Long roomId,
+            @PathVariable("memberId") Long memberId,
+            @AuthUser Long userId) {
+        roomService.kickMember(userId, roomId, memberId);
+        return ApiResponse.success(null);
+    }
+
+    @Override
+    @DeleteMapping("/{roomId}")
+    public ApiResponse<Void> deleteRoom(
+            @PathVariable("roomId") Long roomId,
+            @AuthUser Long userId) {
+        roomService.deleteRoom(userId, roomId);
+        return ApiResponse.success(null);
+    }
 }

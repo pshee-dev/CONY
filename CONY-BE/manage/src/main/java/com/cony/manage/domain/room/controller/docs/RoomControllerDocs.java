@@ -97,4 +97,25 @@ public interface RoomControllerDocs {
         ApiResponse<List<RoomMemberResponseDto>> getRoomMembers(
                         @Parameter(description = "방 ID", required = true) @PathVariable("roomId") Long roomId,
                         @AuthUser Long userId);
+
+        @Operation(summary = "방 멤버 강퇴", description = "방장이 특정 멤버를 강퇴합니다.")
+        @ApiResponses(value = {
+                        @io.swagger.v3.oas.annotations.responses.ApiResponse(responseCode = "200", description = "강퇴 성공"),
+                        @io.swagger.v3.oas.annotations.responses.ApiResponse(responseCode = "403", description = "권한 없음 (방장이 아님)", content = @Content),
+                        @io.swagger.v3.oas.annotations.responses.ApiResponse(responseCode = "404", description = "멤버를 찾을 수 없음", content = @Content)
+        })
+        ApiResponse<Void> kickMember(
+                        @Parameter(description = "방 ID", required = true) @PathVariable("roomId") Long roomId,
+                        @Parameter(description = "강퇴할 멤버 ID", required = true) @PathVariable("memberId") Long memberId,
+                        @AuthUser Long userId);
+
+        @Operation(summary = "방 삭제", description = "방장이 방을 삭제합니다. (모든 멤버와 데이터가 함께 삭제됨)")
+        @ApiResponses(value = {
+                        @io.swagger.v3.oas.annotations.responses.ApiResponse(responseCode = "200", description = "삭제 성공"),
+                        @io.swagger.v3.oas.annotations.responses.ApiResponse(responseCode = "403", description = "권한 없음 (방장이 아님)", content = @Content),
+                        @io.swagger.v3.oas.annotations.responses.ApiResponse(responseCode = "404", description = "방을 찾을 수 없음", content = @Content)
+        })
+        ApiResponse<Void> deleteRoom(
+                        @Parameter(description = "방 ID", required = true) @PathVariable("roomId") Long roomId,
+                        @AuthUser Long userId);
 }

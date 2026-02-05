@@ -40,6 +40,8 @@ public enum ErrorCode {
     ROOM_NOT_FOUND(HttpStatus.NOT_FOUND, "R001", "방을 찾을 수 없습니다."),
     ALREADY_JOINED_ROOM(HttpStatus.CONFLICT, "R002", "이미 참여 중인 방입니다."),
     ROOM_FULL(HttpStatus.BAD_REQUEST, "R003", "방의 정원이 초과되었습니다."),
+    ROOM_MEMBER_NOT_FOUND(HttpStatus.NOT_FOUND, "R004", "방 멤버를 찾을 수 없습니다."),
+    BANNED_USER_IN_ROOM(HttpStatus.FORBIDDEN, "R005", "강퇴당하여 재입장이 불가능합니다."),
 
     // User Withdrawal
     CANNOT_WITHDRAW(HttpStatus.BAD_REQUEST, "U004", "탈퇴할 수 없습니다."),
