@@ -9,16 +9,16 @@ pipeline {
         }
 
         // =========================================================
-        // 1. Backend 배포 (CONY-BE 폴더가 변경되었을 때만 실행)
+        // 1. 공통 환경 설정 (CONY-BE 폴더가 변경되었을 때만 실행)
         // =========================================================
-        stage('Deploy Backend') {
+        stage('Prepare Backend') {
             when {
                 changeset "CONY-BE/**"
             }
             steps {
                 dir('CONY-BE') { 
                     script {
-                        echo "🚀 Backend 변경 감지! 배포 시작..."
+                        echo "🚀 Backend 변경 감지! 환경 설정 시작..."
 
                         // Firebase 키 파일 주입
                         // Jenkins에 저장된 파일을 꺼내서 실제 소스 코드 경로로 복사
@@ -84,16 +84,59 @@ pipeline {
                                 echo "GF_SECURITY_ADMIN_PASSWORD=${GF_SECURITY_ADMIN_PASSWORD}" >> .env
                             """
                         }
+                    }
+                }
+            }
+        }
 
-                        // Docker Compose 실행
-                        sh 'docker compose up -d --build'
+        // =========================================================
+        // 2. 서비스별 조건부 배포 (병렬 실행)
+        // =========================================================
+        stage('Deploy Services') {
+            parallel {
+                // Payment 서비스
+                stage('Deploy Payment') {
+                    when {
+                        changeset "CONY-BE/payment/**"
+                    }
+                    steps {
+                        dir('CONY-BE') {
+                            echo "💰 Payment Service 변경 감지! 빌드 및 배포 시작..."
+                            sh 'docker compose up -d --build payment'
+                        }
+                    }
+                }
+                
+                // Manage 서비스
+                stage('Deploy Manage') {
+                    when {
+                        changeset "CONY-BE/manage/**"
+                    }
+                    steps {
+                        dir('CONY-BE') {
+                            echo "🛠 Manage Service 변경 감지! 빌드 및 배포 시작..."
+                            sh 'docker compose up -d --build manage'
+                        }
+                    }
+                }
+
+                // AI 서비스
+                stage('Deploy AI') {
+                    when {
+                        changeset "CONY-BE/ai/**"
+                    }
+                    steps {
+                        dir('CONY-BE') {
+                            echo "🤖 AI Service 변경 감지! 빌드 및 배포 시작..."
+                            sh 'docker compose up -d --build ai'
+                        }
                     }
                 }
             }
         }
         
         // =========================================================
-        // 2. 공통 작업 (이미지 정리)
+        // 3. 공통 작업 (이미지 정리)
         // =========================================================
         stage('Clean up Image') {
              steps {
