@@ -348,6 +348,7 @@ class GeofenceNotificationService {
 
   /**
    * 지오펜스 진출 처리
+   * 진출 시 진입 이벤트를 다시 백엔드에 보내서 진출을 알림
    */
   private async handleGeofenceExit(
     geofence: ActiveGeofence,
@@ -360,12 +361,12 @@ class GeofenceNotificationService {
       // 활성 지오펜스에서 제거
       this.activeGeofences.delete(geofence.id);
 
-      // TODO: 백엔드에 진출 이벤트 API가 추가되면 여기서 호출
-      // await handleExitEvent({
-      //   geofenceId: geofence.id,
-      //   lat: userLat,
-      //   lon: userLon,
-      // });
+      // 진출 시 진입 이벤트를 다시 백엔드에 보냄 (진출을 알리기 위해)
+      await handleEntryEvent({
+        geofenceId: geofence.id,
+        lat: userLat,
+        lon: userLon,
+      });
     } catch (error) {
       console.error(`[GeofenceService] 진출 이벤트 처리 실패: ${geofence.id}`, error);
     }
