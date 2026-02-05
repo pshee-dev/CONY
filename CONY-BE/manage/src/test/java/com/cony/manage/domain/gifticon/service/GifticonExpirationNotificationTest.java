@@ -34,7 +34,7 @@ class GifticonExpirationNotificationTest {
         private FcmNotificationService fcmNotificationService;
 
         @Test
-        @DisplayName("만료 임박 알림: 30일 이내 만료되는 기프티콘이 있으면 알림을 전송한다")
+        @DisplayName("만료 임박 알림: 30일 전, 7일 전인 기프티콘이 있으면 알림을 전송한다")
         void sendExpirationNotifications_ShouldSendNotification_WhenExpiringGifticonsExist() {
                 // given
                 User user1 = User.builder().name("User1").email("user1@example.com").build();
@@ -43,36 +43,36 @@ class GifticonExpirationNotificationTest {
                 User user2 = User.builder().name("User2").email("user2@example.com").build();
                 org.springframework.test.util.ReflectionTestUtils.setField(user2, "id", 2L);
 
-                // User1의 만료 임박 기프티콘 2개, User2의 만료 임박 기프티콘 1개
-                Gifticon g1 = Gifticon.builder().user(user1).expiryDate(LocalDate.now().plusDays(5))
+                // User1: 7일 남은거 1개, 30일 남은거 1개
+                Gifticon g1 = Gifticon.builder().user(user1).expiryDate(LocalDate.now().plusDays(7))
                                 .status(GifticonStatus.NOT_USED).build();
-                Gifticon g2 = Gifticon.builder().user(user1).expiryDate(LocalDate.now().plusDays(29))
+                Gifticon g2 = Gifticon.builder().user(user1).expiryDate(LocalDate.now().plusDays(30))
                                 .status(GifticonStatus.NOT_USED).build();
-                Gifticon g3 = Gifticon.builder().user(user2).expiryDate(LocalDate.now().plusDays(1))
+                // User2: 7일 남은거 1개
+                Gifticon g3 = Gifticon.builder().user(user2).expiryDate(LocalDate.now().plusDays(7))
                                 .status(GifticonStatus.NOT_USED).build();
 
                 List<Gifticon> expiringGifticons = Arrays.asList(g1, g2, g3);
 
-                when(gifticonRepository.findByExpiryDateBetweenAndStatus(any(LocalDate.class), any(LocalDate.class),
-                                eq(GifticonStatus.NOT_USED)))
+                // when findByExpiryDateInAndStatus is called
+                when(gifticonRepository.findByExpiryDateInAndStatus(anyList(), eq(GifticonStatus.NOT_USED)))
                                 .thenReturn(expiringGifticons);
 
                 // when
                 gifticonService.sendExpirationNotifications();
 
                 // then
-                // User1에게 2개 알림
-                verify(fcmNotificationService).sendGifticonExpiryNotification(eq(1L), contains("2개"));
-                // User2에게 1개 알림
-                verify(fcmNotificationService).sendGifticonExpiryNotification(eq(2L), contains("1개"));
+                // User1에게 알림 (2개) -> "유효기간이 7일 남은 기프티콘 외 1개가 만료 임박했습니다."
+                verify(fcmNotificationService).sendGifticonExpiryNotification(eq(1L), contains("7일"));
+                // User2에게 알림 (1개) -> "기프티콘 유효기간이 7일 남았습니다."
+                verify(fcmNotificationService).sendGifticonExpiryNotification(eq(2L), contains("7일"));
         }
 
         @Test
         @DisplayName("만료 임박 알림: 만료되는 기프티콘이 없으면 알림을 보내지 않는다")
         void sendExpirationNotifications_ShouldNotSendNotification_WhenNoExpiringGifticons() {
                 // given
-                when(gifticonRepository.findByExpiryDateBetweenAndStatus(any(LocalDate.class), any(LocalDate.class),
-                                eq(GifticonStatus.NOT_USED)))
+                when(gifticonRepository.findByExpiryDateInAndStatus(anyList(), eq(GifticonStatus.NOT_USED)))
                                 .thenReturn(Collections.emptyList());
 
                 // when

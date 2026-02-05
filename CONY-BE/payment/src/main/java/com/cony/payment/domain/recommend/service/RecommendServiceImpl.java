@@ -25,6 +25,7 @@ import com.cony.payment.domain.sale.repository.SaleRepository;
 
 import org.springframework.transaction.annotation.Transactional;
 
+import java.time.LocalDate;
 import java.util.*;
 import java.util.stream.Collectors;
 
@@ -91,8 +92,10 @@ public class RecommendServiceImpl implements RecommendService {
             return Collections.emptyList();
         }
 
-        // 2. DB에서 해당 브랜드들의 판매중인 상품 조회
-        List<Sale> sales = saleRepository.findByBrandIdInAndStatus(allBrandIds, SaleStatus.ON_SALE);
+        // 2. DB에서 해당 브랜드들의 판매중인 상품 조회 (유효기간 만료 제외)
+        List<Sale> sales = saleRepository.findByBrandIdInAndStatus(allBrandIds, SaleStatus.ON_SALE).stream()
+                .filter(s -> s.getExpiryDate() != null && !s.getExpiryDate().isBefore(LocalDate.now()))
+                .collect(Collectors.toList());
 
         // 브랜드 ID별로 상품 그룹핑
         Map<Integer, List<Sale>> saleMap = sales.stream()
@@ -160,8 +163,11 @@ public class RecommendServiceImpl implements RecommendService {
             return Collections.emptyList();
         }
 
-        // 3. 추천된 Sale ID로 로컬 DB 조회
-        List<Sale> sales = saleRepository.findAllById(recommendedSaleIds);
+        // 3. 추천된 Sale ID로 로컬 DB 조회 (판매중 + 유효기간 유효한 것만)
+        List<Sale> sales = saleRepository.findAllById(recommendedSaleIds).stream()
+                .filter(s -> s.getStatus() == SaleStatus.ON_SALE)
+                .filter(s -> s.getExpiryDate() != null && !s.getExpiryDate().isBefore(LocalDate.now()))
+                .collect(Collectors.toList());
 
         // 4. 순서 보장 (AI가 준 순서대로 정렬)
         Map<Long, Sale> saleMap = sales.stream()

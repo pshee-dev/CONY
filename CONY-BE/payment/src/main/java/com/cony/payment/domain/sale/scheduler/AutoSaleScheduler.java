@@ -3,6 +3,7 @@ package com.cony.payment.domain.sale.scheduler;
 import com.cony.payment.domain.sale.entity.Sale;
 import com.cony.payment.domain.sale.enums.SaleStatus;
 import com.cony.payment.domain.sale.repository.SaleRepository;
+import com.cony.payment.infrastructure.ai.client.AiClient;
 import com.cony.payment.infrastructure.manage.client.ManageClient;
 import com.cony.payment.infrastructure.manage.dto.AutoSaleTargetResponse;
 import lombok.RequiredArgsConstructor;
@@ -31,6 +32,7 @@ public class AutoSaleScheduler {
 
     private final SaleRepository saleRepository;
     private final ManageClient manageClient;
+    private final AiClient aiClient;
 
     private static final int DEFAULT_DISCOUNT_RATE = 20; // 기본 할인율 20%
 
@@ -42,13 +44,68 @@ public class AutoSaleScheduler {
     public void runAutoSaleProcess() {
         log.info("=== 자동판매 스케줄러 시작: {} ===", LocalDateTime.now());
 
-        // 1. 사용자 직접 설정 자동판매 → 판매 등록
+        // 1. 유효기간 만료된 판매글 삭제
+        deleteExpiredSales();
+
+        // 2. 사용자 직접 설정 자동판매 → 판매 등록
         processUserScheduledGifticons();
 
-        // 2. 판매 예정일 도래한 PENDING Sale → ON_SALE 변경
+        // 3. 판매 예정일 도래한 PENDING Sale → ON_SALE 변경
         processScheduledSales();
 
         log.info("=== 자동판매 스케줄러 완료: {} ===", LocalDateTime.now());
+    }
+
+    /**
+     * 유효기간 만료된 판매글 삭제
+     */
+    @Transactional
+    public void deleteExpiredSales() {
+        log.info("--- [0단계] 만료 판매글 삭제 처리 시작 ---");
+
+        List<Sale> expiredSales = saleRepository.findExpiredSales(
+                LocalDate.now(),
+                List.of(SaleStatus.ON_SALE, SaleStatus.PENDING));
+
+        if (expiredSales.isEmpty()) {
+            log.info("만료된 판매글 없음");
+            return;
+        }
+
+        log.info("만료된 판매글: {}건", expiredSales.size());
+
+        int successCount = 0;
+        int failCount = 0;
+
+        for (Sale sale : expiredSales) {
+            try {
+                // AI 임베딩 상태 변경
+                try {
+                    aiClient.updateEmbeddingStatus(sale.getId(), "EXPIRED");
+                } catch (Exception e) {
+                    log.warn("AI 임베딩 상태 변경 실패(만료): saleId={}", sale.getId());
+                }
+
+                // Manage 서버에 자동판매 설정 해제
+                try {
+                    manageClient.markAutoSaleProcessed(sale.getGifticonId());
+                } catch (Exception e) {
+                    log.warn("Manage 서버 자동판매 설정 해제 실패: gifticonId={}", sale.getGifticonId());
+                }
+
+                saleRepository.delete(sale);
+                successCount++;
+
+                log.info("만료 판매글 삭제 완료: saleId={}, gifticonId={}, expiryDate={}",
+                        sale.getId(), sale.getGifticonId(), sale.getExpiryDate());
+
+            } catch (Exception e) {
+                log.error("만료 판매글 삭제 실패: saleId={}", sale.getId(), e);
+                failCount++;
+            }
+        }
+
+        log.info("--- [0단계] 만료 판매글 삭제 완료: 성공={}, 실패={} ---", successCount, failCount);
     }
 
     /**

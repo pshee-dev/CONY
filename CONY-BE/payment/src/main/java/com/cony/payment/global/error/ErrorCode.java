@@ -38,6 +38,7 @@ public enum ErrorCode {
     // Gifticon (Manage 서버 연동)
     GIFTICON_NOT_FOUND(HttpStatus.NOT_FOUND, "G001", "기프티콘을 찾을 수 없습니다."),
     MANAGE_SERVER_ERROR(HttpStatus.INTERNAL_SERVER_ERROR, "G002", "기프티콘 서버 연동 오류입니다."),
+    GIFTICON_EXPIRED(HttpStatus.BAD_REQUEST, "G003", "유효기간이 만료된 기프티콘입니다."),
 
     // Sale & Purchase
     SALE_NOT_FOUND(HttpStatus.NOT_FOUND, "S001", "판매 정보를 찾을 수 없습니다."),

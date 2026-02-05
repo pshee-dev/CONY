@@ -16,4 +16,12 @@ public class PaymentServerProperties {
     public String getOnSaleCountUrl(Long userId) {
         return url + "/v1/users/" + userId + "/sales/on-sale/count";
     }
+
+    public String getCancelSaleByGifticonUrl(Long gifticonId) {
+        return url + "/sales/by-gifticon/" + gifticonId;
+    }
+
+    public String getCheckSaleExistsUrl(Long gifticonId) {
+        return url + "/sales/by-gifticon/" + gifticonId + "/exists";
+    }
 }

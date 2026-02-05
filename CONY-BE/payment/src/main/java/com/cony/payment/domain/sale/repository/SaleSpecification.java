@@ -6,6 +6,8 @@ import com.cony.payment.domain.sale.enums.SaleCategory;
 import com.cony.payment.domain.sale.enums.SaleStatus;
 import org.springframework.data.jpa.domain.Specification;
 
+import java.time.LocalDate;
+
 public class SaleSpecification {
 
     public static Specification<Sale> search(SaleSearchCondition condition) {
@@ -13,8 +15,12 @@ public class SaleSpecification {
             Specification<Sale> spec = Specification.where(null);
 
             // 기본 조건: 판매중인 상품만
-            spec = spec.and((root1, query1, builder1) -> 
+            spec = spec.and((root1, query1, builder1) ->
                 builder1.equal(root1.get("status"), SaleStatus.ON_SALE));
+
+            // 기본 조건: 유효기간이 만료되지 않은 상품만 (expiryDate >= 오늘)
+            spec = spec.and((root1, query1, builder1) ->
+                builder1.greaterThanOrEqualTo(root1.get("expiryDate"), LocalDate.now()));
 
             if (condition == null) {
                 return spec.toPredicate(root, query, builder);
