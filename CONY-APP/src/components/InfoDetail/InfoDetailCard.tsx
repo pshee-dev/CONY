@@ -1,5 +1,5 @@
-import React, { useState } from 'react';
-import { View, Alert } from 'react-native';
+import React, { useState, useEffect } from 'react';
+import { View, Alert, ActivityIndicator } from 'react-native';
 import styled from 'styled-components/native';
 import { GifticonDetailResponseDto } from '@/types/gifticon/gifticon';
 import DdayView from '@/components/common/card/atomic/DdayView';
@@ -9,6 +9,7 @@ import { StyledText } from '@/utils/StyledText';
 import { Svg, Path, Line } from 'react-native-svg';
 import BarcodeView from '@/components/common/barcode/BarcodeView';
 import ImageFullscreenModal from '@/components/common/image/ImageFullscreenModal';
+import { getGifticonDetail } from '@/api/gifticon/gifticonApi';
 
 const Container = styled.View`
   background-color: #FFFFFF;
@@ -130,17 +131,66 @@ const formatBarcodeNumber = (barcode: string): string => {
 };
 
 interface InfoDetailCardProps {
-  coupon: GifticonDetailResponseDto;
-  barcodeNumber?: string;
+  gifticonId: number;
   onEdit?: () => void;
   onDelete?: () => void;
 }
 
-const InfoDetailCard = ({ coupon, barcodeNumber, onEdit, onDelete }: InfoDetailCardProps) => {
+const InfoDetailCard = ({ gifticonId, onEdit, onDelete }: InfoDetailCardProps) => {
+  const [coupon, setCoupon] = useState<GifticonDetailResponseDto | null>(null);
+  const [loading, setLoading] = useState(true);
+  const [error, setError] = useState<string | null>(null);
   const [isImageModalVisible, setIsImageModalVisible] = useState(false);
+
+  useEffect(() => {
+    const fetchCoupon = async () => {
+      if (!gifticonId) {
+        setError('기프티콘 ID가 없습니다.');
+        setLoading(false);
+        return;
+      }
+
+      try {
+        setLoading(true);
+        setError(null);
+        const data = await getGifticonDetail(gifticonId);
+        setCoupon(data);
+      } catch (err: any) {
+        console.error('기프티콘 상세 정보 조회 실패:', err);
+        setError(err?.message || '기프티콘 정보를 불러올 수 없습니다.');
+      } finally {
+        setLoading(false);
+      }
+    };
+
+    fetchCoupon();
+  }, [gifticonId]);
+
+  if (loading) {
+    return (
+      <Container>
+        <ActivityIndicator size="large" color={COLORS.primary} />
+        <StyledText fontSize={14} fontWeight={400} color={COLORS.text.secondary} style={{ marginTop: 16 }}>
+          로딩 중...
+        </StyledText>
+      </Container>
+    );
+  }
+
+  if (error || !coupon) {
+    return (
+      <Container>
+        <StyledText fontSize={14} fontWeight={400} color={COLORS.text.error}>
+          {error || '기프티콘 정보를 불러올 수 없습니다.'}
+        </StyledText>
+      </Container>
+    );
+  }
+
   const daysUntilExpiration = calculateDaysUntilExpiration(coupon.expiryDate);
   const formattedExpiration = formatExpirationDate(coupon.expiryDate);
-  const defaultBarcode = barcodeNumber || String(coupon.gifticonId).padStart(16, '0');
+  // 바코드 번호 사용
+  const defaultBarcode = coupon.barcodeNumber || '';
   const formattedBarcode = formatBarcodeNumber(defaultBarcode);
 
   // Presigned URL을 React Native에서 안정적으로 로드하기 위해 정규화

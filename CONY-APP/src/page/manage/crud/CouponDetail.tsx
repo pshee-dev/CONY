@@ -142,7 +142,49 @@ const CouponDetail = () => {
         return;
       }
 
-      // 사용 내역이 있는 경우 (일반적인 경우)
+      // 상품권인 경우: gifticonId를 전달하고 isProduct = true
+      if (coupon.gifticonType === 'PRODUCT') {
+        Alert.alert(
+          '사용 취소',
+          '정말 사용을 취소하시겠습니까?',
+          [
+            {
+              text: '취소',
+              style: 'cancel',
+            },
+            {
+              text: '확인',
+              onPress: async () => {
+                try {
+                  // 상품권인 경우 gifticonId를 logId로 전달하고 isProduct = true
+                  await cancelUseGifticon(id, true);
+                  Alert.alert('알림', '사용 취소되었습니다.', [
+                    {
+                      text: '확인',
+                      onPress: async () => {
+                        // 쿠폰 정보 다시 불러오기
+                        const updatedCoupon = await getGifticonDetail(id);
+                        setCoupon(updatedCoupon);
+                      },
+                    },
+                  ]);
+                } catch (error: any) {
+                  console.error('사용 취소 실패:', error);
+                  const errorMessage = error?.message || '알 수 없는 오류가 발생했습니다.';
+                  console.error('에러 상세:', error);
+                  Alert.alert(
+                    '오류',
+                    `사용 취소에 실패했습니다.\n${errorMessage}\n\n이미 취소된 사용 내역이거나, 서버 오류가 발생했을 수 있습니다.`
+                  );
+                }
+              },
+            },
+          ]
+        );
+        return;
+      }
+
+      // 금액권인 경우: 사용 내역이 있어야 함
       if (!coupon.histories || coupon.histories.length === 0) {
         Alert.alert('오류', '사용 내역이 없습니다. 이미 취소되었거나 사용 내역이 존재하지 않습니다.');
         return;
@@ -175,7 +217,8 @@ const CouponDetail = () => {
             text: '확인',
             onPress: async () => {
               try {
-                await cancelUseGifticon(latestLog.logId);
+                // 금액권인 경우 logId를 전달하고 isProduct = false
+                await cancelUseGifticon(latestLog.logId, false);
                 Alert.alert('알림', '사용 취소되었습니다.', [
                   {
                     text: '확인',
@@ -457,7 +500,7 @@ const CouponDetail = () => {
             />
           ) : null}
 
-          <InfoDetailCard coupon={coupon} onEdit={handleEdit} onDelete={handleDelete} />
+          <InfoDetailCard gifticonId={id} onEdit={handleEdit} onDelete={handleDelete} />
 
           <ButtonGroup>
             <ActionButton

@@ -514,9 +514,12 @@ export const deleteGifticon = async (
 
 /**
  * 기프티콘 사용 취소
+ * @param logId - 상품권인 경우 gifticonId, 금액권인 경우 사용 내역 logId
+ * @param isProduct - 상품권(true)인지 금액권(false)인지 여부
  */
 export const cancelUseGifticon = async (
-  logId: number
+  logId: number,
+  isProduct: boolean
 ): Promise<void> => {
   const token = await AsyncStorage.getItem('accessToken');
 
@@ -532,6 +535,7 @@ export const cancelUseGifticon = async (
     const response = await fetch(`${API_BASE_URL}${API_ENDPOINTS.GIFTCON_LOG_CANCEL(logId)}`, {
       method: 'POST',
       headers,
+      body: JSON.stringify({ isProduct }), // isProduct를 요청 바디에 포함
     });
 
     // HTTP 상태 코드 확인

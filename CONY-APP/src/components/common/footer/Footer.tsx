@@ -7,6 +7,7 @@ import { COLORS } from '../../../constants/colors';
 import { StyledText } from '../../../utils/StyledText';
 import { Svg, Path, Rect, Line, Polyline, Circle } from 'react-native-svg';
 import ImageUploadModal from '../../imageUpload/ImageUploadModal';
+import AILoadingModal from '../atomic/AILoadingModal';
 
 const Container = styled.View`
   justify-content: center;
@@ -159,6 +160,7 @@ const Footer = () => {
   const [isModalOpen, setIsModalOpen] = useState(false);
   const [galleryImages, setGalleryImages] = useState<string[]>([]);
   const [isOptionsOpen, setIsOptionsOpen] = useState(false);
+  const [isAILoading, setIsAILoading] = useState(false);
 
   const handleCouponBoxClick = () => {
     (navigation as any).navigate('CouponList');
@@ -275,6 +277,9 @@ const Footer = () => {
     }
 
     try {
+      // AI 로딩 모달 표시
+      setIsAILoading(true);
+      
       // 선택된 이미지를 ImagePickerResponse 형식으로 변환
       const imageFiles = selectedImages.map(uri => ({
         uri,
@@ -294,6 +299,9 @@ const Footer = () => {
         originalImageFile: imageFiles[index],
       }));
 
+      // AI 로딩 모달 숨기기
+      setIsAILoading(false);
+
       // CouponCreate 페이지로 이동하면서 OCR 결과 전달
       (navigation as any).navigate('CouponCreate', {
         ocrResults: ocrDataWithImages,
@@ -302,6 +310,7 @@ const Footer = () => {
       setGalleryImages([]);
     } catch (error: any) {
       console.error('OCR 분석 오류:', error);
+      setIsAILoading(false);
       Alert.alert(
         '분석 실패',
         error.message || '이미지 분석 중 오류가 발생했습니다. 다시 시도해주세요.'
@@ -326,6 +335,10 @@ const Footer = () => {
 
   return (
     <>
+      <AILoadingModal 
+        visible={isAILoading} 
+        message="AI가 이미지를 확인하고 있습니다..."
+      />
       <Container>
         <Content>
           <NavItem onPress={handleCouponBoxClick}>

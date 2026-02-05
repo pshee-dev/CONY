@@ -237,7 +237,7 @@ const RemainMoneyCard = ({ gifticon, coupon, onUpdate, gifticonId }: RemainMoney
           style: 'destructive',
           onPress: async () => {
             try {
-              await cancelUseGifticon(logId);
+              await cancelUseGifticon(logId, false); // 금액권이므로 isProduct: false
               Alert.alert('알림', '사용 내역이 삭제되었습니다.');
               onUpdate?.();
             } catch (error: any) {
