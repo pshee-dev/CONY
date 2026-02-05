@@ -57,6 +57,10 @@ dependencies {
 	// 8. Firebase Admin SDK (FCM)
 	implementation 'com.google.firebase:firebase-admin:9.3.0'
 
+	// 9. Monitoring (Actuator & Prometheus)
+	implementation 'org.springframework.boot:spring-boot-starter-actuator'
+	implementation 'io.micrometer:micrometer-registry-prometheus'
+
 	// 0. Utils
 	compileOnly 'org.projectlombok:lombok'
 	annotationProcessor 'org.projectlombok:lombok'
