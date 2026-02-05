@@ -42,6 +42,16 @@ public interface SaleRepository extends JpaRepository<Sale, Long>, JpaSpecificat
        Page<Sale> findBySellerIdAndStatusOrderByCreatedAtDesc(Long sellerId, SaleStatus status, Pageable pageable);
 
        /**
+        * 판매자별 + 상태별 + 유효기간 미만료 판매글 목록 조회 (최신순)
+        */
+       @Query("SELECT s FROM Sale s WHERE s.sellerId = :sellerId AND s.status = :status AND s.expiryDate >= :today ORDER BY s.createdAt DESC")
+       Page<Sale> findBySellerIdAndStatusAndNotExpired(
+               @Param("sellerId") Long sellerId,
+               @Param("status") SaleStatus status,
+               @Param("today") LocalDate today,
+               Pageable pageable);
+
+       /**
         * 판매자별 + 상태별 판매글 개수 조회
         */
        long countBySellerIdAndStatus(Long sellerId, SaleStatus status);
@@ -55,6 +65,13 @@ public interface SaleRepository extends JpaRepository<Sale, Long>, JpaSpecificat
         * 기프티콘 ID로 판매글 조회
         */
        Optional<Sale> findByGifticonId(Long gifticonId);
+
+       /**
+        * 비관적 락을 사용한 기프티콘 ID로 Sale 조회 (동시성 방지)
+        */
+       @Lock(LockModeType.PESSIMISTIC_WRITE)
+       @Query("SELECT s FROM Sale s WHERE s.gifticonId = :gifticonId")
+       Optional<Sale> findByGifticonIdWithLock(@Param("gifticonId") Long gifticonId);
 
        /**
         * 판매 예정일이 도래한 PENDING Sale 목록 조회
@@ -71,4 +88,10 @@ public interface SaleRepository extends JpaRepository<Sale, Long>, JpaSpecificat
         * 브랜드 ID 목록으로 판매중인 상품 조회
         */
        List<Sale> findByBrandIdInAndStatus(Set<Integer> brandIds, SaleStatus status);
+
+       /**
+        * 유효기간이 만료된 판매중/판매대기 상품 조회
+        */
+       @Query("SELECT s FROM Sale s WHERE s.expiryDate < :today AND s.status IN :statuses")
+       List<Sale> findExpiredSales(@Param("today") LocalDate today, @Param("statuses") List<SaleStatus> statuses);
 }

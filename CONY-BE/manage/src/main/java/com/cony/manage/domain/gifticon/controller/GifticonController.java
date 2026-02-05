@@ -2,6 +2,8 @@ package com.cony.manage.domain.gifticon.controller;
 
 import com.cony.manage.domain.gifticon.controller.docs.GifticonControllerDocs;
 import com.cony.manage.domain.gifticon.dto.*;
+import com.cony.manage.domain.gifticon.entity.Category;
+import com.cony.manage.domain.gifticon.repository.CategoryRepository;
 import com.cony.manage.global.auth.annotation.AuthUser;
 import com.cony.manage.domain.gifticon.service.BrandService;
 import com.cony.manage.domain.gifticon.service.GifticonService;
@@ -32,6 +34,7 @@ import io.swagger.v3.oas.annotations.Hidden;
 public class GifticonController implements GifticonControllerDocs {
     private final GifticonService gifticonService;
     private final BrandService brandService;
+    private final CategoryRepository categoryRepository;
     private final ObjectMapper objectMapper;
 
     @Override
@@ -203,6 +206,11 @@ public class GifticonController implements GifticonControllerDocs {
         gifticonService.updateUsageLog(logId, userId, request);
 
         return ApiResponse.success("사용 금액을 변경하였습니다.");
+    }
+
+    @GetMapping("/categories")
+    public ApiResponse<List<Category>> getCategoryList() {
+        return ApiResponse.success("카테고리 목록을 조회했습니다.", categoryRepository.findAllByOrderByDisplayOrderAsc());
     }
 
     @Override

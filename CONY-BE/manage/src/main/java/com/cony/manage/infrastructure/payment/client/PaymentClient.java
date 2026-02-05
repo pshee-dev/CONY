@@ -57,6 +57,60 @@ public class PaymentClient {
     }
 
     /**
+     * 기프티콘 ID로 판매글 취소 (기프티콘 사용 시 호출)
+     * @param gifticonId 기프티콘 ID
+     */
+    public void cancelSaleByGifticonId(Long gifticonId) {
+        String url = paymentServerProperties.getCancelSaleByGifticonUrl(gifticonId);
+        log.info("Payment 서버 판매 취소 요청: gifticonId={}, url={}", gifticonId, url);
+
+        try {
+            restTemplate.exchange(
+                    url,
+                    HttpMethod.DELETE,
+                    createHttpEntity(),
+                    new ParameterizedTypeReference<ApiResponse<Void>>() {}
+            );
+            log.info("Payment 서버 판매 취소 성공: gifticonId={}", gifticonId);
+
+        } catch (Exception e) {
+            // 판매글이 없거나 통신 실패해도 기프티콘 사용은 진행
+            log.warn("Payment 서버 판매 취소 실패 (무시하고 진행): gifticonId={}, reason={}", gifticonId, e.getMessage());
+        }
+    }
+
+    /**
+     * 기프티콘 ID로 판매중/판매대기 여부 확인
+     * @param gifticonId 기프티콘 ID
+     * @return 판매중이면 true
+     */
+    public boolean isSaleExists(Long gifticonId) {
+        String url = paymentServerProperties.getCheckSaleExistsUrl(gifticonId);
+        log.info("Payment 서버 판매 존재 여부 확인 요청: gifticonId={}, url={}", gifticonId, url);
+
+        try {
+            ResponseEntity<ApiResponse<Boolean>> response = restTemplate.exchange(
+                    url,
+                    HttpMethod.GET,
+                    createHttpEntity(),
+                    new ParameterizedTypeReference<ApiResponse<Boolean>>() {}
+            );
+
+            if (response.getBody() != null && response.getBody().getData() != null) {
+                boolean exists = response.getBody().getData();
+                log.info("Payment 서버 판매 존재 여부 확인 성공: gifticonId={}, exists={}", gifticonId, exists);
+                return exists;
+            }
+
+            return false;
+
+        } catch (Exception e) {
+            log.warn("Payment 서버 판매 존재 여부 확인 실패: gifticonId={}, reason={}", gifticonId, e.getMessage());
+            return false; // 통신 실패 시 판매중이 아닌 것으로 간주 (사용 허용)
+        }
+    }
+
+    /**
      * 현재 요청의 Authorization 헤더를 포함한 HttpEntity 생성
      */
     private HttpEntity<?> createHttpEntity() {

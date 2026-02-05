@@ -32,6 +32,7 @@ public enum ErrorCode {
     ALREADY_CANCELED_LOG(HttpStatus.CONFLICT, "G005", "이미 취소된 이력입니다."),
     FAIL_FILE_UPLOAD(HttpStatus.CONFLICT, "G006", "파일 업로드에 실패하였습니다."),
     ALREADY_DELETED(HttpStatus.CONFLICT, "G007", "이미 삭제된 기프티콘입니다."),
+    GIFTICON_ON_SALE(HttpStatus.BAD_REQUEST, "G008", "판매중인 기프티콘은 사용할 수 없습니다."),
 
     // Geofence
     INVALID_COORDINATES(HttpStatus.BAD_REQUEST, "F001", "위도, 경도 값이 잘못되었습니다."),

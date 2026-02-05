@@ -38,6 +38,7 @@ import org.springframework.data.redis.serializer.RedisSerializer;
 import org.springframework.stereotype.Service;
 import org.springframework.transaction.annotation.Transactional;
 
+import java.time.LocalDate;
 import java.util.*;
 import java.util.stream.Collectors;
 
@@ -80,6 +81,13 @@ public class SaleService {
         } catch (Exception e) {
             log.warn("Manage 서버 연동 실패 또는 기프티콘 없음: gifticonId={}", request.getGifticonId());
             throw new CustomException(ErrorCode.GIFTICON_NOT_FOUND);
+        }
+
+        // 유효기간 만료 체크
+        if (gifticon.getExpiryDate() != null && gifticon.getExpiryDate().isBefore(LocalDate.now())) {
+            log.warn("유효기간 만료된 기프티콘 판매 시도: gifticonId={}, expiryDate={}",
+                    request.getGifticonId(), gifticon.getExpiryDate());
+            throw new CustomException(ErrorCode.GIFTICON_EXPIRED);
         }
 
         Sale sale = Sale.builder()
@@ -357,13 +365,22 @@ public class SaleService {
 
     /**
      * 내 판매글 목록 조회 (상태별 필터 + 검색 + 기프티콘 정보 포함)
+     * - ON_SALE, PENDING 상태는 유효기간 만료되지 않은 것만 조회
+     * - SOLD_OUT은 만료 여부와 관계없이 조회 (판매 완료 이력)
      */
     public Page<SaleListResponseDto> getMySalesWithGifticon(Long sellerId, SaleStatus status, String keyword,
             Pageable pageable) {
         Page<Sale> salePage;
 
         if (status != null) {
-            salePage = saleRepository.findBySellerIdAndStatusOrderByCreatedAtDesc(sellerId, status, pageable);
+            // ON_SALE, PENDING은 유효기간 체크
+            if (status == SaleStatus.ON_SALE || status == SaleStatus.PENDING) {
+                salePage = saleRepository.findBySellerIdAndStatusAndNotExpired(
+                        sellerId, status, LocalDate.now(), pageable);
+            } else {
+                // SOLD_OUT은 만료 여부 관계없이 조회
+                salePage = saleRepository.findBySellerIdAndStatusOrderByCreatedAtDesc(sellerId, status, pageable);
+            }
         } else {
             salePage = saleRepository.findBySellerIdOrderByCreatedAtDesc(sellerId, pageable);
         }
@@ -407,12 +424,12 @@ public class SaleService {
 
     /**
      * 판매 취소 (데이터 삭제) - 판매대기/판매중 모두 가능
+     * - 비관적 락을 사용하여 구매와의 동시성 문제 방지
      */
     @Transactional
     public void cancelSale(Long userId, Long saleId) {
-        Sale sale = saleRepository.findById(saleId)
+        Sale sale = saleRepository.findByIdWithLock(saleId)
                 .orElseThrow(() -> new CustomException(ErrorCode.SALE_NOT_FOUND));
-
 
         // 본인 판매글인지 확인
         if (!sale.getSellerId().equals(userId)) {
@@ -434,7 +451,7 @@ public class SaleService {
 
         Long gifticonId = sale.getGifticonId();
         saleRepository.delete(sale);
-        
+
         // Manage 서버에 자동판매 설정 해제 요청
         try {
             manageClient.markAutoSaleProcessed(gifticonId);
@@ -444,6 +461,46 @@ public class SaleService {
         }
 
         log.info("판매 취소(삭제) 완료: saleId={}, userId={}, status={}", saleId, userId, sale.getStatus());
+    }
+
+    /**
+     * 기프티콘 ID로 판매 취소 (내부 서버 호출용 - 기프티콘 사용 시)
+     * - 권한 체크 없이 기프티콘 ID로 판매글 삭제
+     * - 비관적 락을 사용하여 구매와의 동시성 문제 방지
+     */
+    @Transactional
+    public void cancelSaleByGifticonId(Long gifticonId) {
+        Sale sale = saleRepository.findByGifticonIdWithLock(gifticonId).orElse(null);
+
+        if (sale == null) {
+            log.info("판매글 없음, 취소 스킵: gifticonId={}", gifticonId);
+            return;
+        }
+
+        // 이미 판매완료된 상품은 취소 불가
+        if (sale.getStatus() == SaleStatus.SOLD_OUT) {
+            log.info("이미 판매완료된 상품, 취소 스킵: saleId={}, gifticonId={}", sale.getId(), gifticonId);
+            return;
+        }
+
+        try {
+            aiClient.updateEmbeddingStatus(sale.getId(), "CANCELED");
+        } catch (Exception e) {
+            log.warn("AI 임베딩 상태 변경 실패(기프티콘 사용으로 인한 판매 취소): saleId={}, reason={}",
+                    sale.getId(), e.getMessage());
+        }
+
+        saleRepository.delete(sale);
+        log.info("기프티콘 사용으로 인한 판매 취소 완료: saleId={}, gifticonId={}", sale.getId(), gifticonId);
+    }
+
+    /**
+     * 기프티콘 ID로 판매중/판매대기 여부 확인 (내부 서버 호출용)
+     */
+    public boolean isSaleExistsByGifticonId(Long gifticonId) {
+        return saleRepository.findByGifticonId(gifticonId)
+                .map(sale -> sale.getStatus() == SaleStatus.ON_SALE || sale.getStatus() == SaleStatus.PENDING)
+                .orElse(false);
     }
 
     /**

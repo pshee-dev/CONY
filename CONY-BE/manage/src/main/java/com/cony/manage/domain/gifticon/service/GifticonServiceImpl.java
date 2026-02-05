@@ -17,6 +17,7 @@ import com.cony.manage.domain.room.repository.RoomMemberRepository;
 import com.cony.manage.global.error.CustomException;
 import com.cony.manage.global.error.ErrorCode;
 import com.cony.manage.infrastructure.image.FileUploader;
+import com.cony.manage.infrastructure.payment.client.PaymentClient;
 import com.fasterxml.jackson.databind.JsonNode;
 import com.fasterxml.jackson.databind.ObjectMapper;
 import lombok.RequiredArgsConstructor;
@@ -62,6 +63,7 @@ public class GifticonServiceImpl implements GifticonService {
     private final RestClient restClient;
     private final ObjectMapper objectMapper;
     private final FcmNotificationService fcmNotificationService;
+    private final PaymentClient paymentClient;
 
     @Value("${spring.cloud.aws.s3.bucket}")
     private String s3Bucket;
@@ -263,28 +265,42 @@ public class GifticonServiceImpl implements GifticonService {
                 log.info("이미지가 없습니다. s3Key는 null로 유지됩니다.");
             }
 
+            // 요청의 categoryName으로 카테고리 조회
+            Category requestedCategory = null;
+            if (request.getCategoryName() != null && !request.getCategoryName().isBlank()) {
+                requestedCategory = categoryRepository.findByName(request.getCategoryName()).orElse(null);
+            }
+
             // 브랜드 찾기 또는 생성
+            final Category finalRequestedCategory = requestedCategory;
             Brand brand = brandRepository.findByName(request.getBrandName())
                     .orElseGet(() -> {
                         log.info("새 브랜드 생성: {}", request.getBrandName());
-                        // 카테고리 찾기 또는 생성 (기본값: "기타")
-                        Category category = categoryRepository.findByName("기타")
-                                .orElseGet(() -> {
-                                    log.info("기본 카테고리 '기타' 생성");
-                                    Category newCategory = Category.builder()
-                                            .name("기타")
-                                            .displayOrder(999)
-                                            .build();
-                                    return categoryRepository.save(newCategory);
-                                });
-
-                        // 새 브랜드 생성
+                        Category cat = finalRequestedCategory;
+                        if (cat == null) {
+                            cat = categoryRepository.findByName("기타")
+                                    .orElseGet(() -> {
+                                        log.info("기본 카테고리 '기타' 생성");
+                                        Category newCategory = Category.builder()
+                                                .name("기타")
+                                                .displayOrder(999)
+                                                .build();
+                                        return categoryRepository.save(newCategory);
+                                    });
+                        }
                         Brand newBrand = Brand.builder()
                                 .name(request.getBrandName())
-                                .category(category)
+                                .category(cat)
                                 .build();
                         return brandRepository.save(newBrand);
                     });
+
+            // 기존 브랜드의 카테고리가 요청과 다르면 업데이트
+            if (requestedCategory != null && !requestedCategory.getId().equals(brand.getCategory().getId())) {
+                log.info("브랜드 카테고리 변경: {} ({} → {})",
+                        brand.getName(), brand.getCategory().getName(), requestedCategory.getName());
+                brand.updateCategory(requestedCategory);
+            }
             Category category = brand.getCategory();
 
             // 방 찾기 또는 생성
@@ -631,6 +647,14 @@ public class GifticonServiceImpl implements GifticonService {
             throw new CustomException(ErrorCode.ALREADY_DELETED);
         }
 
+        // 판매글이 있으면 함께 삭제
+        try {
+            paymentClient.cancelSaleByGifticonId(gifticonId);
+        } catch (Exception e) {
+            log.warn("기프티콘 삭제 시 판매글 취소 실패 (무시하고 진행): gifticonId={}, reason={}",
+                    gifticonId, e.getMessage());
+        }
+
         gifticon.delete();
     }
 
@@ -652,6 +676,11 @@ public class GifticonServiceImpl implements GifticonService {
             throw new CustomException(ErrorCode.ACCESS_DENIED);
         }
 
+        // 판매중인 기프티콘은 사용 불가
+        if (paymentClient.isSaleExists(gifticonId)) {
+            throw new CustomException(ErrorCode.GIFTICON_ON_SALE);
+        }
+
         // 상품권이면 전액 사용, 금액권이면 프론트에서 넘어온 금액만큼 차감
         Integer amount = request.getAmount();
         if (gifticon.getGifticonType() == GifticonType.PRODUCT) {
@@ -665,6 +694,16 @@ public class GifticonServiceImpl implements GifticonService {
                 .balanceAfterUse(gifticon.getCurrentBalance())
                 .build();
         gifticonUsageLogRepository.save(useLog);
+
+        // 기프티콘이 완전히 사용되었으면 판매글도 취소
+        if (gifticon.getStatus() == GifticonStatus.USED) {
+            try {
+                paymentClient.cancelSaleByGifticonId(gifticonId);
+            } catch (Exception e) {
+                log.warn("기프티콘 사용 후 판매글 취소 실패 (무시하고 진행): gifticonId={}, reason={}",
+                        gifticonId, e.getMessage());
+            }
+        }
 
         return gifticon.getId();
     }
@@ -860,11 +899,11 @@ public class GifticonServiceImpl implements GifticonService {
     @Transactional
     public void sendExpirationNotifications() {
         LocalDate today = LocalDate.now();
-        LocalDate rangeEnd = today.plusDays(30);
+        List<LocalDate> targetDates = List.of(today.plusDays(7), today.plusDays(30));
 
-        // 30일 이내로 만료되는 기프티콘 조회 (오늘 ~ 30일 후)
-        List<Gifticon> expiringGifticons = gifticonRepository.findByExpiryDateBetweenAndStatus(
-                today, rangeEnd, GifticonStatus.NOT_USED);
+        // 30일 전, 7일 전인 기프티콘 조회
+        List<Gifticon> expiringGifticons = gifticonRepository.findByExpiryDateInAndStatus(
+                targetDates, GifticonStatus.NOT_USED);
 
         if (expiringGifticons.isEmpty()) {
             log.info("만료 임박 기프티콘 없음");
@@ -878,11 +917,22 @@ public class GifticonServiceImpl implements GifticonService {
         // 알림 전송
         gifticonsByUser.forEach((userId, gifticons) -> {
             int count = gifticons.size();
-            String summary = String.format("유효기간이 30일 이내로 남은 기프티콘이 %d개 있습니다.", count);
+            // 가장 임박한 날짜 계산 (메시지 구체화를 위해)
+            long minDaysLeft = gifticons.stream()
+                    .mapToLong(g -> java.time.temporal.ChronoUnit.DAYS.between(today, g.getExpiryDate()))
+                    .min()
+                    .orElse(0);
+
+            String summary;
+            if (count == 1) {
+                summary = String.format("기프티콘 유효기간이 %d일 남았습니다.", minDaysLeft);
+            } else {
+                summary = String.format("유효기간이 %d일 남은 기프티콘 외 %d개가 만료 임박했습니다.", minDaysLeft, count - 1);
+            }
 
             try {
                 fcmNotificationService.sendGifticonExpiryNotification(userId, summary);
-                log.info("만료 알림 전송 완료: userId={}, count={}", userId, count);
+                log.info("만료 알림 전송 완료: userId={}, count={}, minDaysLeft={}", userId, count, minDaysLeft);
             } catch (Exception e) {
                 log.error("만료 알림 전송 실패: userId={}", userId, e);
             }

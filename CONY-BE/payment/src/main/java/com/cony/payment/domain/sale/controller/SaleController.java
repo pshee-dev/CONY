@@ -13,6 +13,7 @@ import com.cony.payment.domain.sale.enums.SaleStatus;
 import com.cony.payment.domain.sale.service.SaleService;
 import com.cony.payment.global.auth.annotation.AuthUser;
 import com.cony.payment.global.common.ApiResponse;
+import io.swagger.v3.oas.annotations.Hidden;
 import jakarta.validation.Valid;
 import lombok.RequiredArgsConstructor;
 import org.springframework.data.domain.Page;
@@ -155,5 +156,25 @@ public class SaleController implements SaleControllerDocs {
     ) {
         Long saleId = saleService.approveSuggestion(userId, requestDto.getGifticonId(), requestDto.getSalePrice());
         return ApiResponse.success("판매가 등록되었습니다.", saleId);
+    }
+
+    /**
+     * 기프티콘 ID로 판매 취소 - 내부 서버 호출용 (기프티콘 사용 시)
+     */
+    @Hidden
+    @DeleteMapping("/by-gifticon/{gifticonId}")
+    public ApiResponse<Void> cancelSaleByGifticonId(@PathVariable Long gifticonId) {
+        saleService.cancelSaleByGifticonId(gifticonId);
+        return ApiResponse.success("판매가 취소되었습니다.");
+    }
+
+    /**
+     * 기프티콘 ID로 판매중 여부 확인 - 내부 서버 호출용 (기프티콘 사용 전 체크)
+     */
+    @Hidden
+    @GetMapping("/by-gifticon/{gifticonId}/exists")
+    public ApiResponse<Boolean> checkSaleExists(@PathVariable Long gifticonId) {
+        boolean exists = saleService.isSaleExistsByGifticonId(gifticonId);
+        return ApiResponse.success(exists);
     }
 }
