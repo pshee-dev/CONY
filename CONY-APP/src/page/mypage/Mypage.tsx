@@ -1,5 +1,6 @@
 import React, { useEffect, useState, useCallback } from 'react';
-import { View, StyleSheet, ScrollView } from 'react-native';
+import { ScrollView } from 'react-native';
+import styled from 'styled-components/native';
 import { useNavigation, useFocusEffect } from '@react-navigation/native';
 import MyInfoCard from '@/components/mypage/MyInfoCard';
 import ContentLayout from '@/components/layout/ContentLayout';
@@ -14,20 +15,19 @@ import { getMyRooms, getGifticonsInRoom } from '@/api/room/roomApi';
 import { getMySaleStats } from '@/api/sale/saleApi';
 import { GifticonListResponseDto } from '@/types/gifticon/gifticon';
 
-const styles = StyleSheet.create({
-  container: {
-    paddingVertical: '5%',
-    gap: 40,
-    alignItems: 'center',
-    marginVertical: '2%',
-    paddingBottom: '10%',
-  },
-  divider: {
-    width: '100%',
-    borderBottomWidth: 1,
-    borderBottomColor: COLORS.background.lightGray,
-  },
-});
+const Container = styled.View`
+  padding: 5% 0;
+  gap: 40px;
+  align-items: center;
+  margin-top: 10%;
+  padding-bottom: 10%;
+`;
+
+const Divider = styled.View`
+  width: 100%;
+  border-bottom-width: 1px;
+  border-bottom-color: ${COLORS.background.lightGray};
+`;
 
 const Mypage = () => {
   const navigation = useNavigation();
@@ -74,14 +74,14 @@ const Mypage = () => {
   return (
     <ContentLayout headerTitle="마이페이지">
       <ScrollView>
-        <View style={styles.container}>
+        <Container>
           <MyInfoCard />
           <CouponStatTable 
             myCouponCount={myCouponCount} 
             sharedCouponCount={sharedCouponCount} 
             soldCouponCount={soldCouponCount} 
           />
-          <View style={styles.divider}>
+          <Divider>
             <CouponList 
               coupons={sellingCoupons} 
               title="판매 중인 기프티콘" 
@@ -89,11 +89,11 @@ const Mypage = () => {
                 (navigation as any).navigate('MySalesPage');
               }}
             />
-          </View>
+          </Divider>
           <GeofenceTestCard />
           <ConnectAccount />
           <LogoutButton />
-        </View>
+        </Container>
       </ScrollView>
     </ContentLayout>
   );

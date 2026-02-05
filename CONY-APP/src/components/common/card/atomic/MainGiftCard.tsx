@@ -117,11 +117,7 @@ const MainGiftCard = ({ coupon }: { coupon: GifticonDetailResponseDto | Gifticon
           </View>
         </View>
       )}
-      <View style={styles.topText}>
-        <StyledText fontSize={14} fontWeight={600} color={COLORS.text.secondary}>
-          최근 12회 이용 브랜드
-        </StyledText>
-      </View>
+
       <View style={styles.imageContainer}>
         <View style={styles.ddayWrapper}>
           <DdayView type="gift" dday={daysUntilExpiration} size="Large" />

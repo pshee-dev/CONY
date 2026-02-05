@@ -528,6 +528,7 @@ const CouponCreate = () => {
             imageUrl: '', // multipart 요청일 때는 빈 문자열
             scheduledSaleDate: formattedSaleDate,
             plannedSalePrice: coupon.isAutoSellEnabled && coupon.plannedSalePrice ? coupon.plannedSalePrice : undefined,
+            roomId: coupon.roomId, // 선택된 방 ID
           };
 
           // 각 쿠폰의 이미지 파일로 등록
@@ -570,6 +571,7 @@ const CouponCreate = () => {
             imageUrl: coupon.imageUrl || '',
             scheduledSaleDate: formattedSaleDate,
             plannedSalePrice: coupon.isAutoSellEnabled && coupon.plannedSalePrice ? coupon.plannedSalePrice : undefined,
+            roomId: coupon.roomId, // 선택된 방 ID
           };
         });
 

@@ -31,6 +31,8 @@ export interface GifticonRegisterRequestDto {
   // 자동 판매 설정
   scheduledSaleDate?: string; // ISO date string (YYYY-MM-DD)
   plannedSalePrice?: number;
+  // 폴더(방) 설정
+  roomId?: number; // 등록할 방 ID (없으면 기본 쿠폰함)
 }
 
 export interface GifticonUpdateRequestDto {
@@ -42,6 +44,8 @@ export interface GifticonUpdateRequestDto {
   // 자동 판매 설정
   scheduledSaleDate?: string | null; // ISO date string (YYYY-MM-DD), null이면 자동판매 OFF
   plannedSalePrice?: number | null;
+  // 폴더(방) 설정
+  roomId?: number | null; // 변경할 방 ID (null이면 변경 안함)
 }
 
 export interface GifticonUseRequestDto {
@@ -87,6 +91,9 @@ export interface GifticonDetailResponseDto {
   // 자동 판매 설정 (백엔드 필드명)
   scheduledSaleDate?: string;
   plannedSalePrice?: number;
+  // 폴더(방) 설정
+  roomId?: number | null; // 공유방이면 ID, 기본방이면 null
+  roomName?: string | null; // 방 이름
   // 프론트엔드 전용 필드 (하위 호환성을 위해 유지)
   autoSellDate?: string; // scheduledSaleDate의 별칭
   autoSellAmount?: number; // plannedSalePrice의 별칭
