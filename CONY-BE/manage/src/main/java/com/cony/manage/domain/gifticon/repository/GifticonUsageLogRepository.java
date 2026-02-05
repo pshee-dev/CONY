@@ -9,6 +9,6 @@ import java.util.Optional;
 
 @Repository
 public interface GifticonUsageLogRepository extends JpaRepository<GifticonUsageLog, Long> {
-    Optional<GifticonUsageLog> findByGifticonIdAndIsCanceledFalse(Long gifticonId);
+    Optional<GifticonUsageLog> findFirstByGifticonIdAndIsCanceledFalseOrderByCreatedAtDesc(Long gifticonId);
     List<GifticonUsageLog> findByGifticonIdAndIsCanceledFalseOrderByCreatedAtDesc(Long gifticonId);
 }

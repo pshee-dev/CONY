@@ -29,7 +29,7 @@ public class GeofenceServiceImpl implements GeofenceService {
     // --- Redis Keys ---
     private static final String GEO_KEY = "stores:geo"; // 좌표 데이터 (Sorted Set)
     private static final String INFO_KEY_PREFIX = "stores:info:"; // 상세 정보 (Hash)
-    private static final String COOLDOWN_KEY_PREFIX = "geofence:cooldown:"; // 쿨다운 키 (Value: "1", TTL: 12h)
+    private static final String COOLDOWN_KEY_PREFIX = "geofence:cooldown:brand:"; // 브랜드 쿨다운 키 (Value: "1", TTL: 3h)
 
     // --- Geofence Settings ---
     private static final int MACRO_REFRESH_RADIUS = 2000; // 2km: 재요청 기준 반경 (Client용)
@@ -58,25 +58,42 @@ public class GeofenceServiceImpl implements GeofenceService {
             return buildResponse(request, Collections.emptyList());
         }
 
-        // 2. [Data Processing] 조회된 GeoResult를 내부 객체로 변환
+        // 2. [Geofence Fix] 사용자가 실제로 보유한 브랜드(미사용, 사용중) 목록 조회
+        // 클라이언트가 보낸 brandIds는 참고용일 뿐, 실제 필터링 기준은 서버에서 조회한 보유 브랜드여야 함.
+        List<Integer> ownedBrandIds = Collections.emptyList();
+        if (userId != null) {
+            ownedBrandIds = gifticonRepository.findDistinctBrandsByUserIdAndStatusIn(
+                    userId, Arrays.asList(GifticonStatus.NOT_USED, GifticonStatus.IN_USE));
+        }
+
+        // 사용자가 보유한 기프티콘이 하나도 없다면, 주변 매장을 보여줄 필요가 없음.
+        if (userId != null && ownedBrandIds.isEmpty()) {
+            return buildResponse(request, Collections.emptyList());
+        }
+
+        // 3. [Data Processing] 조회된 GeoResult를 내부 객체로 변환
         List<GeoResultData> geoDataList = radiusResults.getContent().stream()
                 .map(geoResult -> new GeoResultData(
                         geoResult.getContent().getName().toString(), // Store ID
                         geoResult.getDistance().getValue() // 거리 (m)
                 )).toList();
 
-        // 3. [Redis Pipeline] 매장 상세 정보(Hash) 일괄 조회
+        // 4. [Redis Pipeline] 매장 상세 정보(Hash) 일괄 조회 및 보유 브랜드 필터링
         // -> 수십 개의 HGETALL 명령을 네트워크 1회 왕복으로 처리하여 성능 극대화
-        List<InternalStoreData> validStores = fetchAndFilterStores(geoDataList, request.getBrandIds());
+        // -> ownedBrandIds를 전달하여 내 기프티콘 브랜드 매장만 필터링
+        List<InternalStoreData> validStores = fetchAndFilterStores(geoDataList, ownedBrandIds);
+
+        // [Cooldown Filtering] 쿨다운 중인 브랜드의 매장은 제외
+        // 이미 알림을 받은 브랜드는 3시간 동안 추천하지 않음.
+        if (userId != null) {
+            validStores.removeIf(store -> isCooldown(userId, store.getBrandId()));
+        }
 
         // 4. [Optimization] 클러스터링 및 개수 제한 (Android 제약 해결)
         // -> 너무 많은 매장을 줄여서 "최정예 리스트"로 만듦
         List<MapPoint> optimizedPoints = optimizePoints(validStores);
 
-        // [Cooldown Filtering] 이미 알림을 받은 매장/클러스터는 제외
-        if (userId != null) {
-            optimizedPoints.removeIf(point -> isCooldown(userId, point.getId()));
-        }
+        // [Cooldown Filtering] 제거됨 (위에서 브랜드 단위로 미리 처리함)
 
         // 5. 최종 응답 생성
         return buildResponse(request, optimizedPoints);
@@ -84,10 +101,13 @@ public class GeofenceServiceImpl implements GeofenceService {
 
     /**
      * Redis Pipeline을 이용해 상세 정보를 가져오고, 사용자가 가진 브랜드만 필터링합니다.
+     * 
+     * @param allowedBrandIds 사용자가 보유한 브랜드 ID 목록 (이 목록에 없으면 제외됨)
      */
-    private List<InternalStoreData> fetchAndFilterStores(List<GeoResultData> geoDataList, List<Long> userBrandIds) {
-        // 빠른 검색을 위해 List -> Set 변환
-        Set<Long> userBrandSet = (userBrandIds == null) ? new HashSet<>() : new HashSet<>(userBrandIds);
+    private List<InternalStoreData> fetchAndFilterStores(List<GeoResultData> geoDataList,
+            List<Integer> allowedBrandIds) {
+        // 빠른 검색을 위해 List -> Set 변환 (Integer)
+        Set<Integer> allowedBrandSet = (allowedBrandIds == null) ? new HashSet<>() : new HashSet<>(allowedBrandIds);
         List<InternalStoreData> result = new ArrayList<>();
 
         // Pipeline 실행
@@ -115,7 +135,9 @@ public class GeofenceServiceImpl implements GeofenceService {
                 Integer brandId = Integer.parseInt(storeInfo.get("brandId"));
 
                 // [핵심 필터] 사용자가 보유한 기프티콘 브랜드인지 확인
-                if (userBrandSet.contains(brandId) || userBrandSet.isEmpty()) {
+                // 기존에는 리스트가 비어있으면 모두 허용했으나, 이제는 보유 브랜드가 없으면 아예 결과에 포함되지 않도록 변경됨.
+                // allowedBrandSet에 포함된 브랜드만 통과.
+                if (allowedBrandSet.contains(brandId)) {
                     GeoResultData geoData = geoDataList.get(i); // 순서가 보장되므로 인덱스로 매칭
 
                     result.add(InternalStoreData.builder()
@@ -286,8 +308,8 @@ public class GeofenceServiceImpl implements GeofenceService {
                 if (count > 0) {
                     // 알림 전송
                     fcmNotificationService.sendGeofenceNotification(userId, storeName, count);
-                    // 쿨다운 설정 (12시간)
-                    setCooldown(userId, String.valueOf(storeId));
+                    // 쿨다운 설정 (브랜드 ID - 3시간)
+                    setCooldown(userId, brandId);
                 }
             }
         } catch (NumberFormatException e) {
@@ -339,8 +361,11 @@ public class GeofenceServiceImpl implements GeofenceService {
                 // 대표 매장명 외 N곳
                 String titleName = centerInfo.get("name") + " 외 " + (storeNames.size() - 1) + "곳";
                 fcmNotificationService.sendGeofenceNotification(userId, titleName, totalCount);
-                // 쿨다운 설정 (대표 매장 ID만 - 12시간)
-                setCooldown(userId, representativeIdStr);
+
+                // 쿨다운 설정 (포함된 모든 브랜드에 대해 3시간)
+                for (Integer brandId : brandIds) {
+                    setCooldown(userId, brandId);
+                }
             }
 
         } catch (NumberFormatException e) {
@@ -367,17 +392,16 @@ public class GeofenceServiceImpl implements GeofenceService {
 
     // --- Cooldown Helpers ---
 
-    private boolean isCooldown(Long userId, String storeId) {
-        // "C_" 접두사가 있어도 제거하고 ID로 체크 (클러스터 대표 ID = Store ID)
-        String realId = storeId.startsWith("C_") ? storeId.substring(2) : storeId;
-        String key = COOLDOWN_KEY_PREFIX + userId + ":" + realId;
+    // 브랜드 단위 쿨다운 확인
+    private boolean isCooldown(Long userId, Integer brandId) {
+        String key = COOLDOWN_KEY_PREFIX + userId + ":" + brandId;
         return redisUtilService.existData(key);
     }
 
-    private void setCooldown(Long userId, String storeId) {
-        String realId = storeId.startsWith("C_") ? storeId.substring(2) : storeId;
-        String key = COOLDOWN_KEY_PREFIX + userId + ":" + realId;
-        // 12시간 = 12 * 60 * 60 * 1000 ms
-        redisUtilService.setData(key, "1", 12 * 60 * 60 * 1000L);
+    // 브랜드 단위 쿨다운 설정 (3시간)
+    private void setCooldown(Long userId, Integer brandId) {
+        String key = COOLDOWN_KEY_PREFIX + userId + ":" + brandId;
+        // 3시간 = 3 * 60 * 60 * 1000 ms
+        redisUtilService.setData(key, "1", 3 * 60 * 60 * 1000L);
     }
 }

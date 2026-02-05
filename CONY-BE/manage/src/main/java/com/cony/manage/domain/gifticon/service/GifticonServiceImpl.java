@@ -730,7 +730,7 @@ public class GifticonServiceImpl implements GifticonService {
                 throw new CustomException(ErrorCode.INVALID_INPUT_VALUE);
             }
 
-            useLog = gifticonUsageLogRepository.findByGifticonIdAndIsCanceledFalse(gifticonId)
+            useLog = gifticonUsageLogRepository.findFirstByGifticonIdAndIsCanceledFalseOrderByCreatedAtDesc(gifticonId)
                     .orElseThrow(() -> new CustomException(ErrorCode.GIFTICON_NOT_FOUND));
             logId = useLog.getId();
         } else {
