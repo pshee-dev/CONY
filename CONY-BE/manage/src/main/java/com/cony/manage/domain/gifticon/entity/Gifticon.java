@@ -43,16 +43,16 @@ public class Gifticon {
     private boolean isDeleted;
 
     // === 자동판매 설정 === //
-    private LocalDate scheduledSaleDate;            // 판매 예정일 (null이면 자동판매 OFF)
+    private LocalDate scheduledSaleDate; // 판매 예정일 (null이면 자동판매 OFF)
 
-    private Integer plannedSalePrice;               // 판매 예정 금액
+    private Integer plannedSalePrice; // 판매 예정 금액
 
     @ManyToOne(fetch = FetchType.LAZY)
     @JoinColumn(name = "user_id", nullable = false)
     private User user;
 
     @ManyToOne(fetch = FetchType.LAZY)
-    @JoinColumn(name = "room_id", nullable = false)
+    @JoinColumn(name = "room_id")
     private Room room;
 
     @ManyToOne(fetch = FetchType.LAZY)
@@ -68,7 +68,6 @@ public class Gifticon {
     // 0(미사용,사용중) -> 1(사용완료) 순서로 정렬됨
     @Formula("(CASE WHEN status = 'USED' THEN 1 ELSE 0 END)")
     private int statusOrder;
-
 
     // === 비지니스 로직 === //
     public void updateInformation(Brand brand, Category category, String productName, LocalDate expiryDate,
@@ -162,8 +161,9 @@ public class Gifticon {
 
     /**
      * 비즈니스 로직: 자동판매 설정 업데이트
+     * 
      * @param scheduledDate 판매 예정일 (null이면 자동판매 OFF)
-     * @param salePrice 판매 예정 금액
+     * @param salePrice     판매 예정 금액
      */
     public void updateAutoSaleSetting(LocalDate scheduledDate, Integer salePrice) {
         this.scheduledSaleDate = scheduledDate;
