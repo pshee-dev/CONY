@@ -583,6 +583,23 @@ public class GifticonServiceImpl implements GifticonService {
                 request.getScheduledSaleDate(),
                 request.getPlannedSalePrice());
 
+        // 방 이동 (roomId가 있는 경우)
+        if (request.getRoomId() != null && !request.getRoomId().equals(gifticon.getRoom().getId())) {
+            Room newRoom = roomRepository.findById(request.getRoomId())
+                    .orElseThrow(() -> new CustomException(ErrorCode.ROOM_NOT_FOUND));
+
+            // 이동하려는 방에 대한 접근 권한 확인
+            if (!roomMemberRepository.existsByRoomIdAndUserId(newRoom.getId(), userId)) {
+                throw new CustomException(ErrorCode.ACCESS_DENIED);
+            }
+
+            // 기본 방으로 이동하는 것은 가능 (내 기본 방)
+            // 다른 사람의 기본 방에는 멤버가 아니므로 위에서 걸러짐
+
+            gifticon.updateRoom(newRoom);
+            log.info("기프티콘 방 이동: {} -> {}", gifticon.getRoom().getId(), newRoom.getId());
+        }
+
         // 원본 이미지 업데이트
         if (image != null && !image.isEmpty()) {
             try {
