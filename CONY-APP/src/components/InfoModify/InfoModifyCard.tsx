@@ -134,7 +134,7 @@ interface InfoModifyCardProps {
   scheduledSaleDate?: string;
   plannedSalePrice?: number;
   // Room(폴더) 설정
-  selectedRoomId?: number;
+  selectedRoomId?: number | null;
   onImageEdit?: () => void;
   onGiftCardNameChange?: (value: string) => void;
   onBarcodeChange?: (value: string) => void;
@@ -273,8 +273,13 @@ const InfoModifyCard = ({
       setLoadingRooms(true);
       const roomList = await getMyRooms();
       setRooms(roomList);
-      // Room 목록이 있고 선택된 Room이 없으면 첫 번째 Room 선택
-      if (roomList.length > 0 && !selectedRoomId) {
+      // 생성 페이지에서만 selectedRoomId가 없을 때 첫 번째 Room 선택
+      // selectedRoomId가 명시적으로 전달되지 않았을 때(undefined)만 자동 선택
+      // null이나 number가 전달되면 자동 선택하지 않음
+      // - null: 기본 방을 의미 (수정 페이지에서 기존 값 유지)
+      // - number: 특정 방 ID (수정 페이지에서 기존 값 유지)
+      // - undefined: 아직 설정되지 않음 (생성 페이지에서만 자동 선택)
+      if (roomList.length > 0 && selectedRoomId === undefined) {
         onRoomSelect?.(roomList[0].roomId);
       }
     } catch (error) {
@@ -286,6 +291,8 @@ const InfoModifyCard = ({
 
   useEffect(() => {
     fetchRooms();
+    // selectedRoomId prop이 변경되어도 fetchRooms를 다시 호출하지 않음
+    // eslint-disable-next-line react-hooks/exhaustive-deps
   }, []);
 
   const handleFolderSelect = (folderId: string) => {
@@ -302,7 +309,9 @@ const InfoModifyCard = ({
     type: selectedRoomId === room.roomId ? 'selected' : 'unselected',
   }));
 
-  const selectedFolderId = selectedRoomId?.toString();
+  const selectedFolderId = selectedRoomId !== null && selectedRoomId !== undefined 
+    ? selectedRoomId.toString() 
+    : undefined;
 
   // Room이 없을 때 기본 폴더 표시
   if (loadingRooms) {

@@ -39,7 +39,16 @@ async function apiCall<T>(
     console.log(`[Gifticon API] API_BASE_URL: ${API_BASE_URL}`);
     console.log(`[Gifticon API] Request headers:`, JSON.stringify(headers, null, 2));
     console.log(`[Gifticon API] Authorization 헤더 존재:`, !!headers['Authorization']);
-    console.log(`[Gifticon API] Request body:`, options.body);
+    if (options.body) {
+      try {
+        const bodyJson = typeof options.body === 'string' ? JSON.parse(options.body) : options.body;
+        console.log(`[Gifticon API] Request body (JSON):`, JSON.stringify(bodyJson, null, 2));
+      } catch (e) {
+        console.log(`[Gifticon API] Request body (raw):`, options.body);
+      }
+    } else {
+      console.log(`[Gifticon API] Request body: 없음`);
+    }
     
     // options에서 headers를 분리하여 헤더 병합 문제 방지 (HTTPS 환경에서 중요)
     const { headers: _, ...restOptions } = options;
@@ -455,8 +464,6 @@ export const updateGifticonInfo = async (
   gifticonId: number,
   updateData: GifticonUpdateRequestDto
 ): Promise<number> => {
-  console.log('[updateGifticonInfo] 수정 요청 시작:', { gifticonId, updateData });
-  
   const response = await apiCall<number>(
     API_ENDPOINTS.GIFTCON_DETAIL(gifticonId),
     {
@@ -465,20 +472,12 @@ export const updateGifticonInfo = async (
     }
   );
   
-  console.log('[updateGifticonInfo] 응답 받음:', response);
-  console.log('[updateGifticonInfo] response.body:', response.body);
-  console.log('[updateGifticonInfo] response.head:', response.head);
-  
   // 응답 검증
   if (!response.body && response.body !== 0) {
-    console.error('[updateGifticonInfo] 응답 body가 없습니다:', response);
     throw new Error('서버에서 수정된 기프티콘 ID를 반환하지 않았습니다.');
   }
   
-  const updatedId = response.body as number;
-  console.log('[updateGifticonInfo] 수정 완료, 반환할 ID:', updatedId);
-  
-  return updatedId;
+  return response.body as number;
 };
 
 /**

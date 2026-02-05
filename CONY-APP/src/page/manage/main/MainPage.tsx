@@ -10,6 +10,7 @@ import CouponList from '@/components/common/card/CouponList';
 import MainLayout from '@/components/layout/MainLayout';
 import { StyledText } from '@/utils/StyledText';
 import { getMyGifticons } from '@/api/gifticon/gifticonApi';
+import { getUserInfo } from '@/api/user/userApi';
 import { GifticonListResponseDto } from '@/types/gifticon/gifticon';
 
 const GradientContainer = styled.View`
@@ -43,7 +44,7 @@ const MainPage = () => {
   const [nearbyCoupons, setNearbyCoupons] = useState<GifticonListResponseDto[]>([]);
   const [expiringSoonCoupons, setExpiringSoonCoupons] = useState<GifticonListResponseDto[]>([]);
   const [isAtTop, setIsAtTop] = useState(true);
-  const [userName, setUserName] = useState('CONY');
+  const [userName, setUserName] = useState('사용자');
 
   const fetchCoupons = useCallback(async () => {
     try {
@@ -97,6 +98,22 @@ const MainPage = () => {
     } catch (err) {
       console.error('[MainPage] 기프티콘 목록 조회 실패:', err);
     }
+  }, []);
+
+  // 사용자 정보 불러오기
+  useEffect(() => {
+    const fetchUserInfo = async () => {
+      try {
+        const userInfo = await getUserInfo();
+        if (userInfo?.name) {
+          setUserName(userInfo.name);
+        }
+      } catch (err) {
+        console.error('사용자 정보 조회 실패:', err);
+        // 에러 발생 시 기본값 유지
+      }
+    };
+    fetchUserInfo();
   }, []);
 
   // 초기 로드 시 데이터 불러오기
