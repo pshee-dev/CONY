@@ -455,6 +455,8 @@ export const updateGifticonInfo = async (
   gifticonId: number,
   updateData: GifticonUpdateRequestDto
 ): Promise<number> => {
+  console.log('[updateGifticonInfo] 수정 요청 시작:', { gifticonId, updateData });
+  
   const response = await apiCall<number>(
     API_ENDPOINTS.GIFTCON_DETAIL(gifticonId),
     {
@@ -462,7 +464,21 @@ export const updateGifticonInfo = async (
       body: JSON.stringify(updateData),
     }
   );
-  return (response.body as number) || gifticonId;
+  
+  console.log('[updateGifticonInfo] 응답 받음:', response);
+  console.log('[updateGifticonInfo] response.body:', response.body);
+  console.log('[updateGifticonInfo] response.head:', response.head);
+  
+  // 응답 검증
+  if (!response.body && response.body !== 0) {
+    console.error('[updateGifticonInfo] 응답 body가 없습니다:', response);
+    throw new Error('서버에서 수정된 기프티콘 ID를 반환하지 않았습니다.');
+  }
+  
+  const updatedId = response.body as number;
+  console.log('[updateGifticonInfo] 수정 완료, 반환할 ID:', updatedId);
+  
+  return updatedId;
 };
 
 /**
