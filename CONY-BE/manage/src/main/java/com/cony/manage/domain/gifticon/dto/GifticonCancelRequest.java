@@ -7,6 +7,8 @@ import lombok.Getter;
 
 @Getter
 @Builder
+@NoArgsConstructor
+@AllArgsConstructor
 @Schema(description = "기프티콘 사용 내역 취소 요청")
 public class GifticonCancelRequest {
     @NotNull(message = "금액권(false), 상품권(true)")
