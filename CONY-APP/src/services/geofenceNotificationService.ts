@@ -1,8 +1,9 @@
 import Geolocation from '@react-native-community/geolocation';
 import notifee, { AndroidImportance } from '@notifee/react-native';
 import AsyncStorage from '@react-native-async-storage/async-storage';
-import { getNearbyStores } from '@/api/geofence/geofenceApi';
-import { getMyGifticons, type GifticonListResponseDto } from '@/api/gifticon/gifticonApi';
+import { getNearbyStores, handleEntryEvent } from '@/api/geofence/geofenceApi';
+import { getMyGifticons } from '@/api/gifticon/gifticonApi';
+import type { GifticonListResponseDto } from '@/types/gifticon/gifticon';
 import { Platform, AppState, AppStateStatus, PermissionsAndroid } from 'react-native';
 
 interface NotificationState {
@@ -11,16 +12,26 @@ interface NotificationState {
   lastCheckTime: number;
 }
 
+interface ActiveGeofence {
+  id: string;
+  type: 'STORE' | 'CLUSTER';
+  lat: number;
+  lon: number;
+  triggerRadius: number;
+  enteredAt: number;
+}
+
 import type { GeofenceRequestDto, GeofenceResponseDto, MapPoint } from '@/types/geofence/geofence';
 
 class GeofenceNotificationService {
   private watchId: number | null = null;
-  private checkInterval: NodeJS.Timeout | null = null;
+  private checkInterval: ReturnType<typeof setInterval> | null = null;
   private notificationState: NotificationState = {
     notifiedStores: new Set(),
     lastCheckLocation: null,
     lastCheckTime: 0,
   };
+  private activeGeofences: Map<string, ActiveGeofence> = new Map(); // 현재 진입한 지오펜스 영역들
   private userCoupons: GifticonListResponseDto[] = [];
   private isEnabled = false;
   private checkIntervalMs = 60000; // 1분마다 체크
@@ -199,19 +210,20 @@ class GeofenceNotificationService {
     userLon: number
   ): Promise<void> {
     if (!response.points || response.points.length === 0) {
+      // 주변에 지오펜스가 없으면 모든 활성 지오펜스에서 진출 처리
+      await this.checkExits(userLat, userLon, []);
       return;
     }
 
     // 사용자가 가진 기프티콘의 브랜드와 매칭되는 매장 찾기
     const relevantStores = this.findRelevantStores(response.points);
 
+    // 현재 위치 기준으로 진입/진출 감지
+    const currentGeofenceIds = new Set<string>();
+    
     for (const store of relevantStores) {
       const storeId = store.id;
-      
-      // 이미 알림을 보낸 매장이면 스킵
-      if (this.notificationState.notifiedStores.has(storeId)) {
-        continue;
-      }
+      currentGeofenceIds.add(storeId);
 
       // 사용자와 매장 간 거리 계산
       const distance = this.calculateDistance(
@@ -221,11 +233,141 @@ class GeofenceNotificationService {
         store.lon
       );
 
-      // 매장 반경 내에 있으면 알림 전송
-      if (distance <= store.triggerRadius) {
+      // 지오펜스 영역 내에 있는지 확인
+      const isInside = distance <= store.triggerRadius;
+      const wasInside = this.activeGeofences.has(storeId);
+
+      if (isInside && !wasInside) {
+        // 진입 이벤트: 영역에 처음 들어감
+        await this.handleGeofenceEntry(store, userLat, userLon);
+      } else if (isInside && wasInside) {
+        // 이미 영역 내에 있음 (클러스터인 경우 nearby 이벤트 전송)
+        if (store.type === 'CLUSTER') {
+          await this.handleClusterNearby(store, userLat, userLon);
+        }
+      }
+      // 진출은 checkExits에서 처리
+
+      // 알림 전송 (기존 로직 유지)
+      if (isInside && !this.notificationState.notifiedStores.has(storeId)) {
         await this.sendNotification(store, distance);
         this.notificationState.notifiedStores.add(storeId);
       }
+    }
+
+    // 진출 감지: 이전에 진입했던 지오펜스 중 현재 영역 밖에 있는 것들
+    await this.checkExits(userLat, userLon, Array.from(currentGeofenceIds));
+  }
+
+  /**
+   * 지오펜스 진입 처리
+   */
+  private async handleGeofenceEntry(
+    point: MapPoint,
+    userLat: number,
+    userLon: number
+  ): Promise<void> {
+    try {
+      console.log(`[GeofenceService] 진입 이벤트: ${point.name} (${point.id})`);
+      
+      // 진입 이벤트 전송
+      await handleEntryEvent({
+        geofenceId: point.id,
+        lat: userLat,
+        lon: userLon,
+      });
+
+      // 활성 지오펜스에 추가
+      this.activeGeofences.set(point.id, {
+        id: point.id,
+        type: point.type,
+        lat: point.lat,
+        lon: point.lon,
+        triggerRadius: point.triggerRadius,
+        enteredAt: Date.now(),
+      });
+    } catch (error) {
+      console.error(`[GeofenceService] 진입 이벤트 전송 실패: ${point.name}`, error);
+    }
+  }
+
+  /**
+   * 클러스터 nearby 이벤트 처리
+   */
+  private async handleClusterNearby(
+    cluster: MapPoint,
+    userLat: number,
+    userLon: number
+  ): Promise<void> {
+    try {
+      // 클러스터에 진입한 상태에서 nearby 이벤트 전송
+      // 백엔드에 nearby 이벤트 API가 없으므로, 현재는 진입 이벤트를 다시 전송하지 않음
+      // 필요시 백엔드에 nearby 이벤트 API 추가 후 구현
+      console.log(`[GeofenceService] 클러스터 nearby: ${cluster.name} (${cluster.id})`);
+      
+      // TODO: 백엔드에 nearby 이벤트 API가 추가되면 여기서 호출
+      // await handleNearbyEvent({ geofenceId: cluster.id, lat: userLat, lon: userLon });
+    } catch (error) {
+      console.error(`[GeofenceService] 클러스터 nearby 이벤트 실패: ${cluster.name}`, error);
+    }
+  }
+
+  /**
+   * 지오펜스 진출 감지 및 처리
+   */
+  private async checkExits(
+    userLat: number,
+    userLon: number,
+    currentGeofenceIds: string[]
+  ): Promise<void> {
+    const currentIdsSet = new Set(currentGeofenceIds);
+    const exitedGeofences: ActiveGeofence[] = [];
+
+    // 현재 영역 밖에 있는 활성 지오펜스 찾기
+    for (const [geofenceId, geofence] of this.activeGeofences.entries()) {
+      if (!currentIdsSet.has(geofenceId)) {
+        // 현재 위치가 이 지오펜스 영역 밖에 있는지 확인
+        const distance = this.calculateDistance(
+          userLat,
+          userLon,
+          geofence.lat,
+          geofence.lon
+        );
+
+        if (distance > geofence.triggerRadius) {
+          exitedGeofences.push(geofence);
+        }
+      }
+    }
+
+    // 진출 이벤트 처리
+    for (const exitedGeofence of exitedGeofences) {
+      await this.handleGeofenceExit(exitedGeofence, userLat, userLon);
+    }
+  }
+
+  /**
+   * 지오펜스 진출 처리
+   */
+  private async handleGeofenceExit(
+    geofence: ActiveGeofence,
+    userLat: number,
+    userLon: number
+  ): Promise<void> {
+    try {
+      console.log(`[GeofenceService] 진출 이벤트: ${geofence.id}`);
+      
+      // 활성 지오펜스에서 제거
+      this.activeGeofences.delete(geofence.id);
+
+      // TODO: 백엔드에 진출 이벤트 API가 추가되면 여기서 호출
+      // await handleExitEvent({
+      //   geofenceId: geofence.id,
+      //   lat: userLat,
+      //   lon: userLon,
+      // });
+    } catch (error) {
+      console.error(`[GeofenceService] 진출 이벤트 처리 실패: ${geofence.id}`, error);
     }
   }
 
@@ -484,6 +626,7 @@ class GeofenceNotificationService {
 
     this.isEnabled = false;
     this.notificationState.notifiedStores.clear();
+    this.activeGeofences.clear();
     console.log('백그라운드 Geofence 알림 서비스 중지됨');
   }
 
@@ -493,6 +636,7 @@ class GeofenceNotificationService {
   resetNotifications(): void {
     this.notificationState.notifiedStores.clear();
     this.notificationState.lastCheckLocation = null;
+    this.activeGeofences.clear();
   }
 
   /**
