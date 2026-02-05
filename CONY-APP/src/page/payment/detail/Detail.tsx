@@ -10,7 +10,7 @@ import CouponList from '@/components/common/card/CouponList';
 import { getMyGifticons } from '@/api/gifticon/gifticonApi';
 import { purchaseGifticon } from '@/api/purchase/purchaseApi';
 import { getPointBalance } from '@/api/point/pointApi';
-import { readyPayment } from '@/api/payment/paymentApi';
+import { readyPayment, createInteraction } from '@/api/payment/paymentApi';
 
 const StyledScrollView = styled.ScrollView`
   flex: 1;
@@ -75,6 +75,28 @@ const PaymentDetail = () => {
     };
     fetchRecommended();
   }, []);
+
+  // 구매 상세 페이지 진입 시 상호작용 로그 생성
+  useEffect(() => {
+    const logInteraction = async () => {
+      if (!coupon || !('saleId' in coupon) || !coupon.saleId) {
+        return;
+      }
+
+      try {
+        await createInteraction({
+          saleId: coupon.saleId,
+          eventType: 'CLICK',
+        });
+        console.log('[PaymentDetail] 상호작용 로그 생성 완료:', coupon.saleId);
+      } catch (err) {
+        console.error('[PaymentDetail] 상호작용 로그 생성 실패:', err);
+        // 상호작용 로그 실패는 사용자에게 알리지 않음 (비동기 처리)
+      }
+    };
+
+    logInteraction();
+  }, [coupon]);
 
   const handlePurchase = async () => {
     if (!coupon || !('saleId' in coupon) || !coupon.saleId) {
