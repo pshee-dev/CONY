@@ -16,9 +16,9 @@ public class RecommendController {
 
     /**
      * 추천 리스트 조회 API
-     * [GET] /recommend?context=market|owned&limit=10
+     * [POST] /recommend?context=market|owned&limit=10
      */
-    @GetMapping
+    @PostMapping
     public ApiResponse<RecommendResponseDto> getRecommendations(@RequestBody RecommendRequestDto request) {
 
         Long testUserId = 1L;
