@@ -287,31 +287,46 @@ public class GifticonServiceImpl implements GifticonService {
                     });
             Category category = brand.getCategory();
 
-            // 사용자의 기본 Room 찾기 또는 생성
-            Room room = roomMemberRepository.findAllByUserId(userId).stream()
-                    .findFirst()
-                    .map(RoomMember::getRoom)
-                    .orElseGet(() -> {
-                        log.info("사용자 {}의 기본 Room 생성", userId);
-                        // 기본 Room 생성
-                        Room defaultRoom = Room.builder()
-                                .name(user.getName() + "의 쿠폰함")
-                                .roomCode(java.util.UUID.randomUUID().toString().substring(0, 8))
-                                .maxMembers(10)
-                                .owner(user)
-                                .build();
-                        Room savedRoom = roomRepository.save(defaultRoom);
+            // 방 찾기 또는 생성
+            Room room;
+            if (request.getRoomId() != null) {
+                // 지정된 방이 있는 경우
+                // 1. 방 조회
+                room = roomRepository.findById(request.getRoomId())
+                        .orElseThrow(() -> new CustomException(ErrorCode.ROOM_NOT_FOUND));
 
-                        // RoomMember 생성
-                        RoomMember roomMember = RoomMember.builder()
-                                .room(savedRoom)
-                                .user(user)
-                                .role(RoomRole.OWNER)
-                                .build();
-                        roomMemberRepository.save(roomMember);
+                // 2. 사용자가 해당 방의 멤버인지 확인
+                if (!roomMemberRepository.existsByRoomIdAndUserId(room.getId(), userId)) {
+                    throw new CustomException(ErrorCode.ACCESS_DENIED);
+                }
+            } else {
+                // 지정된 방이 없는 경우 (기본값: 사용자의 기본 Room 찾기 또는 생성)
+                room = roomMemberRepository.findAllByUserId(userId).stream()
+                        .map(RoomMember::getRoom)
+                        // TODO: 실제로는 '기본 쿠폰함'을 구분할 수 있는 로직이 필요할 수 있음 (현재는 첫 번째 방 사용)
+                        .findFirst()
+                        .orElseGet(() -> {
+                            log.info("사용자 {}의 기본 Room 생성", userId);
+                            // 기본 Room 생성
+                            Room defaultRoom = Room.builder()
+                                    .name(user.getName() + "의 쿠폰함")
+                                    .roomCode(java.util.UUID.randomUUID().toString().substring(0, 8))
+                                    .maxMembers(10)
+                                    .owner(user)
+                                    .build();
+                            Room savedRoom = roomRepository.save(defaultRoom);
 
-                        return savedRoom;
-                    });
+                            // RoomMember 생성
+                            RoomMember roomMember = RoomMember.builder()
+                                    .room(savedRoom)
+                                    .user(user)
+                                    .role(RoomRole.OWNER)
+                                    .build();
+                            roomMemberRepository.save(roomMember);
+
+                            return savedRoom;
+                        });
+            }
 
             Gifticon gifticon = Gifticon.builder()
                     .user(user)
@@ -398,7 +413,13 @@ public class GifticonServiceImpl implements GifticonService {
             pageable = PageRequest.of(pageable.getPageNumber(), pageable.getPageSize(), finalSort);
         }
 
-        Specification<Gifticon> specification = GifticonSpecification.search(userId, condition);
+        // 사용자가 속한 방 ID 목록 조회
+        List<Long> roomIds = roomMemberRepository.findAllByUserId(userId).stream()
+                .map(RoomMember::getRoom)
+                .map(Room::getId)
+                .toList();
+
+        Specification<Gifticon> specification = GifticonSpecification.search(roomIds, condition);
 
         Page<Gifticon> gifticonPage = gifticonRepository.findAll(specification, pageable);
         if (gifticonPage.isEmpty()) {
@@ -441,6 +462,7 @@ public class GifticonServiceImpl implements GifticonService {
                 .status(g.getStatus())
                 .imageUrl(imageMap.getOrDefault(g.getId(), null))
                 .originalPrice(g.getOriginalPrice())
+                .isOwner(g.getUser().getId().equals(userId))
                 .build());
     }
 
@@ -456,8 +478,9 @@ public class GifticonServiceImpl implements GifticonService {
             throw new CustomException(ErrorCode.GIFTICON_NOT_FOUND);
         }
 
-        if (!gifticon.getUser().getId().equals(userId)) {
-            throw new CustomException(ErrorCode.FORBIDDEN_USER);
+        // 권한 확인: 해당 기프티콘이 속한 방의 멤버여야 함
+        if (!roomMemberRepository.existsByRoomIdAndUserId(gifticon.getRoom().getId(), userId)) {
+            throw new CustomException(ErrorCode.ACCESS_DENIED);
         }
 
         String s3Key = gifticonImageRepository.findByGifticonIdAndImageType(gifticonId, ImageType.ORIGINAL)
@@ -491,6 +514,7 @@ public class GifticonServiceImpl implements GifticonService {
                 .scheduledSaleDate(gifticon.getScheduledSaleDate())
                 .plannedSalePrice(gifticon.getPlannedSalePrice())
                 .histories(useLogs)
+                .isOwner(gifticon.getUser().getId().equals(userId))
                 .build();
     }
 
@@ -611,8 +635,8 @@ public class GifticonServiceImpl implements GifticonService {
             throw new CustomException(ErrorCode.GIFTICON_NOT_FOUND);
         }
 
-        if (!gifticon.getUser().getId().equals(userId)) {
-            throw new CustomException(ErrorCode.FORBIDDEN_USER);
+        if (!roomMemberRepository.existsByRoomIdAndUserId(gifticon.getRoom().getId(), userId)) {
+            throw new CustomException(ErrorCode.ACCESS_DENIED);
         }
 
         // 상품권이면 전액 사용, 금액권이면 프론트에서 넘어온 금액만큼 차감
@@ -672,8 +696,8 @@ public class GifticonServiceImpl implements GifticonService {
             throw new CustomException(ErrorCode.GIFTICON_NOT_FOUND);
         }
 
-        if (!gifticon.getUser().getId().equals(userId)) {
-            throw new CustomException(ErrorCode.FORBIDDEN_USER);
+        if (!roomMemberRepository.existsByRoomIdAndUserId(gifticon.getRoom().getId(), userId)) {
+            throw new CustomException(ErrorCode.ACCESS_DENIED);
         }
 
         gifticon.cancelUse(useLog.getUsedAmount());
@@ -696,8 +720,8 @@ public class GifticonServiceImpl implements GifticonService {
 
         Gifticon gifticon = useLog.getGifticon();
 
-        if (!gifticon.getUser().getId().equals(userId)) {
-            throw new CustomException(ErrorCode.FORBIDDEN_USER);
+        if (!roomMemberRepository.existsByRoomIdAndUserId(gifticon.getRoom().getId(), userId)) {
+            throw new CustomException(ErrorCode.ACCESS_DENIED);
         }
 
         Integer oldAmount = useLog.getUsedAmount();

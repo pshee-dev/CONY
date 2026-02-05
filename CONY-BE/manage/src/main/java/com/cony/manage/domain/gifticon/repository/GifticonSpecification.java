@@ -11,12 +11,17 @@ import java.util.ArrayList;
 import java.util.List;
 
 public class GifticonSpecification {
-    public static Specification<Gifticon> search(Long userId, GifticonSearchCondition condition) {
+    public static Specification<Gifticon> search(List<Long> roomIds, GifticonSearchCondition condition) {
         return (root, query, criteriaBuilder) -> {
             List<Predicate> predicates = new ArrayList<>();
 
-            // WHERE user_id = ?
-            predicates.add(criteriaBuilder.equal(root.get("user").get("id"), userId));
+            // WHERE room_id IN (roomIds)
+            if (roomIds != null && !roomIds.isEmpty()) {
+                predicates.add(root.get("room").get("id").in(roomIds));
+            } else {
+                // 방이 없으면 조회 결과 없음
+                predicates.add(criteriaBuilder.disjunction());
+            }
 
             // AND is_deleted = false (기본 조건)
             predicates.add(criteriaBuilder.isFalse(root.get("isDeleted")));
