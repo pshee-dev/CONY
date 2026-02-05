@@ -16,6 +16,8 @@ import com.cony.payment.domain.user.service.UserInteractionLogService;
 import com.cony.payment.global.error.CustomException;
 import com.cony.payment.global.error.ErrorCode;
 import com.cony.payment.infrastructure.ai.client.AiClient;
+import com.cony.payment.infrastructure.manage.client.ManageClient;
+
 import lombok.RequiredArgsConstructor;
 import lombok.extern.slf4j.Slf4j;
 import org.springframework.data.domain.Page;
@@ -35,6 +37,7 @@ public class PurchaseService {
     private final UserInteractionLogService userInteractionLogService;
     private final TransactionService transactionService;
     private final AiClient aiClient;
+    private final ManageClient manageClient;
 
     /**
      * 기프티콘 구매 (포인트 차감 -> 판매자 지급 -> 상태 변경)
@@ -89,6 +92,17 @@ public class PurchaseService {
         }
 
         log.info("구매 거래 완료: purchaseId={}", purchase.getId());
+
+        // Manage 서버에 기프티콘 소유권 이전 및 방 이동 요청
+        try {
+            // 구매 완료 후, Manage 서버에 소유권을 구매자로 이전하고
+            // 구매자의 기본 보관함(Room)으로 이동시키도록 요청합니다.
+            manageClient.transferGifticonOwnership(sale.getGifticonId(), buyerId);
+        } catch (Exception e) {
+            log.error("기프티콘 소유권 이전 및 방 이동 요청 실패: saleId={}, gifticonId={}, buyerId={}, reason={}",
+                    saleId, sale.getGifticonId(), buyerId, e.getMessage());
+            throw new CustomException(ErrorCode.GIFTICON_TRANSFER_FAILED);
+        }
     }
 
     /**

@@ -186,4 +186,34 @@ public class Gifticon {
         this.scheduledSaleDate = null;
         this.plannedSalePrice = null;
     }
+
+    /**
+     * 비즈니스 로직: 기프티콘 상태 변경
+     * 외부(Payment 서버)에서의 요청이나 내부 로직에 의해 기프티콘의 상태를 변경합니다.
+     * 
+     * @param status 변경할 새로운 상태 (예: ON_SALE, NOT_USED 등)
+     */
+    public void changeStatus(GifticonStatus status) {
+        this.status = status;
+    }
+
+    /**
+     * 비즈니스 로직: 기프티콘 소유권 이전
+     * 기프티콘이 판매되어 구매자에게 소유권이 넘어갈 때 호출됩니다.
+     * 소유자(User)와 보관 장소(Room)을 변경하고, 상태를 '미사용(NOT_USED)'으로 초기화합니다.
+     * 또한, 기존의 자동 판매 설정은 소유자가 바뀌었으므로 초기화합니다.
+     * 
+     * @param newUser 새로운 소유자 (구매자)
+     * @param newRoom 새로운 소유자의 기본 보관함 (Room)
+     */
+    public void transferOwnership(User newUser, Room newRoom) {
+        this.user = newUser;
+        this.room = newRoom;
+        this.status = GifticonStatus.NOT_USED; // 소유권 이전 시 상태는 항상 초기화(미사용)
+
+        // 주의: 소유권 이전 시 자동판매 설정, 기존 사용 이력 등은 어떻게 처리할지 정책 필요
+        // 기획상: 판매 시에는 "새 제품"처럼 취급하므로 자동판매 설정은 초기화.
+        this.clearAutoSaleSetting();
+        // 잔액 등은 그대로 유지 (잔액권 판매일 수 있으므로)
+    }
 }

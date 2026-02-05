@@ -38,7 +38,9 @@ public enum ErrorCode {
     // Gifticon (Manage 서버 연동)
     GIFTICON_NOT_FOUND(HttpStatus.NOT_FOUND, "G001", "기프티콘을 찾을 수 없습니다."),
     MANAGE_SERVER_ERROR(HttpStatus.INTERNAL_SERVER_ERROR, "G002", "기프티콘 서버 연동 오류입니다."),
-    GIFTICON_EXPIRED(HttpStatus.BAD_REQUEST, "G003", "유효기간이 만료된 기프티콘입니다."),
+    GIFTICON_UPDATE_FAILED(HttpStatus.INTERNAL_SERVER_ERROR, "G003", "기프티콘 상태 변경 실패"),
+    GIFTICON_TRANSFER_FAILED(HttpStatus.INTERNAL_SERVER_ERROR, "G004", "기프티콘 소유권 이전 실패"),
+    GIFTICON_EXPIRED(HttpStatus.BAD_REQUEST, "G005", "유효기간이 만료된 기프티콘입니다."),
 
     // Sale & Purchase
     SALE_NOT_FOUND(HttpStatus.NOT_FOUND, "S001", "판매 정보를 찾을 수 없습니다."),
@@ -62,8 +64,7 @@ public enum ErrorCode {
     AI_EMBEDDING_UPSERT_FAILED(HttpStatus.INTERNAL_SERVER_ERROR, "AI002", "임베딩 생성/수정 실패"),
     AI_EMBEDDING_STATUS_UPDATE_FAILED(HttpStatus.INTERNAL_SERVER_ERROR, "AI003", "임베딩 상태 변경 실패");
 
-
     private final HttpStatus status;
-    private final String code;          // 에러 분기용 코드
-    private final String message;       // 사용자에게 보여줄 메세지
+    private final String code; // 에러 분기용 코드
+    private final String message; // 사용자에게 보여줄 메세지
 }

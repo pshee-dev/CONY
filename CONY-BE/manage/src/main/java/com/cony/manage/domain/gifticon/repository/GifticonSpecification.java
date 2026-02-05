@@ -45,8 +45,9 @@ public class GifticonSpecification {
             }
 
             if (Boolean.TRUE.equals(condition.getExcludeUsed())) {
-                // AND status <> 'USED' AND expiry_date >= 오늘 (만료되지 않은 것만)
+                // AND status NOT IN ('USED', 'ON_SALE') AND expiry_date >= 오늘
                 predicates.add(criteriaBuilder.notEqual(root.get("status"), GifticonStatus.USED));
+                predicates.add(criteriaBuilder.notEqual(root.get("status"), GifticonStatus.ON_SALE));
                 predicates.add(criteriaBuilder.greaterThanOrEqualTo(root.get("expiryDate"), LocalDate.now()));
             }
 

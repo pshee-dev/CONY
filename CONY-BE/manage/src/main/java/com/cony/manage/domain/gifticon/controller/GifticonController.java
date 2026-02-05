@@ -1,6 +1,8 @@
 package com.cony.manage.domain.gifticon.controller;
 
 import com.cony.manage.domain.gifticon.controller.docs.GifticonControllerDocs;
+import com.cony.manage.domain.gifticon.dto.TransferOwnershipRequestDto;
+import com.cony.manage.domain.gifticon.enums.GifticonStatus;
 import com.cony.manage.domain.gifticon.dto.*;
 import com.cony.manage.domain.gifticon.entity.Category;
 import com.cony.manage.domain.gifticon.repository.CategoryRepository;
@@ -48,11 +50,12 @@ public class GifticonController implements GifticonControllerDocs {
     // JSON으로 등록 (imageUrl 사용)
     @Override
     @PostMapping(consumes = MediaType.APPLICATION_JSON_VALUE)
-    public ApiResponse<List<Long>> registerGifticon(@RequestBody List<GifticonRegisterRequestDto> requests, @AuthUser Long userId) {
+    public ApiResponse<List<Long>> registerGifticon(@RequestBody List<GifticonRegisterRequestDto> requests,
+            @AuthUser Long userId) {
 
         return ApiResponse.success("기프티콘 등록 성공.", gifticonService.registerGifticon(requests, userId, null, null));
     }
-    
+
     // Multipart로 등록 (실제 이미지 파일 전송)
     @PostMapping(consumes = MediaType.MULTIPART_FORM_DATA_VALUE)
     public ApiResponse<List<Long>> registerGifticonWithImage(
@@ -64,54 +67,57 @@ public class GifticonController implements GifticonControllerDocs {
 
         try {
             log.info("=== Multipart 요청 수신 ===");
-            log.info("requestsPart: {}", requestsPart != null ? String.format("있음 (이름: %s, 크기: %d, Content-Type: %s)", 
-                requestsPart.getName(), requestsPart.getSize(), requestsPart.getContentType()) : "없음");
-            log.info("requestsString: {}", requestsString != null ? String.format("있음 (길이: %d)", requestsString.length()) : "없음");
-            log.info("image 파일: {}", image != null ? String.format("있음 (이름: %s, 크기: %d, Content-Type: %s)", 
-                image.getOriginalFilename(), image.getSize(), image.getContentType()) : "없음");
-            log.info("thumbnail 파일: {}", thumbnail != null ? String.format("있음 (이름: %s, 크기: %d, Content-Type: %s)", 
-                thumbnail.getOriginalFilename(), thumbnail.getSize(), thumbnail.getContentType()) : "없음");
-            
+            log.info("requestsPart: {}", requestsPart != null ? String.format("있음 (이름: %s, 크기: %d, Content-Type: %s)",
+                    requestsPart.getName(), requestsPart.getSize(), requestsPart.getContentType()) : "없음");
+            log.info("requestsString: {}",
+                    requestsString != null ? String.format("있음 (길이: %d)", requestsString.length()) : "없음");
+            log.info("image 파일: {}", image != null ? String.format("있음 (이름: %s, 크기: %d, Content-Type: %s)",
+                    image.getOriginalFilename(), image.getSize(), image.getContentType()) : "없음");
+            log.info("thumbnail 파일: {}", thumbnail != null ? String.format("있음 (이름: %s, 크기: %d, Content-Type: %s)",
+                    thumbnail.getOriginalFilename(), thumbnail.getSize(), thumbnail.getContentType()) : "없음");
+
             String jsonString = null;
-            
+
             // requestsPart가 있으면 파일로 받은 경우
             if (requestsPart != null && !requestsPart.isEmpty()) {
                 log.info("requestsPart로 받음");
                 jsonString = StreamUtils.copyToString(requestsPart.getInputStream(), StandardCharsets.UTF_8);
-            } 
+            }
             // requestsString이 있으면 문자열로 받은 경우 (React Native)
             else if (requestsString != null && !requestsString.trim().isEmpty()) {
                 log.info("requestsString으로 받음");
                 jsonString = requestsString;
-            } 
+            }
             // 둘 다 없으면 에러
             else {
-                log.error("requests 파트가 없습니다. requestsPart={}, requestsString={}", 
-                    requestsPart != null, requestsString != null);
+                log.error("requests 파트가 없습니다. requestsPart={}, requestsString={}",
+                        requestsPart != null, requestsString != null);
                 throw new RuntimeException("요청 데이터가 비어있습니다.");
             }
-            
+
             log.info("받은 JSON 문자열 (길이: {}): {}", jsonString.length(), jsonString);
-            
+
             if (jsonString == null || jsonString.trim().isEmpty()) {
                 log.error("JSON 문자열이 비어있습니다.");
                 throw new RuntimeException("요청 데이터가 비어있습니다.");
             }
-            
+
             List<GifticonRegisterRequestDto> requests = objectMapper.readValue(
-                jsonString,
-                new TypeReference<List<GifticonRegisterRequestDto>>() {}
-            );
-            
+                    jsonString,
+                    new TypeReference<List<GifticonRegisterRequestDto>>() {
+                    });
+
             log.info("파싱된 요청 개수: {}", requests.size());
             for (int i = 0; i < requests.size(); i++) {
                 GifticonRegisterRequestDto req = requests.get(i);
-                log.info("요청[{}]: brandName={}, productName={}, barcodeNumber={}, expiryDate={}, type={}, originalPrice={}, imageUrl={}",
-                    i, req.getBrandName(), req.getProductName(), req.getBarcodeNumber(),
-                    req.getExpiryDate(), req.getType(), req.getOriginalPrice(), req.getImageUrl());
+                log.info(
+                        "요청[{}]: brandName={}, productName={}, barcodeNumber={}, expiryDate={}, type={}, originalPrice={}, imageUrl={}",
+                        i, req.getBrandName(), req.getProductName(), req.getBarcodeNumber(),
+                        req.getExpiryDate(), req.getType(), req.getOriginalPrice(), req.getImageUrl());
             }
-            
-            return ApiResponse.success("기프티콘 등록 성공.", gifticonService.registerGifticon(requests, userId, image, thumbnail));
+
+            return ApiResponse.success("기프티콘 등록 성공.",
+                    gifticonService.registerGifticon(requests, userId, image, thumbnail));
         } catch (com.cony.manage.global.error.CustomException e) {
             // CustomException은 그대로 전파 (GlobalExceptionHandler에서 처리)
             log.warn("CustomException 발생: {}", e.getMessage());
@@ -133,6 +139,18 @@ public class GifticonController implements GifticonControllerDocs {
         return ApiResponse.success(gifticonService.getMyGifticons(userId, condition, pageable));
     }
 
+    /**
+     * 판매 중인 기프티콘 목록 조회
+     * 사용자가 현재 판매 중(ON_SALE)인 기프티콘 목록을 조회합니다.
+     * 일반 '내 기프티콘' 조회 API에서는 제외되므로, 판매 내역 확인을 위해 사용합니다.
+     */
+    @GetMapping("/my/selling")
+    public ApiResponse<Page<GifticonListResponseDto>> getMySellingGifticons(
+            @PageableDefault(size = 20, sort = "expiryDate", direction = Sort.Direction.ASC) Pageable pageable,
+            @AuthUser Long userId) {
+        return ApiResponse.success(gifticonService.getMySellingGifticons(userId, pageable));
+    }
+
     @Override
     @GetMapping("/{gifticonId}")
     public ApiResponse<GifticonDetailResponseDto> getGifticonDetail(@PathVariable Long gifticonId,
@@ -143,10 +161,11 @@ public class GifticonController implements GifticonControllerDocs {
     @Override
     @PutMapping(value = "/{gifticonId}", consumes = MediaType.APPLICATION_JSON_VALUE)
     public ApiResponse<Long> updateGifticonInfo(@PathVariable Long gifticonId,
-            @RequestBody @Valid GifticonUpdateRequestDto request, 
+            @RequestBody @Valid GifticonUpdateRequestDto request,
             @AuthUser Long userId) {
 
-        return ApiResponse.success("잘못된 정보가 수정되었습니다.", gifticonService.updateGifticon(gifticonId, userId, request, null, null));
+        return ApiResponse.success("잘못된 정보가 수정되었습니다.",
+                gifticonService.updateGifticon(gifticonId, userId, request, null, null));
     }
 
     @PutMapping(value = "/{gifticonId}", consumes = MediaType.MULTIPART_FORM_DATA_VALUE)
@@ -154,18 +173,19 @@ public class GifticonController implements GifticonControllerDocs {
             @PathVariable Long gifticonId,
             @RequestPart(value = "request") @Valid GifticonUpdateRequestDto request,
             @RequestPart(value = "image", required = false) MultipartFile image,
-            @RequestPart(value = "thumbnail", required = false) MultipartFile thumbnail, 
+            @RequestPart(value = "thumbnail", required = false) MultipartFile thumbnail,
             @AuthUser Long userId) {
 
         try {
             log.info("=== 기프티콘 수정 Multipart 요청 수신 ===");
             log.info("gifticonId: {}", gifticonId);
-            log.info("image 파일: {}", image != null ? String.format("있음 (이름: %s, 크기: %d, Content-Type: %s)", 
-                image.getOriginalFilename(), image.getSize(), image.getContentType()) : "없음");
-            log.info("thumbnail 파일: {}", thumbnail != null ? String.format("있음 (이름: %s, 크기: %d, Content-Type: %s)", 
-                thumbnail.getOriginalFilename(), thumbnail.getSize(), thumbnail.getContentType()) : "없음");
-            
-            return ApiResponse.success("잘못된 정보가 수정되었습니다.", gifticonService.updateGifticon(gifticonId, userId, request, image, thumbnail));
+            log.info("image 파일: {}", image != null ? String.format("있음 (이름: %s, 크기: %d, Content-Type: %s)",
+                    image.getOriginalFilename(), image.getSize(), image.getContentType()) : "없음");
+            log.info("thumbnail 파일: {}", thumbnail != null ? String.format("있음 (이름: %s, 크기: %d, Content-Type: %s)",
+                    thumbnail.getOriginalFilename(), thumbnail.getSize(), thumbnail.getContentType()) : "없음");
+
+            return ApiResponse.success("잘못된 정보가 수정되었습니다.",
+                    gifticonService.updateGifticon(gifticonId, userId, request, image, thumbnail));
         } catch (com.cony.manage.global.error.CustomException e) {
             log.warn("CustomException 발생: {}", e.getMessage());
             throw e;
@@ -193,8 +213,10 @@ public class GifticonController implements GifticonControllerDocs {
 
     @Override
     @PostMapping("/log/{logId}/cancel")
-    public ApiResponse<Void> cancelUseGifticon(@PathVariable Long logId, @RequestBody GifticonCancelRequest request, @AuthUser Long userId) {
-        gifticonService.cancelUseGifticon(logId, userId, request.isProduct()); // request.isProduct()가 true 라면 logId가 아닌 gifticonId임.
+    public ApiResponse<Void> cancelUseGifticon(@PathVariable Long logId, @RequestBody GifticonCancelRequest request,
+            @AuthUser Long userId) {
+        gifticonService.cancelUseGifticon(logId, userId, request.isProduct()); // request.isProduct()가 true 라면 logId가 아닌
+                                                                               // gifticonId임.
 
         return ApiResponse.success("사용 이력이 취소 되었습니다.");
     }
@@ -262,5 +284,34 @@ public class GifticonController implements GifticonControllerDocs {
     @GetMapping("/batch")
     public ApiResponse<List<GifticonResponseDto>> getGifticonsForPayment(@RequestParam("ids") List<Long> gifticonIds) {
         return ApiResponse.success(gifticonService.getGifticonsByIds(gifticonIds));
+    }
+
+    /**
+     * 기프티콘 상태 변경 (내부 서버 호출용)
+     * Payment 서버에서 판매 등록/취소 시 호출하여 상태를 동기화합니다.
+     * 보안을 위해 InternalApiInterceptor를 통해 인증키를 검증합니다.
+     */
+    @Hidden
+    @PutMapping("/{gifticonId}/status")
+    public ApiResponse<Void> updateGifticonStatus(
+            @PathVariable Long gifticonId,
+            @RequestParam GifticonStatus status) {
+        gifticonService.updateGifticonStatus(gifticonId, status);
+        return ApiResponse.success("기프티콘 상태가 변경되었습니다.");
+    }
+
+    /**
+     * 기프티콘 소유권 이전 (내부 서버 호출용)
+     * Payment 서버에서 구매 완료 시 호출하여 소유권을 구매자에게 이전합니다.
+     * Body에 새로운 소유자의 ID(newUserId)를 포함해야 합니다.
+     * 보안을 위해 InternalApiInterceptor를 통해 인증키를 검증합니다.
+     */
+    @Hidden
+    @PutMapping("/{gifticonId}/transfer")
+    public ApiResponse<Void> transferGifticonOwnership(
+            @PathVariable Long gifticonId,
+            @RequestBody TransferOwnershipRequestDto request) {
+        gifticonService.transferGifticonOwnership(gifticonId, request.getNewUserId());
+        return ApiResponse.success("기프티콘 소유권이 이전되었습니다.");
     }
 }
