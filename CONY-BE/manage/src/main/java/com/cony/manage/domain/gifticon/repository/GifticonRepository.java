@@ -32,6 +32,11 @@ public interface GifticonRepository extends JpaRepository<Gifticon, Long>, JpaSp
         List<BrandProjection> findDistinctBrandsByUserId(@Param("userId") Long userId,
                         @Param("excludeStatus") GifticonStatus excludeStatus);
 
+        // 사용자가 보유 중인(특정 상태들의) 기프티콘의 브랜드만 조회 (삭제되지 않은 것만)
+        @Query("SELECT DISTINCT g.brand.id FROM Gifticon g WHERE g.user.id = :userId AND g.status IN :statuses AND g.isDeleted = false")
+        List<Integer> findDistinctBrandsByUserIdAndStatusIn(@Param("userId") Long userId,
+                        @Param("statuses") Collection<GifticonStatus> statuses);
+
         /**
          * 자동판매 대상 기프티콘 조회 (알림 불필요 - 사용자가 직접 설정)
          * - 판매 예정일이 설정되어 있고 (scheduledSaleDate IS NOT NULL)

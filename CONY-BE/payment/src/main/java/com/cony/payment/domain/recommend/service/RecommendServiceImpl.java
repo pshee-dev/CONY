@@ -201,6 +201,7 @@ public class RecommendServiceImpl implements RecommendService {
                                     ? (int) java.time.temporal.ChronoUnit.DAYS.between(java.time.LocalDate.now(),
                                             sale.getExpiryDate())
                                     : null)
+                            .expiryDate(sale.getExpiryDate())
                             .originalPrice(sale.getOriginalPrice())
                             .discountRate(sale.getDiscountRate())
                             .salePrice(sale.getSalePrice())
