@@ -10,7 +10,7 @@ import { StatusBar, StyleSheet, useColorScheme, ActivityIndicator, View, Platfor
 import {
   SafeAreaProvider,
 } from 'react-native-safe-area-context';
-import { NavigationContainer } from '@react-navigation/native';
+import { NavigationContainer, createNavigationContainerRef } from '@react-navigation/native';
 import { createStackNavigator } from '@react-navigation/stack';
 import AsyncStorage from '@react-native-async-storage/async-storage';
 import Geolocation from '@react-native-community/geolocation';
@@ -30,8 +30,11 @@ import MySalesPage from './src/page/sale/MySalesPage';
 import { COLORS } from './src/constants/colors';
 import { initializeFCM, setupFCMTokenRefresh, setupForegroundMessageHandler } from './src/services/fcmService';
 import notifee, { AndroidImportance } from '@notifee/react-native';
+import { Linking } from 'react-native';
+import { InAppBrowser } from 'react-native-inappbrowser-reborn';
 
 const Stack = createStackNavigator();
+export const navigationRef = createNavigationContainerRef();
 
 function App() {
   const isDarkMode = useColorScheme() === 'dark';
@@ -186,9 +189,114 @@ function App() {
       }
     };
 
-    checkAuth();
-    initFCM();
-  }, []);
+    const handleOAuthDeepLink = async (url: string) => {
+      try {
+        console.log('[App] OAuth Deep Link 처리 시작:', url);
+
+        // conyapp://oauth/callback?accessToken=xxx&refreshToken=yyy 파싱
+        if (!url.includes('conyapp://oauth/callback')) {
+          console.log('[App] OAuth 콜백 URL이 아님');
+          return;
+        }
+
+        const queryString = url.split('?')[1];
+        if (!queryString) {
+          console.log('[App] 쿼리 파라미터 없음');
+          return;
+        }
+
+        // URLSearchParams 대신 수동 파싱
+        const params: { [key: string]: string } = {};
+        queryString.split('&').forEach(param => {
+          const [key, value] = param.split('=');
+          if (key && value) {
+            params[key] = value;
+          }
+        });
+
+        const accessToken = params['accessToken'];
+        const refreshToken = params['refreshToken'];
+
+        if (accessToken && refreshToken) {
+          // URL 디코딩 (백엔드에서 인코딩했으므로)
+          const decodedAccessToken = decodeURIComponent(accessToken);
+          const decodedRefreshToken = decodeURIComponent(refreshToken);
+
+          console.log('[App] 토큰 받음 - Access Token:', decodedAccessToken.substring(0, 20) + '...');
+
+          // AsyncStorage에 저장
+          await AsyncStorage.multiSet([
+            ['accessToken', decodedAccessToken],
+            ['refreshToken', decodedRefreshToken],
+          ]);
+
+          console.log('[App] 토큰 저장 완료');
+
+          // InAppBrowser 닫기
+          if (await InAppBrowser.isAvailable()) {
+            InAppBrowser.close();
+          }
+
+          // 메인 페이지로 이동
+          if (navigationRef.isReady()) {
+            (navigationRef as any).reset({
+              index: 0,
+              routes: [{ name: 'MainPage' }],
+            });
+          }
+
+          Alert.alert('로그인 성공', '구글 로그인이 완료되었습니다.');
+        } else {
+          console.log('[App] 토큰이 URL에 없음');
+          Alert.alert('오류', '로그인 정보를 받을 수 없습니다.');
+        }
+      } catch (error) {
+        console.error('[App] OAuth Deep Link 처리 오류:', error);
+        Alert.alert('오류', '로그인 처리 중 오류가 발생했습니다.');
+      }
+  };
+
+    // Deep Link 처리
+    const handleDeepLink = async (event: { url: string }) => {
+      const { url } = event;
+      console.log('[App] 포착된 딥링크 URL:', url);
+      
+      // OAuth 콜백 처리
+      if (url.includes('conyapp://oauth/callback')) {
+        await handleOAuthDeepLink(url);
+        return;
+      }
+      
+      // conyapp://oauth 주소인지 확인 (AndroidManifest.xml 설정과 일치해야 함)
+      if (url.startsWith('conyapp://oauth')) {
+        try {
+          // 1. 브라우저가 열려 있다면 닫기 (깔끔한 UX)
+          if (await InAppBrowser.isAvailable()) {
+            InAppBrowser.close();
+          }
+
+          // 2. 콜백 페이지로 이동하며 데이터 전달
+          // 딥링크에 포함된 전체 URL을 OAuthCallback 페이지로 넘김
+          console.log('[App] OAuth 인증 성공, 콜백 처리 시작');
+        } catch (error) {
+          console.error('[App] 딥링크 처리 중 오류:', error);
+        }
+      }
+    };
+
+  const subscription = Linking.addEventListener('url', handleDeepLink);
+
+  Linking.getInitialURL().then((url) => {
+    if (url) handleDeepLink({ url });
+  });
+  
+  checkAuth();
+  initFCM();
+
+  return () => {
+    subscription.remove();
+  }
+}, []);
 
   if (isLoading) {
     return (
@@ -202,7 +310,7 @@ function App() {
 
   return (
     <SafeAreaProvider>
-      <NavigationContainer>
+      <NavigationContainer ref={navigationRef}>
         <StatusBar barStyle={isDarkMode ? 'light-content' : 'dark-content'} />
         <Stack.Navigator
           initialRouteName={initialRoute}

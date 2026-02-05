@@ -17,9 +17,25 @@ const OAuthCallback = () => {
       try {
         // URL 파라미터에서 토큰 추출 (웹뷰에서 리다이렉트된 경우)
         const params = (route.params as any) || {};
-        const accessToken = params.accessToken || (route.params as any)?.accessToken;
-        const refreshToken = params.refreshToken || (route.params as any)?.refreshToken;
+        let accessToken: string | null = params.accessToken || null;
+        let refreshToken: string | null = params.refreshToken || null;
 
+        // CCT/딥링크로 들어온 경우 URL에서 토큰 추출
+        if (params.url) {
+          console.log('[OAuthCallback] 딥링크 URL 감지:', params.url);
+          const url = params.url;
+
+          const queryString = url.split('?')[1];
+          if (queryString) {
+            const pairs = queryString.split('&');
+            pairs.forEach((pair: string) => {
+              const [key, value] = pair.split('=');
+              if (key === 'accessToken') accessToken = decodeURIComponent(value);
+              if (key === 'refreshToken') refreshToken = decodeURIComponent(value);
+            });
+          }
+        }
+        
         if (accessToken) {
           // 토큰 저장
           await AsyncStorage.setItem('accessToken', accessToken);
