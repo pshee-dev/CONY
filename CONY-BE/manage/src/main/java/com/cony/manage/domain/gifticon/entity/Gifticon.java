@@ -81,6 +81,15 @@ public class Gifticon {
     }
 
     /**
+     * 비즈니스 로직: 기프티콘이 속한 방 변경
+     * 
+     * @param room 변경할 방
+     */
+    public void updateRoom(Room room) {
+        this.room = room;
+    }
+
+    /**
      * 비지니스 로직(삭제)
      */
     public void delete() {

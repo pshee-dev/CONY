@@ -34,4 +34,7 @@ public class GifticonUpdateRequestDto {
 
     @Schema(description = "판매 예정 금액 (자동판매 시)", example = "4000")
     private Integer plannedSalePrice;
+
+    @Schema(description = "변경할 방 ID (null이면 변경 안함)", example = "1")
+    private Long roomId;
 }
