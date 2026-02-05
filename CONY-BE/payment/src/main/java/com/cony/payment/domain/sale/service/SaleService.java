@@ -69,8 +69,8 @@ public class SaleService {
             throw new CustomException(ErrorCode.USER_NOT_FOUND);
         }
 
-        // 이미 판매 등록된 기프티콘인지 확인 (중복 방지)
-        if (saleRepository.existsByGifticonId(request.getGifticonId())) {
+        // 이미 판매 등록된 기프티콘인지 확인 (중복 방지 - 판매완료 제외)
+        if (saleRepository.existsByGifticonIdAndStatusNot(request.getGifticonId(), SaleStatus.SOLD_OUT)) {
             throw new CustomException(ErrorCode.DUPLICATE_SALE);
         }
 
@@ -621,7 +621,7 @@ public class SaleService {
         // 현재 사용자의 기프티콘만 필터링 + 이미 Sale이 등록된 건 제외
         return suggestions.stream()
                 .filter(s -> s.getUserId().equals(userId))
-                .filter(s -> !saleRepository.existsByGifticonId(s.getGifticonId()))
+                .filter(s -> !saleRepository.existsByGifticonIdAndStatusNot(s.getGifticonId(), SaleStatus.SOLD_OUT))
                 .map(s -> {
                     Integer salePrice = s.getPlannedSalePrice() != null ? s.getPlannedSalePrice()
                             : calculateDefaultSalePrice(s.getOriginalPrice());
@@ -666,8 +666,8 @@ public class SaleService {
      */
     @Transactional
     public Long approveSuggestion(Long userId, Long gifticonId, Integer salePrice) {
-        // 이미 판매 등록된 기프티콘인지 확인
-        if (saleRepository.existsByGifticonId(gifticonId)) {
+        // 이미 판매 등록된 기프티콘인지 확인 (판매완료 제외)
+        if (saleRepository.existsByGifticonIdAndStatusNot(gifticonId, SaleStatus.SOLD_OUT)) {
             throw new CustomException(ErrorCode.DUPLICATE_SALE);
         }
 

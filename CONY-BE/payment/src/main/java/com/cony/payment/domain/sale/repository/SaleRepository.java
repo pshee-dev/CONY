@@ -57,9 +57,10 @@ public interface SaleRepository extends JpaRepository<Sale, Long>, JpaSpecificat
        long countBySellerIdAndStatus(Long sellerId, SaleStatus status);
 
        /**
-        * 기프티콘 ID로 판매글 존재 여부 확인 (중복 등록 방지)
+        * 기프티콘 ID로 활성 판매글 존재 여부 확인 (중복 등록 방지)
+        * - SOLD_OUT 상태는 제외하여 재판매 허용
         */
-       boolean existsByGifticonId(Long gifticonId);
+       boolean existsByGifticonIdAndStatusNot(Long gifticonId, SaleStatus status);
 
        /**
         * 기프티콘 ID로 판매글 조회
