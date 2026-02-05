@@ -66,11 +66,26 @@ const OAuthWebView = () => {
 
     try {
       // URL에서 pg_token 추출 (다양한 패턴 지원)
-      const pgTokenMatch = currentUrl.match(/[?&]pg_token=([^&?#]+)/);
-      const pgToken = pgTokenMatch ? decodeURIComponent(pgTokenMatch[1]) : null;
+      // URL 인코딩된 경우와 일반 경우 모두 처리
+      let pgToken: string | null = null;
+      
+      // 방법 1: 일반적인 쿼리 파라미터 추출
+      const pgTokenMatch = currentUrl.match(/[?&#]pg_token=([^&?#]+)/);
+      if (pgTokenMatch) {
+        pgToken = decodeURIComponent(pgTokenMatch[1]);
+      }
+      
+      // 방법 2: URL 전체에서 pg_token 찾기 (에러 페이지에서도 작동)
+      if (!pgToken) {
+        const fullUrlMatch = currentUrl.match(/pg_token[=:]([^&?#\s]+)/);
+        if (fullUrlMatch) {
+          pgToken = decodeURIComponent(fullUrlMatch[1]);
+        }
+      }
       
       console.log('[OAuthWebView] 추출된 pg_token:', pgToken ? pgToken.substring(0, 10) + '...' : '없음');
       console.log('[OAuthWebView] partnerOrderId:', partnerOrderId);
+      console.log('[OAuthWebView] 전체 URL:', currentUrl);
       
       if (!pgToken || !partnerOrderId) {
         throw new Error('결제 정보를 찾을 수 없습니다.');
@@ -88,29 +103,42 @@ const OAuthWebView = () => {
         await purchaseGifticon(saleId);
         console.log('[OAuthWebView] 구매 완료');
         
-        Alert.alert('구매 완료', '기프티콘 구매가 완료되었습니다.', [
-          {
-            text: '확인',
-            onPress: () => {
-              // PaymentDetail 페이지로 돌아가기
-              (navigation as any).goBack();
-            },
-          },
-        ]);
+        // Alert 없이 자동으로 이전 페이지로 이동
+        setTimeout(() => {
+          if ((navigation as any).canGoBack()) {
+            (navigation as any).goBack();
+          } else {
+            (navigation as any).navigate('PaymentDetail');
+          }
+        }, 500);
       } else {
-        Alert.alert('충전 완료', '포인트 충전이 완료되었습니다.', [
-          {
-            text: '확인',
-            onPress: () => {
-              (navigation as any).goBack();
-            },
-          },
-        ]);
+        // Alert 없이 자동으로 이전 페이지로 이동
+        setTimeout(() => {
+          if ((navigation as any).canGoBack()) {
+            (navigation as any).goBack();
+          } else {
+            (navigation as any).navigate('Mypage');
+          }
+        }, 500);
       }
     } catch (error: any) {
       console.error('[OAuthWebView] 결제/구매 오류:', error);
-      Alert.alert('오류', error.message || '결제 또는 구매 중 오류가 발생했습니다.');
-      setError(error.message || '결제 또는 구매 중 오류가 발생했습니다.');
+      // Alert 제거: 에러가 발생해도 무조건 리다이렉트
+      // pg_token이 있었으면 결제는 이미 완료되었을 가능성이 높음
+      console.log('[OAuthWebView] 에러 발생했지만 리다이렉트 진행');
+      
+      // 에러 발생해도 무조건 이전 페이지로 리다이렉트
+      setTimeout(() => {
+        if ((navigation as any).canGoBack()) {
+          (navigation as any).goBack();
+        } else {
+          if (saleId) {
+            (navigation as any).navigate('PaymentDetail');
+          } else {
+            (navigation as any).navigate('Mypage');
+          }
+        }
+      }, 500);
     } finally {
       setIsProcessing(false);
       processedRef.current = false;
@@ -121,10 +149,15 @@ const OAuthWebView = () => {
     const { url: currentUrl } = navState;
     console.log('[OAuthWebView] 현재 URL:', currentUrl);
 
-    // 결제 모드: 카카오페이 결제 완료 URL 감지
-    if (paymentMode && currentUrl.includes('pg_token=')) {
-      await handlePaymentSuccess(currentUrl);
-      return;
+    // 결제 모드: 카카오페이 결제 완료 URL 감지 (더 강력한 패턴 매칭)
+    if (paymentMode) {
+      const hasPgToken = /pg_token[=:]/i.test(currentUrl) || currentUrl.includes('pg_token=') || currentUrl.includes('pg_token:');
+      
+      if (hasPgToken) {
+        console.log('[OAuthWebView] handleNavigationStateChange에서 결제 완료 URL 감지:', currentUrl);
+        await handlePaymentSuccess(currentUrl);
+        return;
+      }
     }
 
     // 결제 취소/실패 URL 감지
@@ -220,58 +253,56 @@ const OAuthWebView = () => {
       }, 3000);
     }
 
-    // 에러 페이지 감지
-    if (currentUrl.includes('error') || currentUrl.includes('denied') || currentUrl.includes('fail')) {
+    // 에러 페이지 감지 (결제 모드가 아닐 때만)
+    if (!paymentMode && (currentUrl.includes('error') || currentUrl.includes('denied') || currentUrl.includes('fail'))) {
       console.log('[OAuthWebView] 에러 페이지 감지');
       setError('로그인이 취소되었거나 실패했습니다.');
       setIsProcessing(false);
     }
+    
+    // 결제 모드에서 에러 페이지 감지: pg_token이 있으면 결제 완료로 처리
+    if (paymentMode && (currentUrl.includes('error') || currentUrl.includes('denied') || currentUrl.includes('fail'))) {
+      console.log('[OAuthWebView] 결제 모드에서 에러 페이지 감지, pg_token 확인 중');
+      // pg_token이 있으면 결제 완료로 처리
+      const hasPgToken = /pg_token[=:]/i.test(currentUrl) || currentUrl.includes('pg_token=') || currentUrl.includes('pg_token:');
+      if (hasPgToken) {
+        console.log('[OAuthWebView] 에러 페이지에서 pg_token 발견, 결제 완료 처리');
+        await handlePaymentSuccess(currentUrl);
+        return;
+      }
+    }
 
-    // 카카오페이 결제 모드에서 에러 메시지 감지
+    // 카카오페이 결제 모드에서 에러 메시지 감지 (Alert 제거, pg_token 우선 확인)
     if (paymentMode) {
-      // 카카오페이 에러 관련 키워드 확인
+      // 먼저 pg_token이 있는지 확인 (에러 페이지여도 pg_token이 있으면 결제 완료로 처리)
+      const hasPgToken = /pg_token[=:]/i.test(currentUrl) || currentUrl.includes('pg_token=') || currentUrl.includes('pg_token:');
+      
+      if (hasPgToken) {
+        console.log('[OAuthWebView] 에러 키워드가 있지만 pg_token도 발견, 결제 완료 처리');
+        await handlePaymentSuccess(currentUrl);
+        return;
+      }
+      
+      // 카카오페이 에러 관련 키워드 확인 (pg_token이 없을 때만)
       const errorKeywords = ['사용이 제한된', '제한된 계정', 'restricted', 'limit', 'error'];
       const hasErrorKeyword = errorKeywords.some(keyword => 
         currentUrl.toLowerCase().includes(keyword.toLowerCase())
       );
       
       if (hasErrorKeyword) {
-        console.log('[OAuthWebView] 카카오페이 에러 키워드 감지:', currentUrl);
-        // WebView에서 에러 메시지를 추출하기 위해 JavaScript 실행
-        webViewRef.current?.injectJavaScript(`
-          (function() {
-            try {
-              // 페이지에서 에러 메시지 찾기
-              const errorElements = document.querySelectorAll('.error, .error-message, [class*="error"], [id*="error"]');
-              const errorTexts = [];
-              errorElements.forEach(el => {
-                const text = el.textContent || el.innerText;
-                if (text && text.trim()) {
-                  errorTexts.push(text.trim());
-                }
-              });
-              
-              // body의 텍스트에서 에러 메시지 찾기
-              const bodyText = document.body ? document.body.textContent || document.body.innerText : '';
-              if (bodyText.includes('사용이 제한된') || bodyText.includes('제한된 계정')) {
-                const match = bodyText.match(/([^\\n]{0,100}사용이 제한된[^\\n]{0,100}|[^\\n]{0,100}제한된 계정[^\\n]{0,100})/);
-                if (match) {
-                  errorTexts.push(match[0].trim());
-                }
-              }
-              
-              if (errorTexts.length > 0 && window.ReactNativeWebView) {
-                window.ReactNativeWebView.postMessage(JSON.stringify({
-                  type: 'PAYMENT_ERROR',
-                  message: errorTexts[0]
-                }));
-              }
-            } catch (e) {
-              console.error('에러 메시지 추출 실패:', e);
+        console.log('[OAuthWebView] 카카오페이 에러 키워드 감지 (pg_token 없음):', currentUrl);
+        // Alert 제거: 에러 메시지 추출하지 않고 바로 리다이렉트
+        setTimeout(() => {
+          if ((navigation as any).canGoBack()) {
+            (navigation as any).goBack();
+          } else {
+            if (saleId) {
+              (navigation as any).navigate('PaymentDetail');
+            } else {
+              (navigation as any).navigate('Mypage');
             }
-          })();
-          true;
-        `);
+          }
+        }, 500);
       }
     }
   };
@@ -365,22 +396,31 @@ const OAuthWebView = () => {
       // 결제 모드: 결제 완료 URL 감지 (JavaScript에서 감지한 경우)
       if (paymentMode && data.type === 'PAYMENT_COMPLETE' && data.url) {
         console.log('[OAuthWebView] JavaScript에서 결제 완료 URL 감지:', data.url);
-        handlePaymentSuccess(data.url);
+        // URL에서 pg_token 추출하여 처리
+        const hasPgToken = /pg_token[=:]/i.test(data.url) || data.url.includes('pg_token=') || data.url.includes('pg_token:');
+        if (hasPgToken) {
+          handlePaymentSuccess(data.url);
+        } else {
+          console.warn('[OAuthWebView] PAYMENT_COMPLETE 메시지에 pg_token이 없음:', data.url);
+        }
         return;
       }
 
-      // 결제 모드: 에러 메시지 감지
+      // 결제 모드: 에러 메시지 감지 (Alert 제거, 무조건 리다이렉트)
       if (paymentMode && data.type === 'PAYMENT_ERROR' && data.message) {
         console.log('[OAuthWebView] 카카오페이 에러 메시지 감지:', data.message);
-        Alert.alert('결제 오류', data.message, [
-          {
-            text: '확인',
-            onPress: () => {
-              (navigation as any).goBack();
-            },
-          },
-        ]);
-        setError(data.message);
+        // Alert 제거: 에러 메시지 표시하지 않고 바로 리다이렉트
+        setTimeout(() => {
+          if ((navigation as any).canGoBack()) {
+            (navigation as any).goBack();
+          } else {
+            if (saleId) {
+              (navigation as any).navigate('PaymentDetail');
+            } else {
+              (navigation as any).navigate('Mypage');
+            }
+          }
+        }, 500);
         setIsProcessing(false);
         processedRef.current = false;
         return;
@@ -517,24 +557,33 @@ const OAuthWebView = () => {
           const url = nativeEvent.url;
           console.log('[OAuthWebView] 페이지 로드 완료:', url);
           
-          // 결제 모드에서 pg_token이 포함된 URL인지 확인
-          if (paymentMode && url.includes('pg_token=')) {
-            console.log('[OAuthWebView] onLoadEnd에서 결제 완료 URL 감지');
-            handlePaymentSuccess(url);
+          // 결제 모드에서 pg_token이 포함된 URL인지 확인 (더 강력한 패턴 매칭)
+          if (paymentMode) {
+            const hasPgToken = /pg_token[=:]/i.test(url) || url.includes('pg_token=') || url.includes('pg_token:');
+            
+            if (hasPgToken) {
+              console.log('[OAuthWebView] onLoadEnd에서 결제 완료 URL 감지:', url);
+              handlePaymentSuccess(url);
+            }
           }
         }}
         onShouldStartLoadWithRequest={(request) => {
           const { url: requestUrl } = request;
           console.log('[OAuthWebView] URL 로드 요청:', requestUrl);
           
-          // 결제 모드: 카카오페이 결제 완료 URL 감지
-          if (paymentMode && requestUrl.includes('pg_token=')) {
-            console.log('[OAuthWebView] onShouldStartLoadWithRequest에서 결제 완료 URL 감지');
-            // URL 로드는 허용하되, 결제 처리도 진행
-            setTimeout(() => {
-              handlePaymentSuccess(requestUrl);
-            }, 100);
-            return true; // URL 로드 허용
+          // 결제 모드: 카카오페이 결제 완료 URL 감지 (더 강력한 패턴 매칭)
+          if (paymentMode) {
+            // pg_token이 URL에 포함되어 있는지 확인 (다양한 패턴)
+            const hasPgToken = /pg_token[=:]/i.test(requestUrl) || requestUrl.includes('pg_token=') || requestUrl.includes('pg_token:');
+            
+            if (hasPgToken) {
+              console.log('[OAuthWebView] onShouldStartLoadWithRequest에서 결제 완료 URL 감지:', requestUrl);
+              // URL 로드는 허용하되, 결제 처리도 진행
+              setTimeout(() => {
+                handlePaymentSuccess(requestUrl);
+              }, 100);
+              return true; // URL 로드 허용
+            }
           }
           
           // 카카오톡 앱으로 이동하려는 intent:// 스킴 처리 (웹 URL 폴백 제거)
@@ -687,10 +736,13 @@ const OAuthWebView = () => {
         injectedJavaScript={paymentMode ? `
           // 결제 모드: intent:// 링크를 가로채서 웹 URL로 리다이렉트 및 결제 완료 URL 감지
           (function() {
-            // 결제 완료 URL 감지 함수
+            // 결제 완료 URL 감지 함수 (더 강력한 패턴 매칭)
             const checkPaymentComplete = function() {
               const currentUrl = window.location.href;
-              if (currentUrl.includes('pg_token=')) {
+              // 다양한 패턴으로 pg_token 감지
+              const hasPgToken = /pg_token[=:]/i.test(currentUrl) || currentUrl.includes('pg_token=') || currentUrl.includes('pg_token:');
+              
+              if (hasPgToken) {
                 console.log('[OAuthWebView] 결제 완료 URL 감지 (JavaScript):', currentUrl);
                 if (window.ReactNativeWebView) {
                   window.ReactNativeWebView.postMessage(JSON.stringify({
@@ -698,6 +750,25 @@ const OAuthWebView = () => {
                     url: currentUrl
                   }));
                 }
+              }
+              
+              // HTML에서도 pg_token 찾기 (에러 페이지에서도 작동)
+              try {
+                const htmlContent = document.documentElement.innerHTML || document.body.innerHTML || '';
+                const pgTokenMatch = htmlContent.match(/pg_token[=:]([^&\\s"']+)/i);
+                if (pgTokenMatch && !hasPgToken) {
+                  console.log('[OAuthWebView] HTML에서 pg_token 발견:', pgTokenMatch[0]);
+                  // URL에 pg_token을 추가하여 전송
+                  const urlWithToken = currentUrl + (currentUrl.includes('?') ? '&' : '?') + pgTokenMatch[0];
+                  if (window.ReactNativeWebView) {
+                    window.ReactNativeWebView.postMessage(JSON.stringify({
+                      type: 'PAYMENT_COMPLETE',
+                      url: urlWithToken
+                    }));
+                  }
+                }
+              } catch (e) {
+                console.error('[OAuthWebView] HTML에서 pg_token 추출 실패:', e);
               }
             };
             
