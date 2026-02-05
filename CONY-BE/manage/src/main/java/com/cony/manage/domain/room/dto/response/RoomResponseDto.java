@@ -26,13 +26,17 @@ public class RoomResponseDto {
     @Schema(description = "썸네일 URL 목록 (최대 4개)")
     private List<String> thumbnailUrls;
 
-    public static RoomResponseDto of(Room room, int memberCount, List<String> thumbnailUrls) {
+    @Schema(description = "방장 여부", example = "true")
+    private boolean isOwner;
+
+    public static RoomResponseDto of(Room room, int memberCount, List<String> thumbnailUrls, boolean isOwner) {
         return RoomResponseDto.builder()
                 .roomId(room.getId())
                 .name(room.getName())
                 .roomCode(room.getRoomCode())
                 .memberCount(memberCount)
                 .thumbnailUrls(thumbnailUrls)
+                .isOwner(isOwner)
                 .build();
     }
 }
