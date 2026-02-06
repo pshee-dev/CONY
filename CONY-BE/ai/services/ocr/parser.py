@@ -1,27 +1,140 @@
-import json
+﻿import json
 from typing import Any
 import requests
+import logging
 from config import get_settings
 from schemas.ocr import OCRFields, OCRIntField, OCRTextField
 
-GMS_API_URL = "https://gms.ssafy.io/gmsapi/api.openai.com/v1/chat/completions"
+GMS_API_URL = "https://gms.ssafy.io/gmsapi/generativelanguage.googleapis.com/v1beta/models"
+logger = logging.getLogger(__name__)
 
 
-# PaddleOCR 결과(raw_results)를 LLM 입력용 단순 리스트로 평탄화
-def _flatten_results(raw_results: list[Any]) -> list[dict[str, Any]]:
+# PaddleOCR 결과(raw_results)를 라인 기반으로 재구성
+def _build_line_items(raw_results: list[Any]) -> list[dict[str, Any]]:
     if not raw_results or not raw_results[0]:
         return []
 
-    items: list[dict[str, Any]] = []
+    # 튜플 구성: (y_center, x_center, height, text, prob)
+    tokens: list[tuple[float, float, float, str, float]] = []
+
+    # bbox 예시: [[x1,y1], [x2,y2], [x3,y3], [x4,y4]]
     for bbox, (text, prob) in raw_results[0]:
-        items.append(
+        if not bbox:
+            continue
+        xs = [p[0] for p in bbox]
+        ys = [p[1] for p in bbox]
+        x_min, x_max = min(xs), max(xs)
+        y_min, y_max = min(ys), max(ys)
+        x_center = (x_min + x_max) / 2.0
+        y_center = (y_min + y_max) / 2.0
+        height = max(1.0, y_max - y_min)
+        tokens.append((y_center, x_center, height, str(text), float(prob)))
+
+    if not tokens:
+        return []
+
+    # OCR 결과를 위에서 아래로(t[0]), 왼쪽에서 오른쪽으로(t[1]) 정렬
+    tokens.sort(key=lambda t: (t[0], t[1]))
+
+    # 줄 그룹(한 줄을 구성하는 토큰 리스트) 생성
+    lines: list[list[tuple[float, float, float, str, float]]] = []
+    for token in tokens:
+        y_center, x_center, height, text, prob = token
+        if not lines:
+            lines.append([token])
+            continue
+        last_line = lines[-1]
+        line_y = sum(t[0] for t in last_line) / len(last_line)
+        line_h = max(t[2] for t in last_line)
+        # 같은 줄로 판단할 오차 허용값(threshold)
+        threshold = max(10.0, line_h * 0.6) # 최소 10px, 줄 높이의 60%
+        if abs(y_center - line_y) <= threshold:
+            last_line.append(token)
+        else:
+            lines.append([token])
+
+    # 같은 줄 토큰을 최종 문장 문자열로 병합
+    line_items: list[dict[str, Any]] = []
+    for line in lines:
+        line.sort(key=lambda t: t[1])
+        text = " ".join(t[3] for t in line if t[3].strip())
+        if not text:
+            continue
+        avg_conf = sum(t[4] for t in line) / len(line)
+        line_items.append({"text": text, "confidence": round(float(avg_conf), 3)})
+
+    logger.debug("[ocr-parser] 재구성 성공: sample_tokens=%s", line_items)
+    return line_items
+
+
+# 너무 긴 문자열 로그 방지
+def _truncate(value: str, max_len: int = 1000) -> str:
+    if len(value) <= max_len:
+        return value
+    return value[:max_len] + "...(truncated)"
+
+
+# 코드블록(``` / ```json) 감싼 응답 제거
+def _strip_code_fences(value: str) -> str:
+    if not value:
+        return value
+    text = value.strip()
+    if not text.startswith("```"):
+        return text
+
+    lines = text.splitlines()
+    if not lines:
+        return text
+
+    # 첫 줄이 ``` 또는 ```json 같은 형태면 제거
+    if lines[0].lstrip().startswith("```"):
+        lines = lines[1:]
+
+    # 마지막 줄이 ``` 이면 제거
+    if lines and lines[-1].rstrip().endswith("```"):
+        lines = lines[:-1]
+
+    return "\n".join(lines).strip()
+
+
+# Gemini generateContent 입력용 프롬프트 구성
+def _build_prompt(system_msg: str, developer_msg: str, user_msg: str) -> str:
+    return (
+        "System:\n"
+        f"{system_msg}\n\n"
+        "Developer:\n"
+        f"{developer_msg.strip()}\n\n"
+        "User:\n"
+        f"{user_msg}"
+    )
+
+
+# Gemini generateContent 호출
+def _call_gemini_generate_content(model: str, api_key: str, prompt: str) -> str:
+    url = f"{GMS_API_URL}/{model}:generateContent"
+    headers = {
+        "x-goog-api-key": api_key,
+        "Content-Type": "application/json",
+    }
+    payload = {
+        "contents": [
             {
-                "text": text,
-                "confidence": round(float(prob), 3),
-                # "bbox": bbox,
+                "role": "user",
+                "parts": [{"text": prompt}],
             }
-        )
-    return items
+        ]
+    }
+
+    resp = requests.post(url, json=payload, headers=headers, timeout=60)
+    logger.debug("[ocr-parser] LLM 응답 status=%s", resp.status_code)
+    resp.raise_for_status()
+
+    data = resp.json()
+    try:
+        return data["candidates"][0]["content"]["parts"][0]["text"]
+    except (KeyError, IndexError, TypeError) as exc:
+        logger.error("[ocr-parser] LLM 응답 파싱 실패: %s", _truncate(str(data)))
+        raise RuntimeError("LLM response parse error") from exc
 
 
 # 문자열 필드를 OCRFields 형식으로 변환
@@ -83,10 +196,16 @@ def extract_barcode_value(bar_results: Any | None) -> str | None:
 
 # OCR 결과를 LLM에 전달해 OCRFields로 파싱
 def parse_ocr_results(raw_results: list[Any], barcode_value: str | None = None) -> tuple[OCRFields | None, list[str]]:
-    items = _flatten_results(raw_results)
+    logger.debug(
+        "[ocr-parser] LLM 파싱 시작: raw_results_count=%s barcode_value=%s",
+        len(raw_results[0]) if raw_results or raw_results[0] else 0,
+        barcode_value,
+    )
+    
+    line_items = _build_line_items(raw_results)
 
     # OCR 결과가 유효한 값이 아닌 경우
-    if not items:
+    if not line_items:
         return None, ["brand_name", "product_name", "original_price", "expiry_date", "gifticon_type", "barcode_number"]
 
     settings = get_settings()
@@ -94,15 +213,17 @@ def parse_ocr_results(raw_results: list[Any], barcode_value: str | None = None) 
     # GMS API KEY
     GMS_API_KEY = settings.GMS_API_KEY
     if not GMS_API_KEY:
+        logger.error("[ocr-parser] missing GMS_API_KEY")
         raise RuntimeError("GMS_API_KEY 확인이 필요합니다.")
 
     # GMS Model
     model = settings.GMS_MODEL
-
+    
     # system prompt
     system_msg = (
         "Strict OCR→JSON parser. Output ONLY JSON. No extra text. "
-        "Use only OCR tokens; never guess. Unknown => value=null, confidence=0.0."
+        "Use only OCR tokens; never guess. Unknown => value=null, confidence=0.0. "
+        "Output must be raw JSON only, without markdown, code fences, or any extra text."
     )
 
     # developer prompt
@@ -115,8 +236,7 @@ def parse_ocr_results(raw_results: list[Any], barcode_value: str | None = None) 
       "product_name": {"value": string|null, "confidence": number},
       "original_price": {"value": integer|null, "confidence": number},
       "expiry_date": {"value": string|null, "confidence": number},
-      "gifticon_type": {"value": "PRODUCT"|"PREPAID", "confidence": number},
-      "barcode_number": {"value": string|null, "confidence": number}
+      "gifticon_type": {"value": "PRODUCT"|"PREPAID", "confidence": number}
     }
 
     Rules:
@@ -127,40 +247,38 @@ def parse_ocr_results(raw_results: list[Any], barcode_value: str | None = None) 
     - original_price: only if explicit price evidence exists (currency/commas).
     - gifticon_type: "PRODUCT" for product voucher, "PREPAID" for cash voucher, else null.
     - confidence: use token confidence; if value is null, confidence is 0.0.
+    - Do NOT wrap the response in ```json ... ``` or ``` ... ```.
     """
 
 
     # user prompt
     user_msg = (
         "OCR tokens:\n"
-        + json.dumps(items, ensure_ascii=False)
+        + json.dumps(line_items, ensure_ascii=False)
     )
 
-    payload = {
-        "model": model,
-        "messages": [
-            {"role": "system", "content": system_msg},
-            {"role": "developer", "content": developer_msg},
-            {"role": "user", "content": user_msg},
-        ]
-    }
+    prompt = _build_prompt(system_msg, developer_msg, user_msg)
+    logger.debug("[ocr-parser] LLM 요청 model=%s items=%s", model, len(line_items))
 
-    # GMS 프록시로 요청 전송
-    headers = {
-        "Authorization": f"Bearer {GMS_API_KEY}", 
-        "Content-Type": "application/json"
-    }
-
-    # LLM 요청
-    resp = requests.post(GMS_API_URL, json=payload, headers=headers, timeout=60)
-    resp.raise_for_status()
-
-    # LLM 응답에서 JSON 문자열 추출
-    content = resp.json()["choices"][0]["message"]["content"]
-    print(f"llm 파싱 내용:\n {content}")
+    # LLM 요청 (Gemini generateContent)
+    content = _call_gemini_generate_content(model, GMS_API_KEY, prompt)
+    logger.info("[ocr-parser] LLM 파싱 내용: content=%s", content)
 
     # JSON 파싱 후 OCRFields로 변환
-    parsed = json.loads(content)
+    try:
+        cleaned = _strip_code_fences(content)
+        if cleaned != content:
+            logger.debug("[ocr-parser] 코드블록 제거 후 JSON 파싱 시도")
+        parsed = json.loads(cleaned)
+        if isinstance(parsed, str):
+            parsed = json.loads(_strip_code_fences(parsed))
+        if not isinstance(parsed, dict):
+            logger.error("[ocr-parser] LLM 응답 타입이 dict가 아님: type=%s", type(parsed))
+            raise ValueError("LLM response is not a dict")
+    except Exception:
+        logger.exception("[ocr-parser] LLM 응답 JSON 파싱 실패: %s", _truncate(content))
+        raise
+
     if barcode_value:
         parsed["barcode_number"] = {"value": barcode_value, "confidence": 1.0}
     fields = _build_fields(parsed)

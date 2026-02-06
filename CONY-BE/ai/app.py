@@ -12,7 +12,11 @@ def create_app(testing: bool = False) -> FastAPI:
             format="%(asctime)s %(levelname)s %(name)s: %(message)s",
             force=True,
         )
-    app = FastAPI()
+    app = FastAPI(        
+        title="CONY AI API",
+        docs_url="/swagger-ui",
+        openapi_url="/openapi.json"
+    )
     app.include_router(ocr_router)
     app.include_router(embedding_router)
     app.include_router(recommend_router)
