@@ -2,6 +2,8 @@ package com.cony.payment.domain.report.service;
 
 import com.cony.payment.domain.report.dto.ReportRequestDto;
 import com.cony.payment.domain.report.entity.Report;
+import com.cony.payment.domain.report.enums.ReportCategory;
+import com.cony.payment.domain.report.enums.ReportSubCategory;
 import com.cony.payment.domain.report.repository.ReportRepository;
 import com.cony.payment.domain.sale.dto.SaleRequestDto;
 import com.cony.payment.domain.sale.service.SaleService;
@@ -18,6 +20,8 @@ import org.springframework.boot.test.context.SpringBootTest;
 import org.springframework.transaction.annotation.Transactional;
 
 import java.time.LocalDateTime;
+
+import java.util.UUID;
 
 import static org.assertj.core.api.Assertions.assertThat;
 import static org.assertj.core.api.Assertions.assertThatThrownBy;
@@ -46,7 +50,8 @@ class ReportServiceTest {
         // 여기서는 DTO 수정이 번거로우니, Service 로직 테스트를 위해 DTO 생성 방식을 적절히 처리해야 합니다.
         // ** 팁: ReportRequestDto에 @AllArgsConstructor를 붙이거나 아래처럼 리플렉션 사용 **
         setDtoField(request, "saleId", saleId);
-        setDtoField(request, "reason", "사기입니다");
+        setDtoField(request, "category", ReportCategory.OTHER_ISSUES);
+        setDtoField(request, "subCategory", ReportSubCategory.SUSPECTED_FRAUD);
 
         // when
         Long reportId = reportService.createReport(reporter.getId(), request);
@@ -73,14 +78,16 @@ class ReportServiceTest {
         // 1. 첫 번째 신고 및 승인 (1스택 적립)
         ReportRequestDto req1 = new ReportRequestDto();
         setDtoField(req1, "saleId", saleId);
-        setDtoField(req1, "reason", "가짜에요");
+        setDtoField(req1, "category", ReportCategory.UNUSABLE_COUPON);
+        setDtoField(req1, "subCategory", ReportSubCategory.ALREADY_USED);
         Long reportId1 = reportService.createReport(reporter1.getId(), req1);
         reportService.approveReport(reportId1);
 
         // 2. 두 번째 신고 및 승인 (다른 사람이 신고)
         ReportRequestDto req2 = new ReportRequestDto();
         setDtoField(req2, "saleId", saleId);
-        setDtoField(req2, "reason", "저도 당했어요");
+        setDtoField(req2, "category", ReportCategory.INCORRECT_INFO);
+        setDtoField(req2, "subCategory", ReportSubCategory.LESS_BALANCE);
         Long reportId2 = reportService.createReport(reporter2.getId(), req2);
 
         // when (두 번째 승인)
@@ -104,7 +111,9 @@ class ReportServiceTest {
 
         ReportRequestDto request = new ReportRequestDto();
         setDtoField(request, "saleId", saleId);
-        setDtoField(request, "reason", "중복신고테스트");
+        setDtoField(request, "category", ReportCategory.OTHER_ISSUES);
+        setDtoField(request, "subCategory", ReportSubCategory.CUSTOM);
+        setDtoField(request, "customReason", "중복신고테스트");
 
         // 1회 신고
         reportService.createReport(reporter.getId(), request);
@@ -118,8 +127,10 @@ class ReportServiceTest {
     // === 테스트용 헬퍼 메서드 ===
 
     private User createUser(String email, String name) {
+        // 테스트마다 고유한 이메일 생성
+        String uniqueEmail = UUID.randomUUID().toString().substring(0, 8) + "_" + email;
         User user = User.builder()
-                .email(email)
+                .email(uniqueEmail)
                 .name(name)
                 .oauthProvider(OAuthProvider.KAKAO)
                 .build();
