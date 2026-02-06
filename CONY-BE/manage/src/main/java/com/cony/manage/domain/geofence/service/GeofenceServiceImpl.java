@@ -93,8 +93,6 @@ public class GeofenceServiceImpl implements GeofenceService {
         // -> 너무 많은 매장을 줄여서 "최정예 리스트"로 만듦
         List<MapPoint> optimizedPoints = optimizePoints(validStores);
 
-        // [Cooldown Filtering] 제거됨 (위에서 브랜드 단위로 미리 처리함)
-
         // 5. 최종 응답 생성
         return buildResponse(request, optimizedPoints);
     }
@@ -361,11 +359,8 @@ public class GeofenceServiceImpl implements GeofenceService {
                 // 대표 매장명 외 N곳
                 String titleName = centerInfo.get("name") + " 외 " + (storeNames.size() - 1) + "곳";
                 fcmNotificationService.sendGeofenceNotification(userId, titleName, totalCount);
-
-                // 쿨다운 설정 (포함된 모든 브랜드에 대해 3시간)
-                for (Integer brandId : brandIds) {
-                    setCooldown(userId, brandId);
-                }
+                // 쿨다운 설정 (대표 매장의 브랜드에 대해서만 3시간)
+                setCooldown(userId, Integer.parseInt(centerInfo.get("brandId")));
             }
 
         } catch (NumberFormatException e) {

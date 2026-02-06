@@ -11,6 +11,9 @@ import org.mockito.junit.jupiter.MockitoExtension;
 import org.springframework.http.HttpMethod;
 import org.springframework.test.util.ReflectionTestUtils;
 import org.springframework.web.client.RestTemplate;
+import org.mockito.ArgumentCaptor;
+import org.springframework.http.HttpEntity;
+import static org.assertj.core.api.Assertions.assertThat;
 
 import static org.mockito.ArgumentMatchers.any;
 import static org.mockito.ArgumentMatchers.eq;
@@ -50,12 +53,16 @@ class ManageClientTest {
         manageClient.updateGifticonStatus(gifticonId, status);
 
         // then
+        ArgumentCaptor<HttpEntity> httpEntityCaptor = ArgumentCaptor.forClass(HttpEntity.class);
         verify(restTemplate).exchange(
                 eq(expectedUrl),
                 eq(HttpMethod.PUT),
-                any(), // HttpEntity (Header verification is harder with simple Mockito, can be done
-                       // with ArgumentCaptor if needed)
+                httpEntityCaptor.capture(),
                 eq(Void.class));
+
+        HttpEntity capturedEntity = httpEntityCaptor.getValue();
+        assertThat(capturedEntity.getHeaders().containsKey("X-Internal-Key")).isTrue();
+        assertThat(capturedEntity.getHeaders().getFirst("X-Internal-Key")).isEqualTo(API_KEY);
     }
 
     @Test
@@ -70,10 +77,15 @@ class ManageClientTest {
         manageClient.transferGifticonOwnership(gifticonId, newUserId);
 
         // then
+        ArgumentCaptor<HttpEntity> httpEntityCaptor = ArgumentCaptor.forClass(HttpEntity.class);
         verify(restTemplate).exchange(
                 eq(expectedUrl),
                 eq(HttpMethod.PUT),
-                any(), // HttpEntity
+                httpEntityCaptor.capture(),
                 eq(Void.class));
+
+        HttpEntity capturedEntity = httpEntityCaptor.getValue();
+        assertThat(capturedEntity.getHeaders().containsKey("X-Internal-Key")).isTrue();
+        assertThat(capturedEntity.getHeaders().getFirst("X-Internal-Key")).isEqualTo(API_KEY);
     }
 }
