@@ -119,4 +119,19 @@ public class User extends BaseTimeEntity {
     public void updateName(String name) {
         this.name = name;
     }
+
+    /**
+     * 유저 상태 동기화 (Payment 서버에서 호출)
+     */
+    public void updateStatus(UserStatus status, LocalDateTime suspensionEndAt) {
+        this.status = status;
+        this.suspensionEndAt = suspensionEndAt;
+    }
+
+    /**
+     * 신고 횟수 동기화 (Payment 서버에서 호출)
+     */
+    public void updateReportCount(int reportCount) {
+        this.reportCount = reportCount;
+    }
 }

@@ -4,6 +4,10 @@ import com.cony.payment.domain.sale.dto.SaleSearchCondition;
 import com.cony.payment.domain.sale.entity.Sale;
 import com.cony.payment.domain.sale.enums.SaleCategory;
 import com.cony.payment.domain.sale.enums.SaleStatus;
+import com.cony.payment.domain.user.entity.User;
+import com.cony.payment.domain.user.enums.UserStatus;
+import jakarta.persistence.criteria.Root;
+import jakarta.persistence.criteria.Subquery;
 import org.springframework.data.jpa.domain.Specification;
 
 import java.time.LocalDate;
@@ -21,6 +25,15 @@ public class SaleSpecification {
             // 기본 조건: 유효기간이 만료되지 않은 상품만 (expiryDate >= 오늘)
             spec = spec.and((root1, query1, builder1) ->
                 builder1.greaterThanOrEqualTo(root1.get("expiryDate"), LocalDate.now()));
+
+            // 정지/밴 유저의 판매글 제외
+            spec = spec.and((root1, query1, builder1) -> {
+                Subquery<Long> subquery = query1.subquery(Long.class);
+                Root<User> userRoot = subquery.from(User.class);
+                subquery.select(userRoot.get("id"))
+                        .where(builder1.notEqual(userRoot.get("status"), UserStatus.ACTIVE));
+                return builder1.not(root1.get("sellerId").in(subquery));
+            });
 
             if (condition == null) {
                 return spec.toPredicate(root, query, builder);

@@ -10,9 +10,11 @@ import com.cony.payment.domain.sale.enums.SaleSort;
 import com.cony.payment.domain.sale.enums.SaleStatus;
 import com.cony.payment.domain.sale.repository.SaleRepository;
 import com.cony.payment.domain.sale.repository.SaleSpecification;
+import com.cony.payment.domain.user.entity.User;
 import com.cony.payment.domain.user.repository.UserRepository;
 import com.cony.payment.domain.user.dto.UserInteractionLogRequestDto;
 import com.cony.payment.domain.user.enums.EventType;
+import com.cony.payment.domain.user.enums.UserStatus;
 import com.cony.payment.domain.user.service.UserInteractionLogService;
 import com.cony.payment.global.error.CustomException;
 import com.cony.payment.global.error.ErrorCode;
@@ -322,8 +324,8 @@ public class SaleService {
      * 판매중인 브랜드 목록 조회
      */
     public List<String> getSaleBrands() {
-        List<Sale> sales = saleRepository.findByStatusOrderByCreatedAtDesc(SaleStatus.ON_SALE, Pageable.unpaged())
-                .getContent();
+        Specification<Sale> spec = SaleSpecification.search(null);
+        List<Sale> sales = saleRepository.findAll(spec);
 
         if (sales.isEmpty()) {
             return Collections.emptyList();
@@ -351,6 +353,12 @@ public class SaleService {
     public SaleListResponseDto getSaleDetail(Long saleId) {
         Sale sale = saleRepository.findById(saleId)
                 .orElseThrow(() -> new CustomException(ErrorCode.SALE_NOT_FOUND));
+
+        // 판매자 상태 체크 (정지/밴 유저의 판매글은 조회 불가)
+        User seller = userRepository.findById(sale.getSellerId()).orElse(null);
+        if (seller != null && seller.getStatus() != UserStatus.ACTIVE) {
+            throw new CustomException(ErrorCode.SALE_NOT_FOUND);
+        }
 
         // 기프티콘 정보 조회
         GifticonResponse gifticon = null;

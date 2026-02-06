@@ -50,27 +50,11 @@ public class SecurityConfig {
                                                                 "/swagger-ui.html", "/swagger-resources/**",
                                                                 "/webjars/**")
                                                 .permitAll() // Swagger 허용
-                                                .requestMatchers("/v1/auth/**", "/login/oauth2/**").permitAll() // 로그인/회원가입
-                                                                                                                // 인증
-                                                                                                                // API
-                                                                                                                // 모두에게
-                                                                                                                // 접근
-                                                                                                                // 허용.
-                                                .requestMatchers("/v1/gifticons/**", "/v1/geofence/**").permitAll() // api
-                                                                                                                    // 연동을
-                                                                                                                    // 위해
-                                                                                                                    // gifticons,
-                                                                                                                    // geofence
-                                                                                                                    // 모두에게
-                                                                                                                    // 허용
-                                                .requestMatchers("/api/v1/auth/**", "/login/oauth2/**").permitAll() // 로그인/회원가입
-                                                                                                                    // 인증
-                                                                                                                    // API
-                                                                                                                    // 모두에게
-                                                                                                                    // 접근
-                                                                                                                    // 허용.
-                                                .requestMatchers("/actuator/**").permitAll() // Prometheus 등 모니터링을 위한
-                                                                                             // Actuator 접근 허용
+                                                .requestMatchers("/v1/auth/**", "/login/oauth2/**").permitAll() // 로그인/회원가입 인증 API 모두에게 접근 허용.
+                                                .requestMatchers("/v1/gifticons/**", "/v1/geofence/**").permitAll() // api 연동을 위해 gifticons, geofence 모두에게 허용
+                                                .requestMatchers("/v1/users/*/status").permitAll() // 내부 API (InternalApiInterceptor로 보호)
+                                                .requestMatchers("/api/v1/auth/**", "/login/oauth2/**").permitAll() // 로그인/회원가입 인증 API 모두에게 접근 허용.
+                                                .requestMatchers("/actuator/**").permitAll() // Prometheus 등 모니터링을 위한 Actuator 접근 허용
                                                 .anyRequest().authenticated())
                                 .oauth2Login(oauth2 -> oauth2
                                                 .authorizationEndpoint(endpoint -> endpoint
@@ -80,9 +64,7 @@ public class SecurityConfig {
                                                 .successHandler(oAuth2LoginSuccessHandler) // 성공 시
                                                 .failureHandler(oAuth2LoginFailureHandler) // 실패 시
                                 )
-                                .addFilterBefore(jwtAuthenticationFilter, UsernamePasswordAuthenticationFilter.class) // jwt
-                                                                                                                      // 필터
-                                                                                                                      // 추가
+                                .addFilterBefore(jwtAuthenticationFilter, UsernamePasswordAuthenticationFilter.class) // jwt 필터 추가
                                 .build();
         }
 

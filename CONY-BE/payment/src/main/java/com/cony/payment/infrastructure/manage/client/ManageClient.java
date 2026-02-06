@@ -7,6 +7,7 @@ import com.cony.payment.infrastructure.manage.config.ManageServerProperties;
 import com.cony.payment.infrastructure.manage.dto.AutoSaleTargetResponse;
 import com.cony.payment.infrastructure.manage.dto.GifticonResponse;
 import com.cony.payment.infrastructure.manage.dto.NearbyStoreIdsResponse;
+import com.cony.payment.infrastructure.manage.dto.UpdateUserStatusRequest;
 import lombok.RequiredArgsConstructor;
 import lombok.extern.slf4j.Slf4j;
 
@@ -317,6 +318,25 @@ public class ManageClient {
         } catch (Exception e) {
             log.error("Manage 서버 기프티콘 소유권 이전 실패", e);
             throw new CustomException(ErrorCode.INTERNAL_SERVER_ERROR);
+        }
+    }
+
+    /**
+     * Manage 서버 유저 상태 동기화
+     * 신고 승인/정지 해제 시 Manage 서버의 유저 상태를 동기화합니다.
+     * 실패 시 예외를 전파하지 않고 로그만 남깁니다.
+     */
+    public void updateUserStatus(Long userId, String status, int reportCount, java.time.LocalDateTime suspensionEndAt) {
+        String url = manageServerProperties.getUrl() + "/v1/users/" + userId + "/status";
+        log.info("Manage 서버 유저 상태 동기화 요청: userId={}, status={}", userId, status);
+
+        UpdateUserStatusRequest body = new UpdateUserStatusRequest(status, reportCount, suspensionEndAt);
+
+        try {
+            restTemplate.exchange(url, HttpMethod.PUT, createHttpEntityWithInternalKey(body), Void.class);
+            log.info("Manage 서버 유저 상태 동기화 성공: userId={}", userId);
+        } catch (Exception e) {
+            log.warn("Manage 서버 유저 상태 동기화 실패: userId={}", userId, e);
         }
     }
 

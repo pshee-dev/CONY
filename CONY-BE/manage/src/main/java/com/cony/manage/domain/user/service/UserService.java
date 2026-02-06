@@ -7,6 +7,7 @@ import com.cony.manage.domain.user.dto.UserActivityStatsDto;
 import com.cony.manage.domain.user.dto.UserDashboardResponseDto;
 import com.cony.manage.domain.user.dto.WithdrawalCheckResponseDto;
 import com.cony.manage.domain.user.entity.User;
+import com.cony.manage.domain.user.enums.UserStatus;
 import com.cony.manage.domain.user.repository.UserRepository;
 import com.cony.manage.global.error.CustomException;
 import com.cony.manage.global.error.ErrorCode;
@@ -16,6 +17,7 @@ import lombok.extern.slf4j.Slf4j;
 import org.springframework.stereotype.Service;
 import org.springframework.transaction.annotation.Transactional;
 
+import java.time.LocalDateTime;
 import java.util.ArrayList;
 import java.util.List;
 
@@ -74,8 +76,8 @@ public class  UserService {
             blockingReasons.add("판매 중인 상품이 " + onSaleCount + "개 있습니다.");
         }
 
-        // 2. 공유방 방장인지 확인
-        boolean isRoomOwner = roomMemberRepository.existsByUserIdAndRole(userId, RoomRole.OWNER);
+        // 2. 공유방 방장인지 확인 (기본방 제외)
+        boolean isRoomOwner = roomMemberRepository.existsByUserIdAndRoleAndRoomIsDefaultFalse(userId, RoomRole.OWNER);
         if (isRoomOwner) {
             blockingReasons.add("방장으로 있는 공유방이 있습니다.");
         }
@@ -110,6 +112,9 @@ public class  UserService {
         // 개인정보 마스킹 및 상태 변경
         user.withdraw();
 
+        // Payment 서버 회원 정보 동기화 (마스킹)
+        paymentClient.withdrawUser(userId);
+
         log.info("회원 탈퇴 처리 완료: userId={}", userId);
     }
 
@@ -126,6 +131,17 @@ public class  UserService {
 
         user.updateName(name);
         log.info("회원 이름 수정 완료: userId={}, newName={}", userId, name);
+    }
+
+    /**
+     * 유저 상태 동기화 (Payment 서버에서 호출)
+     */
+    @Transactional
+    public void updateUserStatus(Long userId, UserStatus status, int reportCount, LocalDateTime suspensionEndAt) {
+        User user = getUserOrThrow(userId);
+        user.updateStatus(status, suspensionEndAt);
+        user.updateReportCount(reportCount);
+        log.info("유저 상태 동기화 완료: userId={}, status={}, reportCount={}", userId, status, reportCount);
     }
 
     private User getUserOrThrow(Long userId) {
