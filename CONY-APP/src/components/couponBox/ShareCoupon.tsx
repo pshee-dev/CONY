@@ -1,10 +1,9 @@
 import React from 'react';
-import { Image, Alert } from 'react-native';
+import { Image, Alert, Share } from 'react-native';
 import styled from 'styled-components/native';
 import { COLORS } from '@/constants/colors';
 import { StyledText } from '@/utils/StyledText';
-import { Svg, Path, Rect } from 'react-native-svg';
-import Clipboard from '@react-native-clipboard/clipboard';
+import { Svg, Path, Rect, Circle } from 'react-native-svg';
 
 const Container = styled.View`
   width: 90%;
@@ -85,10 +84,13 @@ const EditIcon = () => (
   </Svg>
 );
 
-const CopyIcon = () => (
+const ShareIcon = () => (
   <Svg width={20} height={20} viewBox="0 0 24 24" fill="none" stroke={COLORS.text.primary} strokeWidth={2}>
-    <Rect x="9" y="9" width="13" height="13" rx="2" ry="2" />
-    <Path d="M5 15H4a2 2 0 0 1-2-2V4a2 2 0 0 1 2-2h9a2 2 0 0 1 2 2v1" />
+    <Circle cx="18" cy="5" r="3" />
+    <Circle cx="6" cy="12" r="3" />
+    <Circle cx="18" cy="19" r="3" />
+    <Path d="m8.59 13.51 6.83 3.98" />
+    <Path d="m15.41 6.51-6.82 3.98" />
   </Svg>
 );
 
@@ -107,19 +109,32 @@ const ShareCoupon = ({
   onEditClick,
   onCopyClick,
 }: ShareCouponProps) => {
-  const handleCopy = () => {
+  const handleShare = async () => {
     if (!invitationCode) {
       Alert.alert('알림', '초대 코드가 없습니다.');
       return;
     }
 
     try {
-      Clipboard.setString(invitationCode);
-      Alert.alert('복사 완료', '초대 코드가 클립보드에 복사되었습니다.');
-      onCopyClick?.();
-    } catch (error) {
-      console.error('클립보드 복사 실패:', error);
-      Alert.alert('오류', '초대 코드 복사에 실패했습니다.');
+      const shareMessage = `🎁 CONY 공유방 초대코드\n\n초대코드: ${invitationCode}\n\n이 코드로 공유방에 참여하세요!`;
+
+      const result = await Share.share({
+        message: shareMessage,
+        title: 'CONY 공유방 초대',
+      });
+
+      if (result.action === Share.sharedAction) {
+        if (result.activityType) {
+          console.log('공유 완료:', result.activityType);
+        } else {
+          console.log('공유 완료');
+        }
+      } else if (result.action === Share.dismissedAction) {
+        console.log('공유 취소');
+      }
+    } catch (error: any) {
+      console.error('공유 실패:', error);
+      Alert.alert('오류', '공유에 실패했습니다.');
     }
   };
 
@@ -155,7 +170,6 @@ const ShareCoupon = ({
 
       <Section>
         <CodeTouchable 
-          onPress={handleCopy}
           disabled={!invitationCode}
         >
           <StyledText fontSize={12} fontWeight={400} color={COLORS.text.secondary}>
@@ -168,8 +182,8 @@ const ShareCoupon = ({
           </CodeText>
         </CodeTouchable>
         {invitationCode && (
-          <IconButton onPress={handleCopy}>
-            <CopyIcon />
+          <IconButton onPress={handleShare}>
+            <ShareIcon />
           </IconButton>
         )}
       </Section>
