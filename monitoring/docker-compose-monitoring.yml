@@ -1,0 +1,30 @@
+version: '3.8'
+
+services:
+  prometheus:
+    image: prom/prometheus
+    container_name: cony-prometheus
+    volumes:
+      - ./prometheus/prometheus.yml:/etc/prometheus/prometheus.yml
+    ports:
+      - "9091:9090"
+    networks:
+      - cony-net
+
+  grafana:
+    image: grafana/grafana
+    container_name: cony-grafana
+    ports:
+      - "9092:3000"
+    environment:
+      - GF_SERVER_SERVE_FROM_SUB_PATH=true
+    volumes:
+      - ./grafana/provisioning:/etc/grafana/provisioning
+    networks:
+      - cony-net
+    depends_on:
+      - prometheus
+
+networks:
+  cony-net:
+    external: true
