@@ -6,7 +6,6 @@ import { launchImageLibrary, ImagePickerResponse, MediaType } from 'react-native
 import { COLORS } from '../../../constants/colors';
 import { StyledText } from '../../../utils/StyledText';
 import { Svg, Path, Rect, Line, Polyline, Circle } from 'react-native-svg';
-import ImageUploadModal from '../../imageUpload/ImageUploadModal';
 import AILoadingModal from '../atomic/AILoadingModal';
 
 const Container = styled.View`
@@ -157,8 +156,6 @@ const ImageIcon = () => (
 
 const Footer = () => {
   const navigation = useNavigation();
-  const [isModalOpen, setIsModalOpen] = useState(false);
-  const [galleryImages, setGalleryImages] = useState<string[]>([]);
   const [isOptionsOpen, setIsOptionsOpen] = useState(false);
   const [isAILoading, setIsAILoading] = useState(false);
 
@@ -245,18 +242,52 @@ const Footer = () => {
           quality: 0.8,
           selectionLimit: 10, // 최대 10개까지 선택 가능
         },
-        (response: ImagePickerResponse) => {
+        async (response: ImagePickerResponse) => {
           if (response.didCancel) {
             console.log('사용자가 이미지 선택을 취소했습니다.');
+            return;
           } else if (response.errorCode) {
             console.error('ImagePicker Error: ', response.errorCode, response.errorMessage);
             Alert.alert('오류', `이미지 선택 중 오류가 발생했습니다: ${response.errorMessage}`);
+            return;
           } else if (response.assets && response.assets.length > 0) {
-            // 선택된 이미지 URI들을 배열로 변환
-            const imageUris = response.assets.map(asset => asset.uri || '').filter(uri => uri !== '');
-            if (imageUris.length > 0) {
-              setGalleryImages(imageUris);
-              setIsModalOpen(true);
+            try {
+              // AI 로딩 모달 표시
+              setIsAILoading(true);
+              
+              // 선택된 이미지를 ImagePickerResponse 형식으로 변환
+              const imageFiles = response.assets.map(asset => ({
+                uri: asset.uri || '',
+                type: asset.type || 'image/jpeg',
+                fileName: asset.fileName || `image_${Date.now()}_${Math.random().toString(36).substr(2, 9)}.jpg`,
+              }));
+
+              // OCR 분석 호출
+              const { analyzeGifticon } = await import('@/api/gifticon/gifticonApi');
+              const analysisResults = await analyzeGifticon(imageFiles);
+              
+              console.log('OCR 분석 결과:', analysisResults);
+              
+              // 원본 이미지 파일 정보도 함께 전달
+              const ocrDataWithImages = analysisResults.map((result, index) => ({
+                ...result,
+                originalImageFile: imageFiles[index],
+              }));
+
+              // AI 로딩 모달 숨기기
+              setIsAILoading(false);
+
+              // CouponCreate 페이지로 이동하면서 OCR 결과 전달
+              (navigation as any).navigate('CouponCreate', {
+                ocrResults: ocrDataWithImages,
+              });
+            } catch (error: any) {
+              console.error('OCR 분석 오류:', error);
+              setIsAILoading(false);
+              Alert.alert(
+                '분석 실패',
+                error.message || '이미지 분석 중 오류가 발생했습니다. 다시 시도해주세요.'
+              );
             }
           }
         }
@@ -267,65 +298,8 @@ const Footer = () => {
     }
   };
 
-  const handleImageComplete = async (selectedImages: string[]) => {
-    console.log('선택된 이미지:', selectedImages);
-    setIsModalOpen(false);
-    
-    if (selectedImages.length === 0) {
-      setGalleryImages([]);
-      return;
-    }
-
-    try {
-      // AI 로딩 모달 표시
-      setIsAILoading(true);
-      
-      // 선택된 이미지를 ImagePickerResponse 형식으로 변환
-      const imageFiles = selectedImages.map(uri => ({
-        uri,
-        type: 'image/jpeg',
-        fileName: `image_${Date.now()}_${Math.random().toString(36).substr(2, 9)}.jpg`,
-      }));
-
-      // OCR 분석 호출
-      const { analyzeGifticon } = await import('@/api/gifticon/gifticonApi');
-      const analysisResults = await analyzeGifticon(imageFiles);
-      
-      console.log('OCR 분석 결과:', analysisResults);
-      
-      // 원본 이미지 파일 정보도 함께 전달
-      const ocrDataWithImages = analysisResults.map((result, index) => ({
-        ...result,
-        originalImageFile: imageFiles[index],
-      }));
-
-      // AI 로딩 모달 숨기기
-      setIsAILoading(false);
-
-      // CouponCreate 페이지로 이동하면서 OCR 결과 전달
-      (navigation as any).navigate('CouponCreate', {
-        ocrResults: ocrDataWithImages,
-      });
-      
-      setGalleryImages([]);
-    } catch (error: any) {
-      console.error('OCR 분석 오류:', error);
-      setIsAILoading(false);
-      Alert.alert(
-        '분석 실패',
-        error.message || '이미지 분석 중 오류가 발생했습니다. 다시 시도해주세요.'
-      );
-      setGalleryImages([]);
-    }
-  };
-
-  const handleModalClose = () => {
-    setIsModalOpen(false);
-    setGalleryImages([]);
-  };
-
   const handleDirectUpload = () => {
-    setIsModalOpen(false);
+    setIsOptionsOpen(false);
     (navigation as any).navigate('CouponCreate');
   };
 
@@ -407,14 +381,6 @@ const Footer = () => {
           </OptionsContainerWrapper>
         </OptionsOverlay>
       </Modal>
-
-      <ImageUploadModal
-        images={galleryImages}
-        visible={isModalOpen}
-        onClose={handleModalClose}
-        onComplete={handleImageComplete}
-        onDirectUpload={handleDirectUpload}
-      />
     </>
   );
 };

@@ -1,5 +1,6 @@
-import React, { useState } from 'react';
-import { View, StyleSheet, Modal, TouchableOpacity, ScrollView } from 'react-native';
+import React, { useState, useEffect } from 'react';
+import { View, StyleSheet, Modal, TouchableOpacity, ScrollView, Alert, Platform, PermissionsAndroid, Permission } from 'react-native';
+import { launchImageLibrary, ImagePickerResponse, MediaType } from 'react-native-image-picker';
 import { COLORS } from '@/constants/colors';
 import SelectedImageBar from './SelectedImageBar';
 import ImageSelect from './atomic/ImageSelect';
@@ -74,6 +75,7 @@ interface ImageUploadModalProps {
   onClose: () => void;
   onComplete: (selectedImages: string[]) => void;
   onDirectUpload?: () => void;
+  onImagesLoaded?: (imageUris: string[]) => void;
 }
 
 const ImageUploadModal = ({
@@ -82,8 +84,107 @@ const ImageUploadModal = ({
   onClose,
   onComplete,
   onDirectUpload,
+  onImagesLoaded,
 }: ImageUploadModalProps) => {
   const [selectedImages, setSelectedImages] = useState<string[]>([]);
+
+  const requestImagePermission = async (): Promise<boolean> => {
+    if (Platform.OS === 'android') {
+      try {
+        const androidVersion = Platform.Version;
+        let permission: Permission;
+        
+        if (androidVersion >= 33) {
+          permission = PermissionsAndroid.PERMISSIONS.READ_MEDIA_IMAGES;
+        } else {
+          permission = PermissionsAndroid.PERMISSIONS.READ_EXTERNAL_STORAGE;
+        }
+
+        const checkResult = await PermissionsAndroid.check(permission);
+        if (checkResult) {
+          return true;
+        }
+
+        const granted = await PermissionsAndroid.request(
+          permission,
+          {
+            title: '이미지 접근 권한',
+            message: '이미지를 선택하기 위해 갤러리 접근 권한이 필요합니다.',
+            buttonNeutral: '나중에',
+            buttonNegative: '취소',
+            buttonPositive: '허용',
+          }
+        );
+        return granted === PermissionsAndroid.RESULTS.GRANTED;
+      } catch (err) {
+        console.warn('권한 요청 오류:', err);
+        return false;
+      }
+    }
+    return true;
+  };
+
+  const openGallery = async () => {
+    try {
+      const hasPermission = await requestImagePermission();
+      if (!hasPermission) {
+        Alert.alert(
+          '권한 필요', 
+          '이미지를 선택하려면 갤러리 접근 권한이 필요합니다.\n설정에서 권한을 허용해주세요.'
+        );
+        return;
+      }
+
+      launchImageLibrary(
+        {
+          mediaType: 'photo' as MediaType,
+          includeBase64: false,
+          maxHeight: 2000,
+          maxWidth: 2000,
+          quality: 0.8,
+          selectionLimit: 10,
+        },
+        (response: ImagePickerResponse) => {
+          if (response.didCancel) {
+            console.log('사용자가 이미지 선택을 취소했습니다.');
+            // 갤러리에서 취소했는데 이미지가 없으면 모달 닫기
+            if (images.length === 0) {
+              onClose();
+            }
+          } else if (response.errorCode) {
+            console.error('ImagePicker Error: ', response.errorCode, response.errorMessage);
+            Alert.alert('오류', `이미지 선택 중 오류가 발생했습니다: ${response.errorMessage}`);
+          } else if (response.assets && response.assets.length > 0) {
+            const imageUris = response.assets.map(asset => asset.uri || '').filter(uri => uri !== '');
+            if (imageUris.length > 0 && onImagesLoaded) {
+              onImagesLoaded(imageUris);
+            }
+          }
+        }
+      );
+    } catch (error) {
+      console.error('이미지 선택 오류:', error);
+      Alert.alert('오류', '이미지 선택 중 오류가 발생했습니다.');
+    }
+  };
+
+  // 모달이 열릴 때 이미지가 없으면 자동으로 갤러리 열기
+  useEffect(() => {
+    if (visible && images.length === 0) {
+      // 약간의 지연을 두어 모달 애니메이션이 완료된 후 갤러리 열기
+      const timer = setTimeout(() => {
+        openGallery();
+      }, 300);
+      return () => clearTimeout(timer);
+    }
+  }, [visible, images.length]);
+
+  // 모달이 닫힐 때 선택된 이미지 초기화
+  useEffect(() => {
+    if (!visible) {
+      setSelectedImages([]);
+    }
+  }, [visible]);
 
   const handleImageSelect = (imageUrl: string, selected: boolean) => {
     if (selected) {
@@ -121,11 +222,23 @@ const ImageUploadModal = ({
         >
           <View style={styles.header}>
             <View style={styles.handleBar} />
-            <TouchableOpacity style={styles.directUploadButton} onPress={onDirectUpload}>
-              <StyledText fontSize={14} fontWeight={600} color={COLORS.white}>
-                직접 등록하기
-              </StyledText>
-            </TouchableOpacity>
+            <View style={{ flexDirection: 'row', gap: 8 }}>
+              <TouchableOpacity 
+                style={[styles.directUploadButton, { backgroundColor: COLORS.background.lightGray }]} 
+                onPress={openGallery}
+              >
+                <StyledText fontSize={14} fontWeight={600} color={COLORS.text.primary}>
+                  갤러리에서 선택
+                </StyledText>
+              </TouchableOpacity>
+              {onDirectUpload && (
+                <TouchableOpacity style={styles.directUploadButton} onPress={onDirectUpload}>
+                  <StyledText fontSize={14} fontWeight={600} color={COLORS.white}>
+                    직접 등록하기
+                  </StyledText>
+                </TouchableOpacity>
+              )}
+            </View>
           </View>
 
           <View style={styles.selectedSection}>
