@@ -65,9 +65,6 @@ public class GifticonServiceImpl implements GifticonService {
     private final FcmNotificationService fcmNotificationService;
     private final PaymentClient paymentClient;
 
-    @Value("${spring.cloud.aws.s3.bucket}")
-    private String s3Bucket;
-
     @Override
     public List<GifticonAnalysisResponseDto> analyzeGifticon(List<MultipartFile> images) {
         List<GifticonAnalysisResponseDto> results = new ArrayList<>();
@@ -379,7 +376,6 @@ public class GifticonServiceImpl implements GifticonService {
                 GifticonImage gifticonImage = GifticonImage.builder()
                         .gifticon(saved)
                         .imageUrl(s3Key)
-                        .s3Bucket(s3Bucket)
                         .s3Key(s3Key)
                         .imageType(ImageType.ORIGINAL)
                         .build();
@@ -399,7 +395,6 @@ public class GifticonServiceImpl implements GifticonService {
                     GifticonImage thumbnailImage = GifticonImage.builder()
                             .gifticon(saved)
                             .imageUrl(sharedThumbnailS3Key)
-                            .s3Bucket(s3Bucket)
                             .s3Key(sharedThumbnailS3Key)
                             .imageType(ImageType.THUMBNAIL)
                             .build();
@@ -616,7 +611,6 @@ public class GifticonServiceImpl implements GifticonService {
                 GifticonImage gifticonImage = GifticonImage.builder()
                         .gifticon(gifticon)
                         .imageUrl(s3Key)
-                        .s3Bucket(s3Bucket)
                         .s3Key(s3Key)
                         .imageType(ImageType.ORIGINAL)
                         .build();
@@ -643,7 +637,6 @@ public class GifticonServiceImpl implements GifticonService {
                 GifticonImage thumbnailImage = GifticonImage.builder()
                         .gifticon(gifticon)
                         .imageUrl(thumbnailS3Key)
-                        .s3Bucket(s3Bucket)
                         .s3Key(thumbnailS3Key)
                         .imageType(ImageType.THUMBNAIL)
                         .build();
