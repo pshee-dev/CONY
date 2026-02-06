@@ -1,5 +1,5 @@
 export type SaleCategory = 'FOOD' | 'CAFE' | 'RETAIL' | 'ENTERTAINMENT' | 'ETC';
-export type SaleSort = 'LATEST' | 'PRICE_LOW' | 'PRICE_HIGH' | 'EXPIRY_SOON';
+export type SaleSort = 'LATEST' | 'EXPIRY' | 'DISTANCE';
 export type SaleStatus = 'PENDING' | 'ON_SALE' | 'SOLD_OUT' | 'CANCELLED';
 
 export interface SaleListResponseDto {

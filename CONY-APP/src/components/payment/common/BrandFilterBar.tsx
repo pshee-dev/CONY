@@ -13,11 +13,23 @@ const styles = StyleSheet.create({
   },
 });
 
-const BrandFilterBar = ({ brands }: { brands: string[] }) => {
-  const [selectedBrand, setSelectedBrand] = useState<string | null>(null);
+interface BrandFilterBarProps {
+  brands: string[];
+  selectedBrand?: string | null;
+  onBrandChange?: (brand: string | null) => void;
+}
+
+const BrandFilterBar = ({ brands, selectedBrand: initialBrand = null, onBrandChange }: BrandFilterBarProps) => {
+  const [selectedBrand, setSelectedBrand] = useState<string | null>(initialBrand);
+
+  React.useEffect(() => {
+    setSelectedBrand(initialBrand);
+  }, [initialBrand]);
 
   const selectButton = (brand: string) => {
-    setSelectedBrand(brand);
+    const newBrand = selectedBrand === brand ? null : brand;
+    setSelectedBrand(newBrand);
+    onBrandChange?.(newBrand);
   };
 
   return (

@@ -152,3 +152,10 @@ export interface GifticonSearchCondition {
   brandName?: string;
   productName?: string;
 }
+
+export interface CategoryResponseDto {
+  id: number;
+  name: string;
+  iconUrl?: string;
+  displayOrder: number;
+}

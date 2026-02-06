@@ -1,72 +1,98 @@
 import React, { useState, useEffect } from 'react';
-import { View, StyleSheet, TouchableOpacity } from 'react-native';
+import { View, StyleSheet, TouchableOpacity, ScrollView } from 'react-native';
 import { COLORS } from '@/constants/colors';
 import { StyledText } from '@/utils/StyledText';
+import { CategoryResponseDto } from '@/types/gifticon/gifticon';
+import { SaleCategory } from '@/types/sale/sale';
 
 const styles = StyleSheet.create({
   container: {
-    flexDirection: 'row',
     width: '100%',
-    paddingHorizontal: '12%',
-    justifyContent: 'space-between',
     borderBottomWidth: 1,
     borderBottomColor: COLORS.background.lightGray,
   },
-  tabButton: (isSelected: boolean) => ({
-    paddingBottom: 12,
-    borderBottomWidth: isSelected ? 3 : 0,
-    borderBottomColor: isSelected ? COLORS.primary : 'transparent',
-  }),
+  scrollContainer: {
+    flexDirection: 'row',
+    paddingHorizontal: '12%',
+    gap: 20,
+  },
 });
 
-export type BarType = 'all' | 'cafe' | 'convenience';
+const getTabButtonStyle = (isSelected: boolean) => ({
+  paddingBottom: 12,
+  paddingHorizontal: 4,
+  borderBottomWidth: isSelected ? 3 : 0,
+  borderBottomColor: isSelected ? COLORS.primary : 'transparent',
+});
+
+// 카테고리 이름을 SaleCategory enum으로 매핑
+const mapCategoryNameToSaleCategory = (categoryName: string): SaleCategory | null => {
+  const mapping: Record<string, SaleCategory> = {
+    '카페': 'CAFE',
+    '편의점': 'RETAIL',
+    '치킨': 'FOOD',
+    '아이스크림/빙수': 'FOOD',
+    '음식': 'FOOD',
+    '식음료': 'FOOD',
+    '엔터테인먼트': 'ENTERTAINMENT',
+    '기타': 'ETC',
+  };
+  return mapping[categoryName] || null;
+};
 
 interface BarFilterProps {
-  selectedType?: BarType;
-  onTypeChange?: (type: BarType) => void;
+  categories?: CategoryResponseDto[];
+  selectedCategoryId?: number | null;
+  onCategoryChange?: (categoryId: number | null, saleCategory: SaleCategory | null) => void;
 }
 
 const BarFilter = ({
-  selectedType: initialType = 'cafe',
-  onTypeChange,
+  categories = [],
+  selectedCategoryId: initialCategoryId = null,
+  onCategoryChange,
 }: BarFilterProps) => {
-  const [selectedType, setSelectedType] = useState<BarType>(initialType);
+  const [selectedCategoryId, setSelectedCategoryId] = useState<number | null>(initialCategoryId);
 
   useEffect(() => {
-    setSelectedType(initialType);
-  }, [initialType]);
+    setSelectedCategoryId(initialCategoryId);
+  }, [initialCategoryId]);
 
-  const handleTabClick = (type: BarType) => {
-    setSelectedType(type);
-    onTypeChange?.(type);
+  const handleTabClick = (categoryId: number | null) => {
+    setSelectedCategoryId(categoryId);
+    const category = categories.find(c => c.id === categoryId);
+    const saleCategory = category ? mapCategoryNameToSaleCategory(category.name) : null;
+    onCategoryChange?.(categoryId, saleCategory);
   };
 
   return (
     <View style={styles.container}>
-      <TouchableOpacity
-        style={styles.tabButton(selectedType === 'all')}
-        onPress={() => handleTabClick('all')}
+      <ScrollView 
+        horizontal 
+        showsHorizontalScrollIndicator={false}
+        contentContainerStyle={styles.scrollContainer}
       >
-        <StyledText fontSize={16} fontWeight={500} color={COLORS.text.primary}>
-          전체보기
-        </StyledText>
-      </TouchableOpacity>
-      <TouchableOpacity
-        style={styles.tabButton(selectedType === 'cafe')}
-        onPress={() => handleTabClick('cafe')}
-      >
-        <StyledText fontSize={16} fontWeight={500} color={COLORS.text.primary}>
-          카페
-        </StyledText>
-      </TouchableOpacity>
-      <TouchableOpacity
-        style={styles.tabButton(selectedType === 'convenience')}
-        onPress={() => handleTabClick('convenience')}
-      >
-        <StyledText fontSize={16} fontWeight={500} color={COLORS.text.primary}>
-          편의점
-        </StyledText>
-      </TouchableOpacity>
+        <TouchableOpacity
+          style={getTabButtonStyle(selectedCategoryId === null)}
+          onPress={() => handleTabClick(null)}
+        >
+          <StyledText fontSize={16} fontWeight={500} color={COLORS.text.primary}>
+            전체보기
+          </StyledText>
+        </TouchableOpacity>
+        {categories.map((category) => {
+          return (
+            <TouchableOpacity
+              key={category.id}
+              style={getTabButtonStyle(selectedCategoryId === category.id)}
+              onPress={() => handleTabClick(selectedCategoryId === category.id ? null : category.id)}
+            >
+              <StyledText fontSize={16} fontWeight={500} color={COLORS.text.primary}>
+                {category.name}
+              </StyledText>
+            </TouchableOpacity>
+          );
+        })}
+      </ScrollView>
     </View>
   );
 };
