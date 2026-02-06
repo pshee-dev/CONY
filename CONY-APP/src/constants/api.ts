@@ -44,6 +44,7 @@ export const API_ENDPOINTS = {
   GIFTCON_LOG_UPDATE: (logId: number) => `/v1/gifticons/log/${logId}`,
   GIFTCON_LOG_CANCEL: (logId: number) => `/v1/gifticons/log/${logId}/cancel`,
   GIFTCON_AUTO_SALE_PROCESSED: (id: number) => `/v1/gifticons/${id}/auto-sale/processed`,
+  GIFTCON_CATEGORIES: '/v1/gifticons/categories',
   // Geofence
   GEOFENCE_NEARBY: '/v1/geofence/nearby',
   GEOFENCE_ENTRY: '/v1/geofence/entry',

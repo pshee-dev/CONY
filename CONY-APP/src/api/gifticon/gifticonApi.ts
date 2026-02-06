@@ -12,6 +12,7 @@ import type {
   PageGifticonListResponseDto,
   GifticonListResponseDto,
   GifticonSearchCondition,
+  CategoryResponseDto,
 } from '@/types/gifticon/gifticon';
 
 // API 호출 헬퍼 함수 (규격서에 따른 응답 형식 처리)
@@ -646,6 +647,22 @@ export const cancelAutoSale = async (gifticonId: number): Promise<void> => {
       method: 'POST',
     }
   );
+};
+
+/**
+ * 카테고리 목록 조회
+ */
+export const getCategories = async (): Promise<CategoryResponseDto[]> => {
+  const response = await apiCall<CategoryResponseDto[]>(
+    API_ENDPOINTS.GIFTCON_CATEGORIES,
+    { method: 'GET' }
+  );
+  // 응답 형식에 따라 body 또는 data에서 가져오기
+  if (response.body) {
+    return (response.body as CategoryResponseDto[]) || [];
+  }
+  // ApiResponseData 형식인 경우 (일반적으로는 body 사용)
+  return [];
 };
 
 /**

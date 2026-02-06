@@ -15,8 +15,9 @@ import BrandFilterBar from '@/components/payment/common/BrandFilterBar';
 import CommonCouponCard from '@/components/common/card/CommonCouponCard';
 import RecentSearch from '@/components/common/RecentSearch';
 import { getSalesOnSale, getRecommendations } from '@/api/sale/saleApi';
-import { SaleListResponseDto, RecommendGifticonSummaryDto } from '@/types/sale/sale';
-import { GifticonListResponseDto } from '@/types/gifticon/gifticon';
+import { getCategories } from '@/api/gifticon/gifticonApi';
+import { SaleListResponseDto, RecommendGifticonSummaryDto, SaleCategory, SaleSort } from '@/types/sale/sale';
+import { GifticonListResponseDto, CategoryResponseDto } from '@/types/gifticon/gifticon';
 import { COLORS } from '@/constants/colors';
 
 const RECENT_SEARCHES_KEY = 'recentSearches_payment';
@@ -67,10 +68,15 @@ const Main = () => {
   const [coupons, setCoupons] = useState<SaleListResponseDto[]>([]);
   const [recommendedCoupons, setRecommendedCoupons] = useState<GifticonListResponseDto[]>([]);
   const [brands, setBrands] = useState<string[]>([]);
+  const [categories, setCategories] = useState<CategoryResponseDto[]>([]);
   const [isSearchFocused, setIsSearchFocused] = useState(false);
   const [recentSearches, setRecentSearches] = useState<string[]>([]);
   const [loading, setLoading] = useState(true);
   const [searchKeyword, setSearchKeyword] = useState<string>('');
+  const [selectedCategoryId, setSelectedCategoryId] = useState<number | null>(null);
+  const [selectedCategory, setSelectedCategory] = useState<SaleCategory | null>(null);
+  const [selectedBrand, setSelectedBrand] = useState<string | null>(null);
+  const [selectedSort, setSelectedSort] = useState<SaleSort>('EXPIRY');
   const [menuVisible, setMenuVisible] = useState(false);
   const [gestureStartX, setGestureStartX] = useState<number | null>(null);
   const [isGestureEnabled, setIsGestureEnabled] = useState(false);
@@ -110,6 +116,19 @@ const Main = () => {
       console.error('최근 검색어 저장 실패:', err);
     }
   };
+
+  // 카테고리 목록 조회
+  useEffect(() => {
+    const fetchCategories = async () => {
+      try {
+        const categoryList = await getCategories();
+        setCategories(categoryList);
+      } catch (err) {
+        console.error('카테고리 목록 조회 실패:', err);
+      }
+    };
+    fetchCategories();
+  }, []);
 
   // 추천 쿠폰 조회
   useEffect(() => {
@@ -170,7 +189,41 @@ const Main = () => {
     const fetchData = async () => {
       try {
         setLoading(true);
-        const condition = searchKeyword ? { keyword: searchKeyword } : undefined;
+        
+        // 현재 위치 가져오기
+        const getCurrentPosition = (): Promise<{ lat: number; lon: number }> => {
+          return new Promise((resolve) => {
+            Geolocation.getCurrentPosition(
+              (position) => {
+                resolve({
+                  lat: position.coords.latitude,
+                  lon: position.coords.longitude,
+                });
+              },
+              (error) => {
+                console.warn('위치 정보 가져오기 실패:', error);
+                resolve({ lat: 0, lon: 0 });
+              },
+              {
+                enableHighAccuracy: false,
+                timeout: 10000,
+                maximumAge: 300000,
+              }
+            );
+          });
+        };
+
+        const position = await getCurrentPosition();
+        
+        const condition = {
+          keyword: searchKeyword || undefined,
+          category: selectedCategory || undefined,
+          brand: selectedBrand || undefined,
+          sort: selectedSort,
+          latitude: position.lat !== 0 ? position.lat : undefined,
+          longitude: position.lon !== 0 ? position.lon : undefined,
+        };
+        
         const response = await getSalesOnSale(condition, { page: 0, size: 100 });
         setCoupons(response.content);
         const uniqueBrands = Array.from(new Set(response.content.map(c => c.brandName).filter(Boolean)));
@@ -182,7 +235,7 @@ const Main = () => {
       }
     };
     fetchData();
-  }, [searchKeyword]);
+  }, [searchKeyword, selectedCategory, selectedBrand, selectedSort]);
 
   const handleGestureEvent = (event: any) => {
     // 제스처가 활성화된 경우에만 처리
@@ -284,9 +337,23 @@ const Main = () => {
             }}
           />
         )}
-        <BarFilter />
-        <BrandFilterBar brands={brands} />
-        <Filter />
+        <BarFilter 
+          categories={categories}
+          selectedCategoryId={selectedCategoryId}
+          onCategoryChange={(categoryId, saleCategory) => {
+            setSelectedCategoryId(categoryId);
+            setSelectedCategory(saleCategory);
+          }}
+        />
+        <BrandFilterBar 
+          brands={brands}
+          selectedBrand={selectedBrand}
+          onBrandChange={setSelectedBrand}
+        />
+        <Filter 
+          selectedSort={selectedSort}
+          onSortChange={setSelectedSort}
+        />
         <CouponContainer>
           {coupons.map((sale) => (
             <CouponWrapper key={sale.saleId}>
