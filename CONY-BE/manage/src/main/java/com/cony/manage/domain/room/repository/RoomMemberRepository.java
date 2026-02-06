@@ -35,6 +35,13 @@ public interface RoomMemberRepository extends JpaRepository<RoomMember, Long> {
      */
     boolean existsByUserIdAndRole(Long userId, RoomRole role);
 
+    /**
+     * 사용자가 특정 역할로 기본방을 제외한 공유방에 참여 중인지 확인 (탈퇴 검증용)
+     */
+    @Query("SELECT CASE WHEN COUNT(rm) > 0 THEN true ELSE false END " +
+           "FROM RoomMember rm WHERE rm.user.id = :userId AND rm.role = :role AND rm.room.isDefault = false")
+    boolean existsByUserIdAndRoleAndRoomIsDefaultFalse(@Param("userId") Long userId, @Param("role") RoomRole role);
+
     // 방에 참여 중인 멤버 수를 조회합니다 (정원 초과 확인용).
     long countByRoomId(Long roomId);
 

@@ -10,6 +10,7 @@ import com.cony.payment.domain.user.entity.User;
 import com.cony.payment.domain.user.repository.UserRepository;
 import com.cony.payment.global.error.CustomException;
 import com.cony.payment.global.error.ErrorCode;
+import com.cony.payment.infrastructure.manage.client.ManageClient;
 import lombok.RequiredArgsConstructor;
 import lombok.extern.slf4j.Slf4j;
 import org.springframework.stereotype.Service;
@@ -24,6 +25,7 @@ public class ReportService {
     private final ReportRepository reportRepository;
     private final UserRepository userRepository;
     private final SaleRepository saleRepository;
+    private final ManageClient manageClient;
 
     /**
      * [사용자] 신고 접수
@@ -81,6 +83,17 @@ public class ReportService {
         } else if (count >= 2) {
             targetUser.banAccount();
             log.info("유저 영구 정지 처리됨: userId={}", targetUser.getId());
+        }
+
+        // Manage 서버 유저 상태 동기화
+        try {
+            manageClient.updateUserStatus(
+                    targetUser.getId(),
+                    targetUser.getStatus().name(),
+                    targetUser.getReportCount(),
+                    targetUser.getSuspensionEndAt());
+        } catch (Exception e) {
+            log.warn("Manage 서버 유저 상태 동기화 실패: userId={}", targetUser.getId(), e);
         }
     }
 }

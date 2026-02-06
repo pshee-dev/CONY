@@ -17,6 +17,8 @@ import org.springframework.web.client.RestTemplate;
 import org.springframework.web.context.request.RequestContextHolder;
 import org.springframework.web.context.request.ServletRequestAttributes;
 
+import org.springframework.web.util.UriComponentsBuilder;
+
 @Slf4j
 @Component
 @RequiredArgsConstructor
@@ -24,6 +26,35 @@ public class PaymentClient {
 
     private final RestTemplate restTemplate;
     private final PaymentServerProperties paymentServerProperties;
+
+    /**
+     * 회원 탈퇴 요청 (동기화)
+     * @param userId 탈퇴할 사용자 ID
+     */
+    public void withdrawUser(Long userId) {
+        String url = UriComponentsBuilder.fromHttpUrl(paymentServerProperties.getUrl())
+                .path("/v1/users/{userId}/withdraw")
+                .buildAndExpand(userId)
+                .toUriString();
+
+        log.info("Payment 서버 회원 탈퇴(동기화) 요청: userId={}, url={}", userId, url);
+
+        try {
+            restTemplate.exchange(
+                    url,
+                    HttpMethod.PUT,
+                    createHttpEntity(),
+                    new ParameterizedTypeReference<ApiResponse<Void>>() {}
+            );
+            log.info("Payment 서버 회원 탈퇴(동기화) 성공: userId={}", userId);
+
+        } catch (Exception e) {
+            log.error("Payment 서버 회원 탈퇴(동기화) 실패: userId={}", userId, e);
+            // 탈퇴는 중요한 작업이므로 예외를 던져서 트랜잭션을 롤백하거나,
+            // 정책에 따라 로그만 남기고 진행할 수 있습니다. 
+            // 여기서는 Manage 탈퇴는 성공해야 하므로 로그만 남깁니다 (재시도 로직 필요할 수 있음).
+        }
+    }
 
     /**
      * 사용자의 판매중인 상품 개수 조회

@@ -181,7 +181,7 @@ class UserServiceTest {
 
         given(userRepository.findById(userId)).willReturn(Optional.of(user));
         given(paymentClient.getOnSaleCount(userId)).willReturn(0L);
-        given(roomMemberRepository.existsByUserIdAndRole(userId, RoomRole.OWNER)).willReturn(false);
+        given(roomMemberRepository.existsByUserIdAndRoleAndRoomIsDefaultFalse(userId, RoomRole.OWNER)).willReturn(false);
 
         // when
         WithdrawalCheckResponseDto result = userService.checkWithdrawal(userId);
@@ -201,7 +201,7 @@ class UserServiceTest {
 
         given(userRepository.findById(userId)).willReturn(Optional.of(user));
         given(paymentClient.getOnSaleCount(userId)).willReturn(3L);
-        given(roomMemberRepository.existsByUserIdAndRole(userId, RoomRole.OWNER)).willReturn(false);
+        given(roomMemberRepository.existsByUserIdAndRoleAndRoomIsDefaultFalse(userId, RoomRole.OWNER)).willReturn(false);
 
         // when
         WithdrawalCheckResponseDto result = userService.checkWithdrawal(userId);
@@ -221,7 +221,7 @@ class UserServiceTest {
 
         given(userRepository.findById(userId)).willReturn(Optional.of(user));
         given(paymentClient.getOnSaleCount(userId)).willReturn(0L);
-        given(roomMemberRepository.existsByUserIdAndRole(userId, RoomRole.OWNER)).willReturn(true);
+        given(roomMemberRepository.existsByUserIdAndRoleAndRoomIsDefaultFalse(userId, RoomRole.OWNER)).willReturn(true);
 
         // when
         WithdrawalCheckResponseDto result = userService.checkWithdrawal(userId);
@@ -241,7 +241,7 @@ class UserServiceTest {
 
         given(userRepository.findById(userId)).willReturn(Optional.of(user));
         given(paymentClient.getOnSaleCount(userId)).willReturn(2L);
-        given(roomMemberRepository.existsByUserIdAndRole(userId, RoomRole.OWNER)).willReturn(true);
+        given(roomMemberRepository.existsByUserIdAndRoleAndRoomIsDefaultFalse(userId, RoomRole.OWNER)).willReturn(true);
 
         // when
         WithdrawalCheckResponseDto result = userService.checkWithdrawal(userId);
@@ -262,7 +262,7 @@ class UserServiceTest {
 
         given(userRepository.findById(userId)).willReturn(Optional.of(user));
         given(paymentClient.getOnSaleCount(userId)).willReturn(0L);
-        given(roomMemberRepository.existsByUserIdAndRole(userId, RoomRole.OWNER)).willReturn(false);
+        given(roomMemberRepository.existsByUserIdAndRoleAndRoomIsDefaultFalse(userId, RoomRole.OWNER)).willReturn(false);
 
         // when
         userService.withdraw(userId);
@@ -313,7 +313,7 @@ class UserServiceTest {
 
         given(userRepository.findById(userId)).willReturn(Optional.of(user));
         given(paymentClient.getOnSaleCount(userId)).willReturn(1L);
-        given(roomMemberRepository.existsByUserIdAndRole(userId, RoomRole.OWNER)).willReturn(false);
+        given(roomMemberRepository.existsByUserIdAndRoleAndRoomIsDefaultFalse(userId, RoomRole.OWNER)).willReturn(false);
 
         // when & then
         assertThatThrownBy(() -> userService.withdraw(userId))

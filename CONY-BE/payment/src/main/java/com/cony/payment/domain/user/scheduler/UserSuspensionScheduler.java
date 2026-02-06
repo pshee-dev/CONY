@@ -3,6 +3,7 @@ package com.cony.payment.domain.user.scheduler;
 import com.cony.payment.domain.user.entity.User;
 import com.cony.payment.domain.user.enums.UserStatus;
 import com.cony.payment.domain.user.repository.UserRepository;
+import com.cony.payment.infrastructure.manage.client.ManageClient;
 import lombok.RequiredArgsConstructor;
 import lombok.extern.slf4j.Slf4j;
 import org.springframework.scheduling.annotation.Scheduled;
@@ -18,6 +19,7 @@ import java.util.List;
 public class  UserSuspensionScheduler {
 
     private final UserRepository userRepository;
+    private final ManageClient manageClient;
 
     /**
      * 매일 자정(00:00)에 정지 기간이 만료된 사용자를 찾아 정지를 해제합니다.
@@ -34,6 +36,13 @@ public class  UserSuspensionScheduler {
         for (User user : suspendedUsers) {
             user.checkAndUnban(); // 상태 변경 (ACTIVE)
             log.info("사용자 정지 자동 해제: userId={}, email={}", user.getId(), user.getEmail());
+
+            // Manage 서버 정지 해제 동기화
+            try {
+                manageClient.updateUserStatus(user.getId(), "ACTIVE", user.getReportCount(), null);
+            } catch (Exception e) {
+                log.warn("Manage 서버 정지 해제 동기화 실패: userId={}", user.getId(), e);
+            }
         }
 
         if (!suspendedUsers.isEmpty()) {
