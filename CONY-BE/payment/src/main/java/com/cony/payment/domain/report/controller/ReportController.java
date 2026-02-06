@@ -5,6 +5,7 @@ import com.cony.payment.domain.report.dto.ReportRequestDto;
 import com.cony.payment.domain.report.service.ReportService;
 import com.cony.payment.global.auth.annotation.AuthUser;
 import com.cony.payment.global.common.ApiResponse;
+import jakarta.validation.Valid;
 import lombok.RequiredArgsConstructor;
 import org.springframework.web.bind.annotation.*;
 
@@ -18,7 +19,7 @@ public class ReportController implements ReportControllerDocs {
     @Override
     @PostMapping
     public ApiResponse<Long> createReport(
-            @RequestBody ReportRequestDto request,
+            @Valid @RequestBody ReportRequestDto request,
             @AuthUser Long userId) {
         Long reportId = reportService.createReport(userId, request);
         return ApiResponse.success("신고가 접수되었습니다.", reportId);

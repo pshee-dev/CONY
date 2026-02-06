@@ -47,7 +47,9 @@ public class ReportService {
                 .reporterId(reporterId)
                 .targetUserId(sale.getSellerId())
                 .saleId(request.getSaleId())
-                .reason(request.getReason())
+                .category(request.getCategory())
+                .subCategory(request.getSubCategory())
+                .customReason(request.getCustomReason())
                 .build();
 
         reportRepository.save(report);

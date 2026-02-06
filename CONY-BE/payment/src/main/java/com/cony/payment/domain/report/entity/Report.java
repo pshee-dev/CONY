@@ -1,6 +1,8 @@
 package com.cony.payment.domain.report.entity;
 
+import com.cony.payment.domain.report.enums.ReportCategory;
 import com.cony.payment.domain.report.enums.ReportStatus;
+import com.cony.payment.domain.report.enums.ReportSubCategory;
 import com.cony.payment.global.entity.BaseTimeEntity;
 import jakarta.persistence.*;
 import lombok.AccessLevel;
@@ -29,19 +31,30 @@ public class Report extends BaseTimeEntity {
     @Column(nullable = false)
     private Long saleId;        // 문제의 판매글
 
+    @Enumerated(EnumType.STRING)
     @Column(nullable = false)
-    private String reason;      // 신고 사유
+    private ReportCategory category;  // 신고 대분류
+
+    @Enumerated(EnumType.STRING)
+    @Column(nullable = false)
+    private ReportSubCategory subCategory;  // 신고 소분류
+
+    @Column
+    private String customReason;  // 직접 입력 사유 (CUSTOM 선택 시)
 
     @Enumerated(EnumType.STRING)
     @Column(nullable = false)
     private ReportStatus status;
 
     @Builder
-    public Report(Long reporterId, Long targetUserId, Long saleId, String reason) {
+    public Report(Long reporterId, Long targetUserId, Long saleId,
+                  ReportCategory category, ReportSubCategory subCategory, String customReason) {
         this.reporterId = reporterId;
         this.targetUserId = targetUserId;
         this.saleId = saleId;
-        this.reason = reason;
+        this.category = category;
+        this.subCategory = subCategory;
+        this.customReason = customReason;
         this.status = ReportStatus.PENDING;
     }
 
