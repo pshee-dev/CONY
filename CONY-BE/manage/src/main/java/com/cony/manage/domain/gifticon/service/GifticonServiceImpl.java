@@ -521,6 +521,7 @@ public class GifticonServiceImpl implements GifticonService {
                             .logId(l.getId())
                             .usedAmount(l.getUsedAmount())
                             .usedAt(l.getCreatedAt())
+                            .userName(l.getUserName())
                             .build())
                     .toList();
         }
@@ -708,6 +709,7 @@ public class GifticonServiceImpl implements GifticonService {
         GifticonUsageLog useLog = GifticonUsageLog.builder()
                 .gifticon(gifticon)
                 .usedAmount(amount)
+                .userName(userRepository.findUserNameById(userId))
                 .balanceAfterUse(gifticon.getCurrentBalance())
                 .build();
         gifticonUsageLogRepository.save(useLog);
