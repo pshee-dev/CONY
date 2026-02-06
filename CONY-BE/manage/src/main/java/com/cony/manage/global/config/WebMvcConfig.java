@@ -31,6 +31,11 @@ public class WebMvcConfig implements WebMvcConfigurer {
                 .excludePathPatterns("/swagger-ui/**", "/v3/api-docs/**", "/health-check", "/login/**", "/oauth2/**");
 
         registry.addInterceptor(internalApiInterceptor)
-                .addPathPatterns("/v1/gifticons/*/status", "/v1/gifticons/*/transfer", "/v1/users/*/status");
+                .addPathPatterns(
+                        "/v1/gifticons/auto-sale/**",
+                        "/v1/gifticons/batch",
+                        "/v1/gifticons/*/auto-sale/processed",
+                        "/v1/gifticons/*/status",
+                        "/v1/gifticons/*/transfer");
     }
 }

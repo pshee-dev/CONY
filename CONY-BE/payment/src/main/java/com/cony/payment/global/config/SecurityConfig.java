@@ -21,50 +21,58 @@ import java.util.List;
 @RequiredArgsConstructor
 public class SecurityConfig {
 
-    private final JwtAuthenticationFilter jwtAuthenticationFilter;
+        private final JwtAuthenticationFilter jwtAuthenticationFilter;
 
-    @Bean
-    public SecurityFilterChain filterChain(HttpSecurity http) throws Exception {
-        return http
-                .csrf(AbstractHttpConfigurer::disable)
-                .formLogin(AbstractHttpConfigurer::disable)
-                .httpBasic(AbstractHttpConfigurer::disable)
-                .cors(cors -> cors.configurationSource(corsConfigurationSource()))
-                .sessionManagement(session -> session
-                        .sessionCreationPolicy(SessionCreationPolicy.STATELESS))
-                .authorizeHttpRequests(auth -> auth
-                        .requestMatchers("/health-check", "/actuator/**").permitAll()
-                        .requestMatchers(
-                                "/swagger-ui/**",
-                                "/swagger-resources/**",
-                                "/v3/api-docs/**",
-                                "/webjars/**"
-                        ).permitAll() // Swagger 관련 모든 경로 허용
-                        .requestMatchers("/**").permitAll() // 개발용: 모든 API 허용 (추후 제한 필요)
-                        .anyRequest().authenticated())
-                .addFilterBefore(jwtAuthenticationFilter, UsernamePasswordAuthenticationFilter.class)
-                .build();
-    }
+        @Bean
+        public SecurityFilterChain filterChain(HttpSecurity http) throws Exception {
+                return http
+                                .csrf(AbstractHttpConfigurer::disable)
+                                .formLogin(AbstractHttpConfigurer::disable)
+                                .httpBasic(AbstractHttpConfigurer::disable)
+                                .cors(cors -> cors.configurationSource(corsConfigurationSource()))
+                                .sessionManagement(session -> session
+                                                .sessionCreationPolicy(SessionCreationPolicy.STATELESS))
+                                .authorizeHttpRequests(auth -> auth
+                                                // 1. Health & Swagger (Public)
+                                                .requestMatchers("/health-check", "/actuator/**", "/error").permitAll()
+                                                .requestMatchers("/swagger-ui/**", "/swagger-resources/**",
+                                                                "/v3/api-docs/**", "/webjars/**")
+                                                .permitAll()
 
-    @Bean
-    public CorsConfigurationSource corsConfigurationSource() {
-        CorsConfiguration config = new CorsConfiguration();
+                                                // 2. Payment Callbacks (Public)
+                                                .requestMatchers("/payments/**").permitAll()
 
-        config.setAllowedOriginPatterns(List.of(
-                "http://localhost:3000",        // Next.js (Local)
-                "http://i14c106.p.ssafy.io",    // Production Domain
-                "https://i14c106.p.ssafy.io",   // Production Domain (HTTPS)
-                "http://localhost:8080",        // Manage Server
-                "http://localhost:8081"         // Payment Server Self
-        ));
+                                                // 3. Internal APIs (Protected by Interceptor)
+                                                .requestMatchers(
+                                                                "/v1/users/*/sales/on-sale/count",
+                                                                "/sales/by-gifticon/**")
+                                                .permitAll()
 
-        config.setAllowedMethods(List.of("GET", "POST", "PUT", "DELETE", "PATCH", "OPTIONS"));
-        config.setAllowedHeaders(List.of("*"));
-        config.setAllowCredentials(true);
-        config.setMaxAge(3600L); // 1시간 캐시
+                                                // 4. All other requests require Authentication
+                                                .anyRequest().authenticated())
+                                .addFilterBefore(jwtAuthenticationFilter, UsernamePasswordAuthenticationFilter.class)
+                                .build();
+        }
 
-        UrlBasedCorsConfigurationSource source = new UrlBasedCorsConfigurationSource();
-        source.registerCorsConfiguration("/**", config);
-        return source;
-    }
+        @Bean
+        public CorsConfigurationSource corsConfigurationSource() {
+                CorsConfiguration config = new CorsConfiguration();
+
+                config.setAllowedOriginPatterns(List.of(
+                                "http://localhost:3000", // Next.js (Local)
+                                "http://i14c106.p.ssafy.io", // Production Domain
+                                "https://i14c106.p.ssafy.io", // Production Domain (HTTPS)
+                                "http://localhost:8080", // Manage Server
+                                "http://localhost:8081" // Payment Server Self
+                ));
+
+                config.setAllowedMethods(List.of("GET", "POST", "PUT", "DELETE", "PATCH", "OPTIONS"));
+                config.setAllowedHeaders(List.of("*"));
+                config.setAllowCredentials(true);
+                config.setMaxAge(3600L); // 1시간 캐시
+
+                UrlBasedCorsConfigurationSource source = new UrlBasedCorsConfigurationSource();
+                source.registerCorsConfiguration("/**", config);
+                return source;
+        }
 }

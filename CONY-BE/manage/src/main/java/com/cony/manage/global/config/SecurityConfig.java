@@ -45,26 +45,38 @@ public class SecurityConfig {
                                 .sessionManagement(session -> session
                                                 .sessionCreationPolicy(SessionCreationPolicy.STATELESS))
                                 .authorizeHttpRequests(auth -> auth
-                                                .requestMatchers("/health-check").permitAll() // 로드밸런싱 생존 확인용
+                                                // 1. Health & Swagger (Public)
+                                                .requestMatchers("/health-check", "/error").permitAll()
                                                 .requestMatchers("/swagger-ui/**", "/v3/api-docs/**",
                                                                 "/swagger-ui.html", "/swagger-resources/**",
                                                                 "/webjars/**")
-                                                .permitAll() // Swagger 허용
-                                                .requestMatchers("/v1/auth/**", "/login/oauth2/**").permitAll() // 로그인/회원가입 인증 API 모두에게 접근 허용.
-                                                .requestMatchers("/v1/gifticons/**", "/v1/geofence/**").permitAll() // api 연동을 위해 gifticons, geofence 모두에게 허용
-                                                .requestMatchers("/v1/users/*/status").permitAll() // 내부 API (InternalApiInterceptor로 보호)
-                                                .requestMatchers("/api/v1/auth/**", "/login/oauth2/**").permitAll() // 로그인/회원가입 인증 API 모두에게 접근 허용.
+                                                .permitAll()
+
+                                                // 2. Auth (Public)
+                                                .requestMatchers("/api/v1/auth/**", "/v1/auth/**", "/api/auth/**", "/login/oauth2/**").permitAll()
                                                 .requestMatchers("/actuator/**").permitAll() // Prometheus 등 모니터링을 위한 Actuator 접근 허용
+
+                                                // 3. Internal APIs (Protected by InternalApiInterceptor)
+                                                .requestMatchers(
+                                                                "/v1/gifticons/auto-sale/**",
+                                                                "/v1/gifticons/batch",
+                                                                "/v1/gifticons/*/auto-sale/processed",
+                                                                "/v1/gifticons/*/status",
+                                                                "/v1/gifticons/*/transfer")
+                                                .permitAll()
+
+                                                // 4. All other requests require Authentication
                                                 .anyRequest().authenticated())
                                 .oauth2Login(oauth2 -> oauth2
                                                 .authorizationEndpoint(endpoint -> endpoint
                                                                 .baseUri("/oauth2/authorization"))
                                                 .userInfoEndpoint(userInfo -> userInfo
                                                                 .userService(customOAuth2UserService))
-                                                .successHandler(oAuth2LoginSuccessHandler) // 성공 시
-                                                .failureHandler(oAuth2LoginFailureHandler) // 실패 시
-                                )
-                                .addFilterBefore(jwtAuthenticationFilter, UsernamePasswordAuthenticationFilter.class) // jwt 필터 추가
+                                                .successHandler(oAuth2LoginSuccessHandler)
+                                                .failureHandler(oAuth2LoginFailureHandler))
+                                .addFilterBefore(jwtAuthenticationFilter, UsernamePasswordAuthenticationFilter.class) // jwt
+                                                                                                                      // 필터
+                                                                                                                      // 추가
                                 .build();
         }
 
