@@ -4,7 +4,6 @@ import com.cony.manage.domain.gifticon.controller.docs.GifticonControllerDocs;
 import com.cony.manage.domain.gifticon.dto.TransferOwnershipRequestDto;
 import com.cony.manage.domain.gifticon.enums.GifticonStatus;
 import com.cony.manage.domain.gifticon.dto.*;
-import com.cony.manage.domain.gifticon.entity.Category;
 import com.cony.manage.domain.gifticon.repository.CategoryRepository;
 import com.cony.manage.global.auth.annotation.AuthUser;
 import com.cony.manage.domain.gifticon.service.BrandService;
@@ -231,8 +230,14 @@ public class GifticonController implements GifticonControllerDocs {
     }
 
     @GetMapping("/categories")
-    public ApiResponse<List<Category>> getCategoryList() {
-        return ApiResponse.success("카테고리 목록을 조회했습니다.", categoryRepository.findAllByOrderByDisplayOrderAsc());
+    public ApiResponse<List<CategoryResponseDto>> getCategoryList() {
+        List<String> allowedCategories = List.of("카페", "아이스크림/빙수", "치킨", "편의점");
+        List<CategoryResponseDto> categories = categoryRepository.findAllByOrderByDisplayOrderAsc().stream()
+                .filter(category -> allowedCategories.contains(category.getName()))
+                .map(CategoryResponseDto::from)
+                .toList();
+
+        return ApiResponse.success("카테고리 목록을 조회했습니다.", categories);
     }
 
     @Override
