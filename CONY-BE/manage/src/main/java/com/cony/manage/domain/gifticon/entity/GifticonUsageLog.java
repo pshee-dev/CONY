@@ -24,11 +24,14 @@ public class GifticonUsageLog extends BaseTimeEntity {
     private Integer usedAmount;
     private Integer balanceAfterUse;
 
+    private String userName;
+
     @Builder
-    public GifticonUsageLog(Gifticon gifticon, Integer usedAmount, Integer balanceAfterUse) {
+    public GifticonUsageLog(Gifticon gifticon, Integer usedAmount, Integer balanceAfterUse, String userName) {
         this.gifticon = gifticon;
         this.usedAmount = usedAmount;
         this.balanceAfterUse = balanceAfterUse;
+        this.userName = userName;
     }
 
     public void cancel() {

@@ -18,4 +18,7 @@ public class GifticonUsageLogResponseDto {
     
     @Schema(description = "사용 일시")
     private LocalDateTime usedAt;
+
+    @Schema(description = "사용자")
+    private String userName;
 }
