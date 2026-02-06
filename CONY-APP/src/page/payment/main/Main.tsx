@@ -4,6 +4,7 @@ import { useNavigation } from '@react-navigation/native';
 import styled from 'styled-components/native';
 import { GestureHandlerRootView, PanGestureHandler, State } from 'react-native-gesture-handler';
 import AsyncStorage from '@react-native-async-storage/async-storage';
+import Geolocation from '@react-native-community/geolocation';
 import ContentLayout from '@/components/layout/ContentLayout';
 import SideMenu from '@/components/common/sideMenu/SideMenu';
 import BarFilter from '@/components/payment/common/BarFilter';
@@ -13,8 +14,9 @@ import SearchBar from '@/components/payment/common/SearchBar';
 import BrandFilterBar from '@/components/payment/common/BrandFilterBar';
 import CommonCouponCard from '@/components/common/card/CommonCouponCard';
 import RecentSearch from '@/components/common/RecentSearch';
-import { getSalesOnSale } from '@/api/sale/saleApi';
-import { SaleListResponseDto } from '@/types/sale/sale';
+import { getSalesOnSale, getRecommendations } from '@/api/sale/saleApi';
+import { SaleListResponseDto, RecommendGifticonSummaryDto } from '@/types/sale/sale';
+import { GifticonListResponseDto } from '@/types/gifticon/gifticon';
 import { COLORS } from '@/constants/colors';
 
 const RECENT_SEARCHES_KEY = 'recentSearches_payment';
@@ -63,6 +65,7 @@ const CouponWrapper = styled.View`
 const Main = () => {
   const navigation = useNavigation();
   const [coupons, setCoupons] = useState<SaleListResponseDto[]>([]);
+  const [recommendedCoupons, setRecommendedCoupons] = useState<GifticonListResponseDto[]>([]);
   const [brands, setBrands] = useState<string[]>([]);
   const [isSearchFocused, setIsSearchFocused] = useState(false);
   const [recentSearches, setRecentSearches] = useState<string[]>([]);
@@ -107,6 +110,61 @@ const Main = () => {
       console.error('최근 검색어 저장 실패:', err);
     }
   };
+
+  // 추천 쿠폰 조회
+  useEffect(() => {
+    const fetchRecommended = async () => {
+      try {
+        // 현재 위치 가져오기
+        const getCurrentPosition = (): Promise<{ lat: number; lon: number }> => {
+          return new Promise((resolve, reject) => {
+            Geolocation.getCurrentPosition(
+              (position) => {
+                resolve({
+                  lat: position.coords.latitude,
+                  lon: position.coords.longitude,
+                });
+              },
+              (error) => {
+                console.warn('위치 정보 가져오기 실패:', error);
+                // 위치 정보 실패 시 위/경도 없이 요청
+                resolve({ lat: 0, lon: 0 });
+              },
+              {
+                enableHighAccuracy: false,
+                timeout: 10000,
+                maximumAge: 300000, // 5분 캐시 허용
+              }
+            );
+          });
+        };
+
+        const position = await getCurrentPosition();
+        
+        const response = await getRecommendations({
+          context: 'MARKET',
+          limit: 10,
+          lat: position.lat !== 0 ? position.lat : undefined,
+          lon: position.lon !== 0 ? position.lon : undefined,
+        });
+        // RecommendGifticonSummaryDto를 GifticonListResponseDto 형식으로 변환
+        const converted: GifticonListResponseDto[] = response.items.map(item => ({
+          gifticonId: item.gifticonId,
+          brandName: item.brandName,
+          productName: item.productName,
+          barcodeNumber: '',
+          expiryDate: '', // 추천 API에는 expiryDate가 없으므로 빈 문자열
+          status: 'NOT_USED' as const,
+          imageUrl: item.imageUrl,
+          originalPrice: item.originalPrice,
+        }));
+        setRecommendedCoupons(converted);
+      } catch (err) {
+        console.error('추천 쿠폰 조회 실패:', err);
+      }
+    };
+    fetchRecommended();
+  }, []);
 
   useEffect(() => {
     const fetchData = async () => {
@@ -216,6 +274,16 @@ const Main = () => {
         </StickyRecentSearch>
       )}
       <ContentContainer>
+        {recommendedCoupons.length > 0 && (
+          <CouponList
+            coupons={recommendedCoupons}
+            title="추천 쿠폰"
+            onMoreClick={() => {
+              // 더보기 클릭 시 추천 쿠폰 전체 목록으로 이동하거나 검색어 초기화
+              setSearchKeyword('');
+            }}
+          />
+        )}
         <BarFilter />
         <BrandFilterBar brands={brands} />
         <Filter />

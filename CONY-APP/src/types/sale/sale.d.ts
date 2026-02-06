@@ -55,3 +55,29 @@ export interface PageSaleListResponseDto {
   numberOfElements: number;
   empty: boolean;
 }
+
+export type RecommendContext = 'MARKET' | 'OWNED';
+
+export interface RecommendRequestDto {
+  context?: RecommendContext;
+  limit?: number;
+  lat?: number;
+  lon?: number;
+}
+
+export interface RecommendGifticonSummaryDto {
+  gifticonId: number;
+  brandName: string;
+  productName: string;
+  dDay: number;
+  originalPrice: number;
+  discountRate?: number; // market만
+  salePrice?: number; // market만
+  imageUrl: string;
+}
+
+export interface RecommendResponseDto {
+  context: RecommendContext;
+  limit: number;
+  items: RecommendGifticonSummaryDto[];
+}

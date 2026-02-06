@@ -67,6 +67,8 @@ export const API_ENDPOINTS = {
   SALE_BRANDS: '/sales/brands',
   SALE_SUGGESTIONS: '/sales/suggestions',
   SALE_START: (id: number) => `/sales/${id}/start`,
+  // Recommend
+  RECOMMEND: '/recommend',
   // Purchase
   PURCHASES: '/purchases',
   PURCHASE_MY: '/purchases/my',
