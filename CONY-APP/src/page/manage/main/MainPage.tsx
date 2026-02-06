@@ -14,7 +14,6 @@ import { getUserInfo } from '@/api/user/userApi';
 import { GifticonListResponseDto } from '@/types/gifticon/gifticon';
 
 const GradientContainer = styled.View`
-  padding-top: 5%;
   padding-bottom: 32px;
 `;
 
