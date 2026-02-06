@@ -8,6 +8,8 @@ import type {
   SaleStatsDto,
   PageSaleListResponseDto,
   SaleStatus,
+  RecommendRequestDto,
+  RecommendResponseDto,
 } from '@/types/sale/sale';
 import type { Pageable } from '@/types/gifticon/gifticon';
 
@@ -88,6 +90,13 @@ async function apiCall<T>(
         responseData.message || `API Error: ${responseData.status}`
       );
     }
+
+    console.log('[saleApi] API 응답 성공:', {
+      endpoint,
+      status: responseData.status,
+      message: responseData.message,
+      data: responseData.data,
+    });
 
     return responseData;
   } catch (error) {
@@ -250,6 +259,22 @@ export const getSaleSuggestions = async (): Promise<SaleListResponseDto[]> => {
   const response = await apiCall<SaleListResponseDto[]>(
     API_ENDPOINTS.SALE_SUGGESTIONS,
     { method: 'GET' }
+  );
+  return response.data;
+};
+
+/**
+ * 추천 쿠폰 조회
+ */
+export const getRecommendations = async (
+  request: RecommendRequestDto
+): Promise<RecommendResponseDto> => {
+  const response = await apiCall<RecommendResponseDto>(
+    API_ENDPOINTS.RECOMMEND,
+    {
+      method: 'POST',
+      body: JSON.stringify(request),
+    }
   );
   return response.data;
 };

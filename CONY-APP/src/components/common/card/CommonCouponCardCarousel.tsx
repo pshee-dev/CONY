@@ -24,7 +24,6 @@ const CommonCouponCardCarousel = ({
   if (!coupons || coupons.length === 0) {
     return null;
   }
-
   return (
     <View style={styles.container}>
       {title && (
