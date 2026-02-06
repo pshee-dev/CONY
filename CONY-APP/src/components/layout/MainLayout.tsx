@@ -2,6 +2,7 @@ import React, { ReactNode, useState, useRef } from 'react';
 import styled from 'styled-components/native';
 import { GestureHandlerRootView, PanGestureHandler, State } from 'react-native-gesture-handler';
 import { Dimensions } from 'react-native';
+import { SafeAreaView } from 'react-native-safe-area-context';
 import Header from '@/components/common/header/Header';
 import Footer from '@/components/common/footer/Footer';
 import SideMenu from '@/components/common/sideMenu/SideMenu';
@@ -10,15 +11,17 @@ import { COLORS } from '@/constants/colors';
 const { width: SCREEN_WIDTH } = Dimensions.get('window');
 const SWIPE_AREA_WIDTH = SCREEN_WIDTH * 0.1; // 좌측 10% 영역
 
-const Container = styled.View`
+const Container = styled(SafeAreaView)`
+  flex: 1;
+`;
+
+const InnerContainer = styled.View`
   flex: 1;
 `;
 
 
 const ContentSection = styled.ScrollView.attrs({
-  contentContainerStyle: {
-    paddingBottom: '5%',
-  },
+
 })`
   flex: 1;
 `;
@@ -135,7 +138,7 @@ const MainLayout = ({
           activeOffsetX={[-10, 10]}
           failOffsetY={[-10, 10]}
         >
-          <Container>
+          <InnerContainer>
             <Header
               type={headerType}
               title={headerTitle}
@@ -154,7 +157,7 @@ const MainLayout = ({
               {children}
             </ContentSection>
             <Footer />
-          </Container>
+          </InnerContainer>
         </PanGestureHandler>
         <SideMenu visible={menuVisible} onClose={() => setMenuVisible(false)} />
       </Container>

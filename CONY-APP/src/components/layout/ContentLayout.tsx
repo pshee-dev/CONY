@@ -1,12 +1,13 @@
 import React, { ReactNode } from 'react';
 import { Dimensions } from 'react-native';
 import styled from 'styled-components/native';
+import { SafeAreaView } from 'react-native-safe-area-context';
 import Header from '../common/header/Header';
 import Footer from '../common/footer/Footer';
 import { COLORS } from '../../constants/colors';
 
 
-const Container = styled.View`
+const Container = styled(SafeAreaView)`
   flex: 1;
   width: 100%;
   background-color: '#f5f5f5';
