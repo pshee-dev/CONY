@@ -36,6 +36,11 @@ export interface GifticonRoomResponseDto {
   expiryDate: string;
   dDay: string;
   status: 'NOT_USED' | 'IN_USE' | 'USED';
+  originalPrice: number;
+  barcodeNumber: string;
+  isOwner: boolean;
+  roomId?: number;
+  roomName?: string;
 }
 
 export interface PageGifticonRoomResponseDto {

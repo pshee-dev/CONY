@@ -50,11 +50,11 @@ const CouponsContainer = styled.View`
 const CouponList = () => {
   const route = useRoute();
   const routeParams = route.params as { initialSort?: SortType; initialExpiringSoon?: boolean } | undefined;
-  
+
   // MainPage에서 받은 filter 정보를 그대로 저장 (CouponDetail로 전달하기 위해)
   const [routeFilter, setRouteFilter] = useState<{ initialSort?: SortType; initialExpiringSoon?: boolean } | undefined>(routeParams);
   console.log('[CouponList] routeFilter:', routeFilter);
-  
+
   const [coupons, setCoupons] = useState<GifticonListResponseDto[]>([]);
   const [selectedSort, setSelectedSort] = useState<SortType>(routeParams?.initialSort || 'period');
   const [selectedType, setSelectedType] = useState<AvailableType>('available');
@@ -102,14 +102,17 @@ const CouponList = () => {
             gifticonId: item.gifticonId,
             brandName: item.brandName,
             productName: item.productName,
-            barcodeNumber: '', // Room API에서는 바코드 정보가 없음
+            barcodeNumber: item.barcodeNumber, // Room API에서 바코드 정보 제공
             imageUrl: item.imageUrl,
             expiryDate: item.expiryDate,
             dDay: item.dDay,
             status: item.status,
-            originalPrice: 0, // Room API에서는 가격 정보가 없음
+            originalPrice: item.originalPrice, // Room API에서 가격 정보 제공
             currentBalance: 0,
             type: 'PRODUCT' as const, // 기본값
+            isOwner: item.isOwner,
+            roomId: item.roomId,
+            roomName: item.roomName,
           }));
         }
 
@@ -144,7 +147,7 @@ const CouponList = () => {
 
       // 필터 조건 설정
       const condition: GifticonSearchCondition = {};
-      
+
       if (selectedType === 'available') {
         condition.excludeUsed = true;
       } else if (selectedType === 'used') {
@@ -167,11 +170,11 @@ const CouponList = () => {
         { page: 0, size: 50, sort },
         condition
       );
-      
+
       console.log('[CouponList] API 응답:', JSON.stringify(response, null, 2));
       console.log('[CouponList] response.content:', response.content);
       console.log('[CouponList] response.content 타입:', typeof response.content);
-      
+
       // 응답 구조 확인 및 안전 처리
       let filteredCoupons: GifticonListResponseDto[] = [];
       if (response && response.content && Array.isArray(response.content)) {
@@ -182,7 +185,7 @@ const CouponList = () => {
       } else {
         console.warn('[CouponList] 예상치 못한 응답 구조:', response);
       }
-      
+
       // 사용완료만 보기 필터 (백엔드에 status 필터가 없어서 클라이언트에서 필터링)
       if (selectedType === 'used') {
         filteredCoupons = filteredCoupons.filter(
@@ -209,27 +212,27 @@ const CouponList = () => {
   const prevRouteParamsString = useRef<string>(routeParamsString);
   const prevSelectedSort = useRef<SortType>(selectedSort);
   const prevExpiringSoon = useRef<boolean>(expiringSoon);
-  
+
   // route params가 변경될 때만 상태 업데이트 (MainPage에서 navigate할 때)
   useEffect(() => {
     const params = route.params as { initialSort?: SortType; initialExpiringSoon?: boolean } | undefined;
-    
+
     // route params가 실제로 변경되었는지 확인
     if (prevRouteParamsString.current !== routeParamsString) {
       console.log('[CouponList] route params 변경 감지:', params);
       prevRouteParamsString.current = routeParamsString;
-      
+
       // route params가 변경되면 routeFilter와 필터 상태 업데이트
       if (params) {
         console.log('[CouponList] route params로 필터 상태 업데이트');
         setRouteFilter(params);
-        
+
         // initialSort가 있으면 업데이트
         if (params.initialSort !== undefined) {
           setSelectedSort(params.initialSort);
           prevSelectedSort.current = params.initialSort;
         }
-        
+
         // initialExpiringSoon이 있으면 업데이트
         if (params.initialExpiringSoon !== undefined) {
           setExpiringSoon(params.initialExpiringSoon);
@@ -243,7 +246,7 @@ const CouponList = () => {
   useEffect(() => {
     // 이전 값과 비교하여 실제로 사용자가 변경한 경우만 업데이트
     const isUserChange = prevSelectedSort.current !== selectedSort || prevExpiringSoon.current !== expiringSoon;
-    
+
     if (isUserChange) {
       console.log('[CouponList] 사용자 필터 변경 감지 - selectedSort:', selectedSort, 'expiringSoon:', expiringSoon);
       prevSelectedSort.current = selectedSort;
@@ -260,19 +263,19 @@ const CouponList = () => {
     useCallback(() => {
       const params = route.params as { initialSort?: SortType; initialExpiringSoon?: boolean } | undefined;
       console.log('[CouponList] useFocusEffect - route params:', params);
-      
+
       // initialSort가 있으면 무조건 업데이트 (undefined가 아닌 경우만)
       if (params?.initialSort !== undefined) {
         console.log('[CouponList] useFocusEffect에서 initialSort 설정:', params.initialSort);
         setSelectedSort(params.initialSort);
       }
-      
+
       // initialExpiringSoon이 있으면 무조건 업데이트
       if (params?.initialExpiringSoon !== undefined) {
         console.log('[CouponList] useFocusEffect에서 initialExpiringSoon 설정:', params.initialExpiringSoon);
         setExpiringSoon(params.initialExpiringSoon);
       }
-      
+
       // 화면 포커스 시 데이터 다시 불러오기 (쿠폰 수정 후 돌아올 때 갱신)
       console.log('[CouponList] 화면 포커스됨, 데이터 다시 불러오기...');
       fetchCoupons();
@@ -345,15 +348,15 @@ const CouponList = () => {
       <StyledScrollView>
         <ContentContainer>
           <StickyHeader>
-            <FolderList 
-              folders={folders} 
+            <FolderList
+              folders={folders}
               onFolderClick={handleFolderClick}
               onFolderLongPress={handleFolderLongPress}
               onRoomCreated={fetchRooms}
             />
           </StickyHeader>
           <SharedCouponContainer>
-            <ShareCoupon 
+            <ShareCoupon
               invitationCode={selectedRoomId ? rooms.find(r => r.roomId === selectedRoomId)?.roomCode : undefined}
               invitedCount={selectedRoomId ? rooms.find(r => r.roomId === selectedRoomId)?.memberCount : 0}
               onShareClick={() => {
@@ -379,29 +382,29 @@ const CouponList = () => {
               }}
             />
           </SharedCouponContainer>
-          <Filter 
+          <Filter
             key={`filter-${selectedSort}`}
             selectedSort={selectedSort}
             onSortChange={setSelectedSort}
             onSearch={(query) => setSearchKeyword(query)}
           />
-          <AvailableFilter 
+          <AvailableFilter
             selectedType={selectedType}
             onTypeChange={setSelectedType}
           />
           <CouponsContainer>
             {coupons.length > 0 ? (
               coupons.map((coupon) => (
-                <HorizontalGiftCard 
-                  key={coupon.gifticonId} 
+                <HorizontalGiftCard
+                  key={coupon.gifticonId}
                   coupon={coupon}
                   filter={routeFilter}
                 />
               ))
             ) : (
               <StyledText fontSize={14} fontWeight={400} color={COLORS.text.secondary}>
-                {selectedRoomId 
-                  ? `이 폴더에 쿠폰이 없습니다` 
+                {selectedRoomId
+                  ? `이 폴더에 쿠폰이 없습니다`
                   : `쿠폰이 없습니다`}
               </StyledText>
             )}
