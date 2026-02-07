@@ -1,6 +1,6 @@
-import React, { useEffect, useState, useRef } from 'react';
+import React, { useEffect, useState, useRef, useCallback } from 'react';
 import { View, StyleSheet, Dimensions } from 'react-native';
-import { useNavigation } from '@react-navigation/native';
+import { useNavigation, useFocusEffect } from '@react-navigation/native';
 import styled from 'styled-components/native';
 import { GestureHandlerRootView, PanGestureHandler, State } from 'react-native-gesture-handler';
 import AsyncStorage from '@react-native-async-storage/async-storage';
@@ -223,40 +223,49 @@ const Main = () => {
     fetchRecommended();
   }, []);
 
-  useEffect(() => {
-    const fetchData = async () => {
-      try {
-        setLoading(true);
-        
-        const condition = {
-          keyword: searchKeyword || undefined,
-          category: selectedCategory || undefined,
-          brand: selectedBrand || undefined,
-          sort: selectedSort,
-        };
-        
-        console.log('[Main] 판매 목록 조회 조건:', {
-          keyword: condition.keyword,
-          category: condition.category,
-          brand: condition.brand,
-          sort: condition.sort,
-        });
-        
-        const response = await getSalesOnSale(condition, { page: 0, size: 100 });
-        console.log('[Main] 판매 목록 조회 결과:', response.content.length, '개');
-        setCoupons(response.content);
-        // 브랜드 목록은 초기 로드 시 한 번만 설정하므로 여기서는 업데이트하지 않음
-        // 대신 필터링된 결과에 맞는 브랜드만 표시하려면 아래 주석 해제
-        // const filteredBrands = Array.from(new Set(response.content.map(c => c.brandName).filter(Boolean)));
-        // setBrands(filteredBrands.length > 0 ? filteredBrands : allBrands);
-      } catch (err) {
-        console.error('판매 중인 기프티콘 목록 조회 실패:', err);
-      } finally {
-        setLoading(false);
-      }
-    };
-    fetchData();
+  const fetchData = useCallback(async () => {
+    try {
+      setLoading(true);
+      
+      const condition = {
+        keyword: searchKeyword || undefined,
+        category: selectedCategory || undefined,
+        brand: selectedBrand || undefined,
+        sort: selectedSort,
+      };
+      
+      console.log('[Main] 판매 목록 조회 조건:', {
+        keyword: condition.keyword,
+        category: condition.category,
+        brand: condition.brand,
+        sort: condition.sort,
+      });
+      
+      const response = await getSalesOnSale(condition, { page: 0, size: 100 });
+      console.log('[Main] 판매 목록 조회 결과:', response.content.length, '개');
+      setCoupons(response.content);
+      // 브랜드 목록은 초기 로드 시 한 번만 설정하므로 여기서는 업데이트하지 않음
+      // 대신 필터링된 결과에 맞는 브랜드만 표시하려면 아래 주석 해제
+      // const filteredBrands = Array.from(new Set(response.content.map(c => c.brandName).filter(Boolean)));
+      // setBrands(filteredBrands.length > 0 ? filteredBrands : allBrands);
+    } catch (err) {
+      console.error('판매 중인 기프티콘 목록 조회 실패:', err);
+    } finally {
+      setLoading(false);
+    }
   }, [searchKeyword, selectedCategory, selectedBrand, selectedSort]);
+
+  useEffect(() => {
+    fetchData();
+  }, [fetchData]);
+
+  // 화면이 포커스될 때마다 데이터 다시 불러오기 (구매 후 돌아왔을 때 반영)
+  useFocusEffect(
+    useCallback(() => {
+      console.log('[Main] 화면 포커스됨, 데이터 다시 불러오기...');
+      fetchData();
+    }, [fetchData])
+  );
 
   const handleGestureEvent = (event: any) => {
     // 제스처가 활성화된 경우에만 처리
