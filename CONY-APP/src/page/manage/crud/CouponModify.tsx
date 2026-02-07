@@ -277,8 +277,6 @@ const CouponModify = () => {
       // 원격 이미지인 경우 다운로드하여 임시 파일로 저장
       if (imagePath.startsWith('http://') || imagePath.startsWith('https://')) {
         try {
-          Alert.alert('알림', '이미지를 다운로드하는 중입니다...');
-          
           // 임시 파일 경로 생성
           const tempFilePath = `${RNFS.CachesDirectoryPath}/thumbnail_temp_${Date.now()}.jpg`;
           
@@ -322,7 +320,6 @@ const CouponModify = () => {
 
         setThumbnailFile(thumbnailFileData);
         console.log('썸네일 생성 완료:', thumbnailFileData);
-        Alert.alert('성공', '썸네일이 생성되었습니다.\n수정 완료 버튼을 눌러 저장해주세요.');
       } catch (cropError: any) {
         const errorMessage = cropError?.message || cropError?.toString() || '알 수 없는 오류';
         const errorCode = cropError?.code || '';
@@ -405,6 +402,7 @@ const CouponModify = () => {
         <View style={styles.container}>
           <InfoModifyCard
             imageUrl={formData.imageUrl}
+            thumbnailUrl={thumbnailFile?.uri || coupon.thumbnailUrl}
             giftCardName={formData.giftCardName}
             barcode={formData.barcode}
             store={formData.store}

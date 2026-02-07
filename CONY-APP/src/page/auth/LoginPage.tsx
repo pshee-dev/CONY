@@ -1,6 +1,6 @@
-import React from 'react';
-import { View, StyleSheet, Linking, Alert } from 'react-native';
-import { useNavigation } from '@react-navigation/native';
+import React, { useEffect } from 'react';
+import { View, StyleSheet, Linking, Alert, BackHandler } from 'react-native';
+import { useNavigation, useFocusEffect } from '@react-navigation/native';
 import { Svg, Path } from 'react-native-svg';
 import LoginButton from '@/components/common/atomic/LoginButton';
 import { COLORS } from '@/constants/colors';
@@ -46,6 +46,20 @@ const styles = StyleSheet.create({
 
 const LoginPage = () => {
   const navigation = useNavigation();
+
+  // 로그인 페이지에서 뒤로가기 버튼 비활성화
+  useFocusEffect(
+    React.useCallback(() => {
+      const onBackPress = () => {
+        // 뒤로가기 동작을 막음
+        return true;
+      };
+
+      const backHandler = BackHandler.addEventListener('hardwareBackPress', onBackPress);
+
+      return () => backHandler.remove();
+    }, [])
+  );
 
   const handleOAuthLogin = async (provider: 'google' | 'apple' | 'kakao') => {
     try {

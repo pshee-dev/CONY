@@ -1,10 +1,12 @@
-import React from 'react';
+import React, { useState } from 'react';
+import { View } from 'react-native';
 import styled from 'styled-components/native';
 import { GifticonDetailResponseDto } from '@/types/gifticon/gifticon';
 import { COLORS } from '@/constants/colors';
 import { StyledText } from '@/utils/StyledText';
 import { calculateDaysUntilExpiration } from '@/utils/DayUtils';
 import DdayView from '@/components/common/card/atomic/DdayView';
+import ImageFullscreenModal from '@/components/common/image/ImageFullscreenModal';
 
 const Container = styled.View`
   background-color: ${COLORS.white};
@@ -21,7 +23,7 @@ const Container = styled.View`
   width: 100%;
 `;
 
-const ImageContainer = styled.View`
+const ImageContainer = styled.TouchableOpacity`
   position: relative;
   width: 50%;
   max-width: 300px;
@@ -108,6 +110,7 @@ const DetailInfoCard = ({
   discountRate,
   salePrice,
 }: DetailInfoCardProps) => {
+  const [isImageModalVisible, setIsImageModalVisible] = useState(false);
   const daysUntilExpiration = calculateDaysUntilExpiration(coupon.expiryDate);
   const formattedExpiration = formatExpirationDate(coupon.expiryDate);
   // salePrice가 있으면 할인된 가격, 없으면 coupon.originalPrice 사용
@@ -116,17 +119,39 @@ const DetailInfoCard = ({
   const formattedOriginalPrice = originalPrice ? originalPrice.toLocaleString('ko-KR') : '';
   const displayDiscountRate = discountRate || 0;
 
+  // 썸네일이 있으면 썸네일을, 없으면 원본 이미지를 표시
+  const thumbnailUri = coupon.thumbnailUrl ? coupon.thumbnailUrl.trim() : null;
+  const displayImageUri = thumbnailUri || (coupon.imageUrl ? coupon.imageUrl.trim() : null);
+  // 모달에는 항상 원본 이미지를 표시
+  const originalImageUri = coupon.imageUrl ? coupon.imageUrl.trim() : null;
+
   return (
     <Container>
-      <ImageContainer>
+      <ImageContainer
+        activeOpacity={0.9}
+        onPress={() => {
+          if (originalImageUri || displayImageUri) {
+            setIsImageModalVisible(true);
+          }
+        }}
+      >
         <DdayWrapper>
           <DdayView type="gift" dday={daysUntilExpiration} size="Medium" />
         </DdayWrapper>
-        <ProductImage 
-          source={{ uri: coupon.thumbnailUrl || coupon.imageUrl }} 
-          resizeMode="cover" 
-        />
+        {displayImageUri ? (
+          <ProductImage 
+            source={{ uri: displayImageUri }} 
+            resizeMode="cover" 
+          />
+        ) : (
+          <View style={{ width: '100%', height: '100%', backgroundColor: COLORS.background.lightGray, borderRadius: 16 }} />
+        )}
       </ImageContainer>
+      <ImageFullscreenModal
+        visible={isImageModalVisible}
+        imageUrl={originalImageUri || displayImageUri}
+        onClose={() => setIsImageModalVisible(false)}
+      />
 
       <InfoContainer>
         <InfoTextContainer>

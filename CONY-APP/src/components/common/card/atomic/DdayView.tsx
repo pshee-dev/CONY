@@ -38,8 +38,9 @@ const DdayText = styled.Text<{ fontSize: number }>`
 const DdayView: React.FC<DdayViewProps> = ({ type, dday, size }) => {
   // NaN 또는 유효하지 않은 값 처리
   const validDday = isNaN(dday) || !isFinite(dday) ? 0 : dday;
-  const isExpired = validDday <= 0;
-  const displayText = isExpired ? '기간 만료' : `D-${validDday}`;
+  // 0일(오늘까지)은 만료가 아니라 D-Day로 표시
+  const isExpired = validDday < 0;
+  const displayText = isExpired ? '기간 만료' : validDday === 0 ? 'D-0' : `D-${validDday}`;
   const fontSize = size === 'Small' ? 10 : size === 'Medium' ? 12 : 14;
   const containerSize = size === 'Small' ? 40 : size === 'Medium' ? 50 : 60;
   const height = containerSize * 0.65;
