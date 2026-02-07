@@ -12,8 +12,9 @@ import GeofenceTestCard from '@/components/mypage/GeofenceTestCard';
 import { COLORS } from '@/constants/colors';
 import { getMyGifticons } from '@/api/gifticon/gifticonApi';
 import { getMyRooms, getGifticonsInRoom } from '@/api/room/roomApi';
-import { getMySaleStats } from '@/api/sale/saleApi';
+import { getMySaleStats, getMySales } from '@/api/sale/saleApi';
 import { GifticonListResponseDto } from '@/types/gifticon/gifticon';
+import { SaleListResponseDto } from '@/types/sale/sale';
 
 const Container = styled.View`
   padding: 5% 0;
@@ -61,9 +62,20 @@ const Mypage = () => {
         const saleStats = await getMySaleStats();
         setSoldCouponCount((saleStats.onSaleCount || 0) + (saleStats.pendingCount || 0));
 
-        // 판매 중인 기프티콘 목록
-        const sellingResponse = await getMyGifticons({ page: 0, size: 20 });
-        setSellingCoupons(sellingResponse.content);
+        // 판매 중인 기프티콘 목록 (판매 중인 판매글만 조회)
+        const sellingResponse = await getMySales('ON_SALE', undefined, { page: 0, size: 20 });
+        // SaleListResponseDto를 GifticonListResponseDto 형식으로 변환
+        const convertedCoupons: GifticonListResponseDto[] = sellingResponse.content.map(sale => ({
+          gifticonId: sale.gifticonId,
+          brandName: sale.brandName,
+          productName: sale.productName,
+          barcodeNumber: '',
+          expiryDate: sale.expiryDate,
+          status: 'NOT_USED' as const,
+          imageUrl: sale.imageUrl,
+          originalPrice: sale.originalPrice,
+        }));
+        setSellingCoupons(convertedCoupons);
       } catch (err) {
         console.error('데이터 조회 실패:', err);
       }

@@ -4,9 +4,11 @@ import styled from 'styled-components/native';
 import { useNavigation, useFocusEffect } from '@react-navigation/native';
 import { COLORS } from '@/constants/colors';
 import { StyledText } from '@/utils/StyledText';
-import { getUserInfo } from '@/api/user/userApi';
+import { getUserInfo, updateUserName } from '@/api/user/userApi';
 import { UserInfo } from '@/types/user/user';
 import { readyPayment } from '@/api/payment/paymentApi';
+import ChargeAmountModal from '@/components/common/atomic/ChargeAmountModal';
+import NicknameEditModal from '@/components/common/atomic/NicknameEditModal';
 
 const Container = styled.View`
   background-color: ${COLORS.white};
@@ -85,6 +87,8 @@ const MyInfoCard = () => {
   const [userInfo, setUserInfo] = useState<UserInfo | null>(null);
   const [loading, setLoading] = useState(true);
   const [isCharging, setIsCharging] = useState(false);
+  const [showChargeModal, setShowChargeModal] = useState(false);
+  const [showNicknameModal, setShowNicknameModal] = useState(false);
 
   const fetchUserInfo = useCallback(async () => {
     try {
@@ -121,36 +125,23 @@ const MyInfoCard = () => {
 
   const formattedBalance = userInfo.balance.toLocaleString();
 
-  const handleCharge = async () => {
+  const handleCharge = () => {
     if (isCharging) return;
+    setShowChargeModal(true);
+  };
 
-    // 충전 금액 선택
-    Alert.alert(
-      '코인 충전',
-      '충전할 금액을 선택해주세요.',
-      [
-        {
-          text: '5,000원',
-          onPress: () => chargeCoin(5000),
-        },
-        {
-          text: '10,000원',
-          onPress: () => chargeCoin(10000),
-        },
-        {
-          text: '20,000원',
-          onPress: () => chargeCoin(20000),
-        },
-        {
-          text: '50,000원',
-          onPress: () => chargeCoin(50000),
-        },
-        {
-          text: '취소',
-          style: 'cancel',
-        },
-      ]
-    );
+  const handleSelectAmount = (amount: number) => {
+    chargeCoin(amount);
+  };
+
+  const handleEditInfo = () => {
+    setShowNicknameModal(true);
+  };
+
+  const handleSaveNickname = async (newName: string) => {
+    await updateUserName(newName);
+    // 사용자 정보 다시 불러오기
+    await fetchUserInfo();
   };
 
   const chargeCoin = async (amount: number) => {
@@ -218,13 +209,26 @@ const MyInfoCard = () => {
                 {isCharging ? '충전 중...' : '충전'}
               </StyledText>
             </ChargeButton>
-            <EditButton>
+            <EditButton onPress={handleEditInfo}>
               <StyledText fontSize={10} fontWeight={700} color={COLORS.white}>
                 정보 수정
               </StyledText>
             </EditButton>
           </ButtonRow>
       </InfoSection>
+      
+      <ChargeAmountModal
+        visible={showChargeModal}
+        onClose={() => setShowChargeModal(false)}
+        onSelectAmount={handleSelectAmount}
+      />
+      
+      <NicknameEditModal
+        visible={showNicknameModal}
+        currentName={userInfo.name}
+        onClose={() => setShowNicknameModal(false)}
+        onSave={handleSaveNickname}
+      />
     </Container>
   );
 };

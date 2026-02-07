@@ -227,7 +227,10 @@ const InfoDetailCard = ({ gifticonId, onEdit, onDelete }: InfoDetailCardProps) =
       <ImageContainer
         activeOpacity={0.9}
         onPress={() => {
-          if (imageUri && imageUri.trim() !== '') {
+          // 썸네일이 있으면 원본 이미지를, 없으면 현재 이미지를 모달에 표시
+          const originalImageUri = coupon.imageUrl ? coupon.imageUrl.trim() : null;
+          const modalImageUri = originalImageUri || imageUri;
+          if (modalImageUri && modalImageUri.trim() !== '') {
             setIsImageModalVisible(true);
           }
         }}
@@ -262,7 +265,7 @@ const InfoDetailCard = ({ gifticonId, onEdit, onDelete }: InfoDetailCardProps) =
       </ImageContainer>
       <ImageFullscreenModal
         visible={isImageModalVisible}
-        imageUrl={imageUri}
+        imageUrl={coupon.imageUrl ? coupon.imageUrl.trim() : imageUri}
         onClose={() => setIsImageModalVisible(false)}
       />
       <InfoContainer>

@@ -153,3 +153,16 @@ export const getUserInfo = async (): Promise<UserInfo> => {
     avatar_url: dashboard.profileImageUrl || undefined,
   };
 };
+
+/**
+ * 사용자 이름(닉네임) 수정
+ */
+export const updateUserName = async (name: string): Promise<void> => {
+  await apiCall<void>(
+    '/v1/users/me/name',
+    {
+      method: 'PATCH',
+      body: JSON.stringify({ name }),
+    }
+  );
+};

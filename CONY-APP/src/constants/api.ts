@@ -90,4 +90,6 @@ export const API_ENDPOINTS = {
   HEALTH_CHECK: '/health-check',
   // User Interaction
   INTERACTIONS: '/interactions',
+  // User
+  USER_UPDATE_NAME: '/v1/users/me/name',
 } as const;

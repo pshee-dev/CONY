@@ -10,7 +10,7 @@ import { getMyRooms } from '@/api/room/roomApi';
 import DatePicker from '@/components/common/atomic/DatePicker';
 import CategorySelector from './CategorySelector';
 import { CategoryResponseDto } from '@/types/gifticon/gifticon';
-import { Svg, Path, Polyline, Line } from 'react-native-svg';
+import { Svg, Path, Polyline, Line, Rect } from 'react-native-svg';
 
 const Container = styled.View`
   width: 80%;
@@ -151,6 +151,7 @@ const EditIcon = () => (
 
 interface InfoModifyCardProps {
   imageUrl?: string;
+  thumbnailUrl?: string; // 썸네일 이미지 URL (있으면 우선 사용)
   giftCardName?: string;
   barcode?: string;
   store?: string;
@@ -182,6 +183,7 @@ interface InfoModifyCardProps {
 
 const InfoModifyCard = ({
   imageUrl = '',
+  thumbnailUrl,
   giftCardName = '',
   barcode = '',
   store = '',
@@ -209,6 +211,7 @@ const InfoModifyCard = ({
   onRoomSelect,
 }: InfoModifyCardProps) => {
   const [localImageUrl, setLocalImageUrl] = useState(imageUrl);
+  const [localThumbnailUrl, setLocalThumbnailUrl] = useState(thumbnailUrl);
   const [localGiftCardName, setLocalGiftCardName] = useState(giftCardName);
   const [localBarcode, setLocalBarcode] = useState(barcode);
   const [localStore, setLocalStore] = useState(store);
@@ -217,9 +220,18 @@ const InfoModifyCard = ({
   const [localPrice, setLocalPrice] = useState(price.toString());
   const [localExpirationDate, setLocalExpirationDate] = useState(expirationDate);
 
+  // 표시할 이미지 URL: 썸네일이 있으면 썸네일, 없으면 원본 이미지
+  const displayImageUrl = localThumbnailUrl && localThumbnailUrl.trim() !== '' 
+    ? localThumbnailUrl.trim() 
+    : (localImageUrl && localImageUrl.trim() !== '' ? localImageUrl.trim() : '');
+
   useEffect(() => {
     setLocalImageUrl(imageUrl);
   }, [imageUrl]);
+
+  useEffect(() => {
+    setLocalThumbnailUrl(thumbnailUrl);
+  }, [thumbnailUrl]);
 
   useEffect(() => {
     setLocalGiftCardName(giftCardName);
@@ -352,8 +364,8 @@ const InfoModifyCard = ({
       <Container>
         <ImageSection>
           <ImageCard>
-            {localImageUrl ? (
-              <ProductImage source={{ uri: localImageUrl }} />
+            {displayImageUrl ? (
+              <ProductImage source={{ uri: displayImageUrl }} />
             ) : (
               <EmptyImageContainer>
                 <StyledText fontSize={12} fontWeight={400} color={COLORS.text.secondary}>
@@ -362,12 +374,12 @@ const InfoModifyCard = ({
               </EmptyImageContainer>
             )}
           <ButtonRow>
-            {localImageUrl && onThumbnailCreate && (
+            {displayImageUrl && onThumbnailCreate && (
               <ThumbnailButton onPress={onThumbnailCreate}>
-                <Svg width={18} height={18} viewBox="0 0 24 24" fill="none" stroke={COLORS.primary} strokeWidth={2}>
-                  <Path d="M21 15v4a2 2 0 0 1-2 2H5a2 2 0 0 1-2-2v-4" />
-                  <Polyline points="17 8 12 3 7 8" />
-                  <Line x1="12" y1="3" x2="12" y2="15" />
+                <Svg width={18} height={18} viewBox="0 0 24 24" fill="none" stroke={COLORS.primary} strokeWidth={2} strokeLinecap="round" strokeLinejoin="round">
+                  <Rect x="3" y="3" width="18" height="18" rx="2" />
+                  <Line x1="3" y1="12" x2="21" y2="12" />
+                  <Line x1="12" y1="3" x2="12" y2="21" />
                 </Svg>
               </ThumbnailButton>
             )}
@@ -390,8 +402,8 @@ const InfoModifyCard = ({
     <Container>
       <ImageSection>
         <ImageCard>
-            {localImageUrl ? (
-              <ProductImage source={{ uri: localImageUrl }} />
+            {displayImageUrl ? (
+              <ProductImage source={{ uri: displayImageUrl }} />
             ) : (
               <EmptyImageContainer>
                 <StyledText fontSize={12} fontWeight={400} color={COLORS.text.secondary}>
@@ -400,12 +412,12 @@ const InfoModifyCard = ({
               </EmptyImageContainer>
             )}
             <ButtonRow>
-              {localImageUrl && onThumbnailCreate && (
+              {displayImageUrl && onThumbnailCreate && (
                 <ThumbnailButton onPress={onThumbnailCreate}>
-                  <Svg width={18} height={18} viewBox="0 0 24 24" fill="none" stroke={COLORS.primary} strokeWidth={2}>
-                    <Path d="M21 15v4a2 2 0 0 1-2 2H5a2 2 0 0 1-2-2v-4" />
-                    <Polyline points="17 8 12 3 7 8" />
-                    <Line x1="12" y1="3" x2="12" y2="15" />
+                  <Svg width={18} height={18} viewBox="0 0 24 24" fill="none" stroke={COLORS.primary} strokeWidth={2} strokeLinecap="round" strokeLinejoin="round">
+                    <Rect x="3" y="3" width="18" height="18" rx="2" />
+                    <Line x1="3" y1="12" x2="21" y2="12" />
+                    <Line x1="12" y1="3" x2="12" y2="21" />
                   </Svg>
                 </ThumbnailButton>
               )}
