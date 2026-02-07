@@ -8,8 +8,7 @@ import { Svg, Path, Circle, Line } from 'react-native-svg';
 
 const Container = styled.View<{ $type: 'default' | 'main' | 'back'; $scrollTop: number }>`
   width: 100%;
-  padding-vertical: 13px;
-  padding-horizontal: 20px;
+  padding: 13px 20px;
   flex-direction: row;
   align-items: center;
   justify-content: space-between;
@@ -54,7 +53,8 @@ const TitleContainer = styled.View`
   right: 0;
   align-items: center;
   justify-content: center;
-  padding-horizontal: 60px;
+  padding-left: 60px;
+  padding-right: 60px;
 `;
 
 const Spacer = styled.View`

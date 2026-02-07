@@ -22,12 +22,12 @@ const SearchListContainer = styled.View`
 `;
 
 const SearchItem = styled.TouchableOpacity`
-  padding-vertical: 10px;
-  padding-horizontal: 4px;
+  padding: 10px 4px;
 `;
 
 const EmptyText = styled.View`
-  padding-vertical: 8px;
+  padding-top: 8px;
+  padding-bottom: 8px;
 `;
 
 interface RecentSearchProps {

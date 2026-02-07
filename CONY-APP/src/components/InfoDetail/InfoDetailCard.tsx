@@ -15,8 +15,7 @@ const Container = styled.View`
   background-color: #FFFFFF;
   border-radius: 10px;
   width: 90%;
-  padding-vertical: 10%;
-  padding-horizontal: 20%;
+  padding: 10% 20%;
   align-items: center;
   shadow-color: #000;
   shadow-offset: 0px 4px;
@@ -90,7 +89,8 @@ const BarcodeWrapper = styled.View`
   justify-content: center;
   align-items: center;
   width: 100%;
-  padding-horizontal: 20px;
+  padding-left: 20px;
+  padding-right: 20px;
 `;
 
 const BarcodeText = styled.View`

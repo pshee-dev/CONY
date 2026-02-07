@@ -24,8 +24,7 @@ const Card = styled.View`
 
 const Header = styled.View`
   background-color: ${COLORS.primary};
-  padding-vertical: 6px;
-  padding-horizontal: 8px;
+  padding: 6px 8px;
   border-top-left-radius: 6px;
   border-top-right-radius: 6px;
   align-items: center;
@@ -33,8 +32,7 @@ const Header = styled.View`
 `;
 
 const Content = styled.View`
-  padding-vertical: 8px;
-  padding-horizontal: 8px;
+  padding: 8px;
   align-items: center;
   justify-content: center;
   min-height: 45px;

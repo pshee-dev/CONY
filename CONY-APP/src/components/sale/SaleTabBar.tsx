@@ -7,12 +7,14 @@ const TabContainer = styled.View`
   flex-direction: row;
   border-bottom-width: 1px;
   border-bottom-color: ${COLORS.background.lightGray};
-  padding-horizontal: 20px;
+  padding-left: 20px;
+  padding-right: 20px;
 `;
 
 const Tab = styled.TouchableOpacity<{ active: boolean }>`
   flex: 1;
-  padding-vertical: 16px;
+  padding-top: 16px;
+  padding-bottom: 16px;
   align-items: center;
   border-bottom-width: 2px;
   border-bottom-color: ${(props) => (props.active ? COLORS.primary : 'transparent')};

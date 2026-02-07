@@ -65,8 +65,7 @@ const InviteCodeText = styled(StyledText)`
 `;
 
 const CopyButton = styled.TouchableOpacity`
-  padding-vertical: 6px;
-  padding-horizontal: 12px;
+  padding: 6px 12px;
   background-color: ${COLORS.primary};
   border-radius: 6px;
 `;
@@ -80,7 +79,8 @@ const MemberItem = styled.View`
   align-items: center;
   justify-content: space-between;
   gap: 12px;
-  padding-vertical: 8px;
+  padding-top: 8px;
+  padding-bottom: 8px;
 `;
 
 const MemberInfoContainer = styled.View`
@@ -108,8 +108,7 @@ const MemberRole = styled(StyledText)`
 `;
 
 const DeleteMemberButton = styled.TouchableOpacity`
-  padding-vertical: 4px;
-  padding-horizontal: 8px;
+  padding: 4px 8px;
   border-radius: 6px;
 `;
 
@@ -131,8 +130,7 @@ const ActionButtons = styled.View`
 
 const ActionButton = styled.TouchableOpacity`
   flex: 1;
-  padding-vertical: 12px;
-  padding-horizontal: 16px;
+  padding: 12px 16px;
   border-radius: 8px;
   align-items: center;
   justify-content: center;
@@ -161,8 +159,7 @@ const NameEditButtons = styled.View`
 
 const SaveButton = styled.TouchableOpacity`
   flex: 1;
-  padding-vertical: 8px;
-  padding-horizontal: 16px;
+  padding: 8px 16px;
   border-radius: 8px;
   background-color: ${COLORS.primary};
   align-items: center;
@@ -171,8 +168,7 @@ const SaveButton = styled.TouchableOpacity`
 
 const CancelButton = styled.TouchableOpacity`
   flex: 1;
-  padding-vertical: 8px;
-  padding-horizontal: 16px;
+  padding: 8px 16px;
   border-radius: 8px;
   background-color: ${COLORS.background.lightGray};
   align-items: center;

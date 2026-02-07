@@ -2,6 +2,7 @@ import React, { useEffect, useState, useCallback, useRef } from 'react';
 import { ScrollView } from 'react-native';
 import styled from 'styled-components/native';
 import { useRoute, useFocusEffect } from '@react-navigation/native';
+import Geolocation from '@react-native-community/geolocation';
 import ContentLayout from '@/components/layout/ContentLayout';
 import FolderList from '@/components/couponBox/FolderList';
 import { FolderData } from '@/types/coupon/coupon';
@@ -98,22 +99,33 @@ const CouponList = () => {
         let filteredCoupons: GifticonListResponseDto[] = [];
         if (response && response.content && Array.isArray(response.content)) {
           // GifticonRoomResponseDto를 GifticonListResponseDto 형식으로 변환
-          filteredCoupons = response.content.map(item => ({
-            gifticonId: item.gifticonId,
-            brandName: item.brandName,
-            productName: item.productName,
-            barcodeNumber: item.barcodeNumber, // Room API에서 바코드 정보 제공
-            imageUrl: item.imageUrl,
-            expiryDate: item.expiryDate,
-            dDay: item.dDay,
-            status: item.status,
-            originalPrice: item.originalPrice, // Room API에서 가격 정보 제공
-            currentBalance: 0,
-            type: 'PRODUCT' as const, // 기본값
-            isOwner: item.isOwner,
-            roomId: item.roomId,
-            roomName: item.roomName,
-          }));
+          filteredCoupons = response.content
+            .filter(item => item && item.gifticonId) // 유효한 아이템만 필터링
+            .map(item => {
+              // dDay 문자열을 숫자로 변환 시도
+              let dDayValue: string | undefined = undefined;
+              if (item.dDay) {
+                if (typeof item.dDay === 'string') {
+                  dDayValue = item.dDay; // 문자열 그대로 유지 (HorizontalGiftCard에서 처리)
+                } else if (typeof item.dDay === 'number') {
+                  dDayValue = `D-${item.dDay}`;
+                }
+              }
+              
+              return {
+                gifticonId: item.gifticonId,
+                brandName: (item.brandName && typeof item.brandName === 'string') ? item.brandName.trim() : '', // null/undefined 방지 및 trim
+                productName: (item.productName && typeof item.productName === 'string') ? item.productName.trim() : '', // null/undefined 방지 및 trim
+                barcodeNumber: (item.barcodeNumber && typeof item.barcodeNumber === 'string') ? item.barcodeNumber.trim() : '', // Room API에서 바코드 정보 제공
+                imageUrl: (item.imageUrl && typeof item.imageUrl === 'string') ? item.imageUrl.trim() : '', // null/undefined 방지 및 trim
+                expiryDate: (item.expiryDate && typeof item.expiryDate === 'string') ? item.expiryDate.trim() : '', // null/undefined 방지
+                dDay: dDayValue,
+                status: item.status,
+                originalPrice: (item.originalPrice && typeof item.originalPrice === 'number') ? item.originalPrice : undefined, // Room API에서 가격 정보 포함 (optional)
+                currentBalance: 0,
+                type: 'PRODUCT' as const, // 기본값
+              };
+            });
         }
 
         // 만료 임박 필터 (클라이언트에서 필터링)
@@ -141,8 +153,37 @@ const CouponList = () => {
       } else if (selectedSort === 'registration') {
         sort = ['id,desc'];
       } else if (selectedSort === 'distance') {
-        // 거리순은 위치 정보가 필요하므로 일단 등록순으로 대체
-        sort = ['id,desc'];
+        // 거리순은 위치 정보가 필요하므로 위치 정보를 가져온 후 처리
+        sort = ['id,desc']; // 기본값 (위치 정보가 있으면 백엔드에서 거리 기반 필터링)
+      }
+
+      // 위치 정보 가져오기 (거리순 정렬일 때만)
+      let position: { lat: number; lon: number } | null = null;
+      if (selectedSort === 'distance') {
+        try {
+          position = await new Promise<{ lat: number; lon: number }>((resolve) => {
+            Geolocation.getCurrentPosition(
+              (pos) => {
+                resolve({
+                  lat: pos.coords.latitude,
+                  lon: pos.coords.longitude,
+                });
+              },
+              (error) => {
+                console.warn('[CouponList] 위치 정보 가져오기 실패:', error);
+                resolve({ lat: 0, lon: 0 });
+              },
+              {
+                enableHighAccuracy: false,
+                timeout: 10000,
+                maximumAge: 300000, // 5분 캐시 허용
+              }
+            );
+          });
+        } catch (err) {
+          console.error('[CouponList] 위치 정보 가져오기 중 오류:', err);
+          position = { lat: 0, lon: 0 };
+        }
       }
 
       // 필터 조건 설정
@@ -164,6 +205,20 @@ const CouponList = () => {
       if (searchKeyword.trim()) {
         condition.brandName = searchKeyword.trim();
         condition.productName = searchKeyword.trim();
+      }
+
+      // 거리순 정렬일 때 위치 정보 추가
+      if (selectedSort === 'distance' && position && position.lat !== 0 && position.lon !== 0) {
+        condition.latitude = position.lat;
+        condition.longitude = position.lon;
+        condition.radius = 10000; // 10km 반경 (백엔드에서 근처 브랜드 필터링)
+        console.log('[CouponList] 거리순 정렬 - 위치 정보 전달:', {
+          latitude: condition.latitude,
+          longitude: condition.longitude,
+          radius: condition.radius,
+        });
+      } else if (selectedSort === 'distance') {
+        console.warn('[CouponList] 거리순 정렬을 위해 위치 정보가 필요하지만 위치 정보를 가져올 수 없습니다.');
       }
 
       const response = await getMyGifticons(

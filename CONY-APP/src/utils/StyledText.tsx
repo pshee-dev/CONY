@@ -38,11 +38,25 @@ export const StyledText: React.FC<StyledTextProps> = ({
   ...props
 }) => {
   // children을 안전하게 문자열로 변환
-  const safeChildren = children === null || children === undefined 
-    ? '' 
-    : typeof children === 'number' 
-    ? String(children) 
-    : children;
+  let safeChildren: React.ReactNode = children;
+  
+  if (children === null || children === undefined) {
+    // null이나 undefined는 렌더링하지 않음
+    return null;
+  }
+  
+  if (typeof children === 'number') {
+    safeChildren = String(children);
+  } else if (typeof children === 'string') {
+    // 빈 문자열도 렌더링하지 않음
+    if (children.trim() === '') {
+      return null;
+    }
+    safeChildren = children;
+  } else if (typeof children === 'boolean') {
+    // boolean은 렌더링하지 않음
+    return null;
+  }
 
   return (
     <Text

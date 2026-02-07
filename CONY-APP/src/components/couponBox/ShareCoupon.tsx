@@ -9,8 +9,7 @@ const Container = styled.View`
   width: 90%;
   background-color: ${COLORS.white};
   border-radius: 12px;
-  padding-vertical: 10px;
-  padding-horizontal: 20px;
+  padding: 10px 20px;
   flex-direction: row;
   align-items: space-between;
   justify-content: space-between;

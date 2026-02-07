@@ -106,8 +106,34 @@ interface HorizontalGiftCardProps {
 
 const HorizontalGiftCard = ({ coupon, filter }: HorizontalGiftCardProps) => {
   const navigation = useNavigation();
-  const daysUntilExpiration = calculateDaysUntilExpiration(coupon.expiryDate);
-  const originalPrice = 'originalPrice' in coupon ? coupon.originalPrice : 0;
+  
+  // expiryDate 안전 처리
+  const expiryDate = coupon.expiryDate && typeof coupon.expiryDate === 'string' && coupon.expiryDate.trim() 
+    ? coupon.expiryDate.trim() 
+    : '';
+  
+  // dDay가 문자열인 경우 숫자로 변환 시도, 실패하면 expiryDate로 계산
+  let daysUntilExpiration = 0;
+  if ('dDay' in coupon && coupon.dDay !== undefined && coupon.dDay !== null) {
+    if (typeof coupon.dDay === 'number') {
+      daysUntilExpiration = coupon.dDay;
+    } else if (typeof coupon.dDay === 'string') {
+      // "D-30", "D-0", "EXPIRED" 등의 형식 처리
+      const dDayMatch = coupon.dDay.match(/D-(\d+)/);
+      if (dDayMatch) {
+        daysUntilExpiration = parseInt(dDayMatch[1], 10);
+      } else if (coupon.dDay === 'EXPIRED' || coupon.dDay.includes('만료')) {
+        daysUntilExpiration = -1;
+      }
+    }
+  }
+  
+  // dDay가 없거나 유효하지 않으면 expiryDate로 계산
+  if (daysUntilExpiration === 0 && expiryDate) {
+    daysUntilExpiration = calculateDaysUntilExpiration(expiryDate);
+  }
+  
+  const originalPrice = 'originalPrice' in coupon && coupon.originalPrice ? coupon.originalPrice : 0;
   const hasValidPrice = originalPrice && originalPrice > 0;
   const formattedPrice = hasValidPrice ? originalPrice.toLocaleString('ko-KR') : '';
 
@@ -119,7 +145,9 @@ const HorizontalGiftCard = ({ coupon, filter }: HorizontalGiftCardProps) => {
 
   // Presigned URL을 React Native에서 안정적으로 로드하기 위해 정규화
   // 이미 인코딩된 URL이므로 그대로 사용하되, 공백이나 특수 문자 문제를 방지
-  const imageUri = coupon.imageUrl ? coupon.imageUrl.trim() : null;
+  const imageUri = coupon.imageUrl && typeof coupon.imageUrl === 'string' && coupon.imageUrl.trim() 
+    ? coupon.imageUrl.trim() 
+    : null;
 
   const handleCardClick = () => {
     (navigation as any).navigate('CouponDetail', { 
@@ -144,7 +172,11 @@ const HorizontalGiftCard = ({ coupon, filter }: HorizontalGiftCardProps) => {
         </View>
       )}
       <View style={styles.ddayWrapper}>
-        <DdayView type="gift" dday={daysUntilExpiration} size="Small" />
+        <DdayView 
+          type="gift" 
+          dday={typeof daysUntilExpiration === 'number' ? daysUntilExpiration : 0} 
+          size="Small" 
+        />
       </View>
       <View style={styles.imageContainer}>
         {imageUri ? (
@@ -163,15 +195,15 @@ const HorizontalGiftCard = ({ coupon, filter }: HorizontalGiftCardProps) => {
         )}
       </View>
       <View style={styles.infoContainer}>
-        {coupon.brandName && (
+        {coupon.brandName && typeof coupon.brandName === 'string' && coupon.brandName.trim() && (
           <StyledText fontSize={14} fontWeight={400} color={COLORS.text.secondary}>
-            {coupon.brandName}
+            {coupon.brandName.trim()}
           </StyledText>
         )}
         <View style={styles.textColumn}>
-          {coupon.productName && (
+          {coupon.productName && typeof coupon.productName === 'string' && coupon.productName.trim() && (
             <StyledText fontSize={19} fontWeight={900} color={COLORS.text.primary}>
-              {coupon.productName}
+              {coupon.productName.trim()}
             </StyledText>
           )}
           {hasValidPrice && (

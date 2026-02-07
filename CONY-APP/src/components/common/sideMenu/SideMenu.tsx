@@ -28,7 +28,8 @@ const MenuContainer = styled(Animated.View)`
   background-color: ${COLORS.white};
   z-index: 1000;
   padding-top: 60px;
-  padding-horizontal: 20px;
+  padding-left: 20px;
+  padding-right: 20px;
 `;
 
 const MenuHeader = styled.View`
@@ -41,8 +42,7 @@ const MenuHeader = styled.View`
 const MenuItem = styled.TouchableOpacity`
   flex-direction: row;
   align-items: center;
-  padding-vertical: 16px;
-  padding-horizontal: 12px;
+  padding: 16px 12px;
   border-radius: 8px;
   margin-bottom: 8px;
 `;

@@ -11,8 +11,7 @@ import ImageFullscreenModal from '@/components/common/image/ImageFullscreenModal
 const Container = styled.View`
   background-color: ${COLORS.white};
   border-radius: 20px;
-  padding-vertical: 20%;
-  padding-horizontal: 24px;
+  padding: 20% 24px;
   align-items: center;
   gap: 16px;
   shadow-color: #000;
@@ -81,8 +80,7 @@ const PriceLeftSection = styled.View`
 
 const DiscountBadge = styled.View`
   background-color: ${COLORS.primary};
-  padding-vertical: 4px;
-  padding-horizontal: 10px;
+  padding: 4px 10px;
   border-radius: 0 12px 0 12px;
   position: absolute;
   right: 0;

@@ -46,7 +46,8 @@ const StickyRecentSearch = styled.View`
 `;
 
 const ContentContainer = styled.View`
-  padding-vertical: 20px;
+  padding-top: 20px;
+  padding-bottom: 20px;
   gap: 20px;
 `;
 
@@ -56,7 +57,8 @@ const CouponContainer = styled.View`
   align-items: flex-start;
   flex-wrap: wrap;
   gap: 20px;
-  padding-horizontal: 20px;
+  padding-left: 20px;
+  padding-right: 20px;
 `;
 
 const CouponWrapper = styled.View`
@@ -239,13 +241,21 @@ const Main = () => {
 
         const position = await getCurrentPosition();
         
+        // 거리순 정렬일 때는 위치 정보가 필수
+        const hasValidPosition = position.lat !== 0 && position.lon !== 0;
+        const needsPosition = selectedSort === 'DISTANCE';
+        
+        if (needsPosition && !hasValidPosition) {
+          console.warn('[Main] 거리순 정렬을 위해 위치 정보가 필요하지만 위치 정보를 가져올 수 없습니다.');
+        }
+        
         const condition = {
           keyword: searchKeyword || undefined,
           category: selectedCategory || undefined,
           brand: selectedBrand || undefined,
           sort: selectedSort,
-          latitude: position.lat !== 0 ? position.lat : undefined,
-          longitude: position.lon !== 0 ? position.lon : undefined,
+          latitude: hasValidPosition ? position.lat : undefined,
+          longitude: hasValidPosition ? position.lon : undefined,
         };
         
         console.log('[Main] 판매 목록 조회 조건:', {
@@ -253,6 +263,10 @@ const Main = () => {
           category: condition.category,
           brand: condition.brand,
           sort: condition.sort,
+          latitude: condition.latitude,
+          longitude: condition.longitude,
+          hasValidPosition,
+          needsPosition,
         });
         
         const response = await getSalesOnSale(condition, { page: 0, size: 100 });
