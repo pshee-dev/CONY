@@ -1,5 +1,5 @@
 import React, { useEffect, useState } from 'react';
-import { View, ActivityIndicator } from 'react-native';
+import { View, ActivityIndicator, Platform, NativeModules } from 'react-native';
 import { useNavigation, useRoute } from '@react-navigation/native';
 import AsyncStorage from '@react-native-async-storage/async-storage';
 import { StyledText } from '@/utils/StyledText';
@@ -43,6 +43,17 @@ const OAuthCallback = () => {
             await AsyncStorage.setItem('refreshToken', refreshToken);
           }
           
+          // 위젯을 위한 토큰 및 API URL 저장
+          if (Platform.OS === 'android' && NativeModules.WidgetModule) {
+            try {
+              NativeModules.WidgetModule.saveAccessToken(accessToken);
+              NativeModules.WidgetModule.saveApiBaseUrl(API_BASE_URL);
+              console.log('[OAuthCallback] 위젯 토큰 저장 완료');
+            } catch (e) {
+              console.log('[OAuthCallback] 위젯 모듈 초기화 실패:', e);
+            }
+          }
+          
           // 로그인 성공 후 FCM 토큰 등록 시도
           try {
             const fcmToken = await AsyncStorage.getItem('fcmToken');
@@ -78,6 +89,17 @@ const OAuthCallback = () => {
                 await AsyncStorage.setItem('accessToken', tokens.accessToken);
                 if (tokens.refreshToken) {
                   await AsyncStorage.setItem('refreshToken', tokens.refreshToken);
+                }
+                
+                // 위젯을 위한 토큰 및 API URL 저장
+                if (Platform.OS === 'android' && NativeModules.WidgetModule) {
+                  try {
+                    NativeModules.WidgetModule.saveAccessToken(tokens.accessToken);
+                    NativeModules.WidgetModule.saveApiBaseUrl(API_BASE_URL);
+                    console.log('[OAuthCallback] 위젯 토큰 저장 완료');
+                  } catch (e) {
+                    console.log('[OAuthCallback] 위젯 모듈 초기화 실패:', e);
+                  }
                 }
                 
                 // 로그인 성공 후 FCM 토큰 등록 시도

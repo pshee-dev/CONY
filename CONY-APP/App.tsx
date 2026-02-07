@@ -6,7 +6,7 @@
  */
 
 import React, { useEffect, useState } from 'react';
-import { StatusBar, StyleSheet, useColorScheme, ActivityIndicator, View, Platform, PermissionsAndroid, Alert } from 'react-native';
+import { StatusBar, StyleSheet, useColorScheme, ActivityIndicator, View, Platform, PermissionsAndroid, Alert, NativeModules, AppState } from 'react-native';
 import {
   SafeAreaProvider,
 } from 'react-native-safe-area-context';
@@ -123,6 +123,17 @@ function App() {
         if (accessToken) {
           setInitialRoute('MainPage');
           
+          // 위젯을 위한 토큰 및 API URL 저장
+          if (Platform.OS === 'android' && NativeModules.WidgetModule) {
+            try {
+              NativeModules.WidgetModule.saveAccessToken(accessToken);
+              const { API_BASE_URL } = require('./src/constants/api');
+              NativeModules.WidgetModule.saveApiBaseUrl(API_BASE_URL);
+            } catch (e) {
+              console.log('[App] 위젯 모듈 초기화 실패:', e);
+            }
+          }
+          
           // 로그인된 사용자에게 위치 권한 요청
           // 약간의 지연을 두어 앱이 완전히 로드된 후 권한 요청
           setTimeout(async () => {
@@ -230,6 +241,17 @@ function App() {
             ['accessToken', decodedAccessToken],
             ['refreshToken', decodedRefreshToken],
           ]);
+          
+          // 위젯을 위한 토큰 및 API URL 저장
+          if (Platform.OS === 'android' && NativeModules.WidgetModule) {
+            try {
+              NativeModules.WidgetModule.saveAccessToken(decodedAccessToken);
+              const { API_BASE_URL } = require('./src/constants/api');
+              NativeModules.WidgetModule.saveApiBaseUrl(API_BASE_URL);
+            } catch (e) {
+              console.log('[App] 위젯 모듈 초기화 실패:', e);
+            }
+          }
 
           console.log('[App] 토큰 저장 완료');
 
@@ -298,6 +320,63 @@ function App() {
     subscription.remove();
   }
 }, []);
+
+  // 위젯에서 전달된 Intent 처리
+  useEffect(() => {
+    if (Platform.OS !== 'android') return;
+
+    const handleWidgetIntent = async () => {
+      try {
+        const { NativeModules } = require('react-native');
+        if (!NativeModules.WidgetModule) return;
+
+        // SharedPreferences에서 위젯 Intent 데이터 읽기
+        const { NativeModules: RNModules } = require('react-native');
+        const SharedPreferences = RNModules.SharedPreferences || {
+          getString: async () => null,
+        };
+
+        // MainActivity에서 저장한 gifticonId 읽기
+        const gifticonId = await new Promise<number | null>((resolve) => {
+          if (RNModules.SharedPreferences) {
+            RNModules.SharedPreferences.getString('WidgetIntent', 'gifticonId', (value: string | null) => {
+              resolve(value ? parseInt(value, 10) : null);
+            });
+          } else {
+            resolve(null);
+          }
+        });
+
+        if (gifticonId && gifticonId > 0 && navigationRef.isReady()) {
+          // CouponDetail로 이동
+          (navigationRef as any).navigate('CouponDetail', { id: gifticonId });
+          
+          // Intent 데이터 초기화
+          if (RNModules.SharedPreferences) {
+            RNModules.SharedPreferences.remove('WidgetIntent', 'gifticonId');
+          }
+        }
+      } catch (error) {
+        console.error('[App] 위젯 Intent 처리 오류:', error);
+      }
+    };
+
+    // 앱이 포그라운드로 올 때마다 확인
+    const subscription = AppState.addEventListener('change', (nextAppState) => {
+      if (nextAppState === 'active') {
+        handleWidgetIntent();
+      }
+    });
+
+    // 초기 로드 시에도 확인 (로딩 완료 후)
+    if (!isLoading && navigationRef.isReady()) {
+      handleWidgetIntent();
+    }
+
+    return () => {
+      subscription.remove();
+    };
+  }, [isLoading]);
 
   if (isLoading) {
     return (
