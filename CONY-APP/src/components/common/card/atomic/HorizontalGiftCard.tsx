@@ -134,7 +134,7 @@ const HorizontalGiftCard = ({ coupon, filter }: HorizontalGiftCardProps) => {
       onPress={handleCardClick}
       disabled={false} // 클릭은 가능하지만 시각적으로 비활성화 표시
     >
-      {isDisabled && (
+      {isDisabled && badgeText && (
         <View style={styles.overlay}>
           <View style={styles.badge}>
             <StyledText fontSize={12} fontWeight={700} color={COLORS.white}>
@@ -163,13 +163,17 @@ const HorizontalGiftCard = ({ coupon, filter }: HorizontalGiftCardProps) => {
         )}
       </View>
       <View style={styles.infoContainer}>
-        <StyledText fontSize={14} fontWeight={400} color={COLORS.text.secondary}>
-          {coupon.brandName || ''}
-        </StyledText>
-        <View style={styles.textColumn}>
-          <StyledText fontSize={19} fontWeight={900} color={COLORS.text.primary}>
-            {coupon.productName || ''}
+        {coupon.brandName && (
+          <StyledText fontSize={14} fontWeight={400} color={COLORS.text.secondary}>
+            {coupon.brandName}
           </StyledText>
+        )}
+        <View style={styles.textColumn}>
+          {coupon.productName && (
+            <StyledText fontSize={19} fontWeight={900} color={COLORS.text.primary}>
+              {coupon.productName}
+            </StyledText>
+          )}
           {hasValidPrice && (
             <StyledText fontSize={16} fontWeight={700} color={COLORS.text.primary}>
               {`${formattedPrice}원`}
