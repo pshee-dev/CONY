@@ -27,6 +27,7 @@ import OAuthCallback from './src/page/auth/OAuthCallback';
 import OAuthWebView from './src/page/auth/OAuthWebView';
 import AlertPage from './src/page/mypage/AlertPage';
 import MySalesPage from './src/page/sale/MySalesPage';
+import GeofenceTestPage from './src/page/mypage/GeofenceTestPage';
 import { COLORS } from './src/constants/colors';
 import { initializeFCM, setupFCMTokenRefresh, setupForegroundMessageHandler } from './src/services/fcmService';
 import notifee, { AndroidImportance } from '@notifee/react-native';
@@ -332,6 +333,7 @@ function App() {
           <Stack.Screen name="OAuthWebView" component={OAuthWebView} />
           <Stack.Screen name="AlertPage" component={AlertPage} />
           <Stack.Screen name="MySalesPage" component={MySalesPage} />
+          <Stack.Screen name="GeofenceTestPage" component={GeofenceTestPage} />
         </Stack.Navigator>
       </NavigationContainer>
     </SafeAreaProvider>

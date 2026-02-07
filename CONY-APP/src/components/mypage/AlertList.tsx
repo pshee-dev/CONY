@@ -1,62 +1,80 @@
 import React from 'react';
-import { View, StyleSheet, ScrollView } from 'react-native';
+import { View, ScrollView, RefreshControl } from 'react-native';
+import styled from 'styled-components/native';
 import { StyledText } from '@/utils/StyledText';
 import { COLORS } from '@/constants/colors';
 import AlertItem from './AlertItem';
-
-interface AlertData {
-  id: number;
-  type: 'EXPIRATION' | 'LOCATION';
-  brandName: string;
-  productName: string;
-  imageUrl: string;
-  userName: string;
-  remainingDays?: number;
-  distance?: number;
-}
+import { NotificationResponseDto } from '@/types/notification/notification';
 
 interface AlertListProps {
-  alerts?: AlertData[];
+  notifications?: NotificationResponseDto[];
+  onRefresh?: () => void;
 }
 
-const AlertList = ({ alerts = [] }: AlertListProps) => {
-  if (!alerts || alerts.length === 0) {
+const AlertList = ({ notifications = [], onRefresh }: AlertListProps) => {
+  const [refreshing, setRefreshing] = React.useState(false);
+
+  const handleRefresh = async () => {
+    setRefreshing(true);
+    if (onRefresh) {
+      await onRefresh();
+    }
+    setRefreshing(false);
+  };
+
+  const handleNotificationRead = (notificationId: number) => {
+    // 알림 읽음 처리 후 목록 새로고침
+    if (onRefresh) {
+      onRefresh();
+    }
+  };
+
+  if (!notifications || notifications.length === 0) {
     return (
-      <View style={styles.emptyContainer}>
-        <StyledText fontSize={14} fontWeight={400} color={COLORS.text.secondary}>
+      <EmptyContainer>
+        <StyledText
+          fontSize={14}
+          fontWeight={400}
+          color={COLORS.text.secondary}
+        >
           새로운 알림이 없습니다.
         </StyledText>
-      </View>
+      </EmptyContainer>
     );
   }
 
   return (
-    <ScrollView style={styles.container} showsVerticalScrollIndicator={false}>
-      <View style={styles.listContainer}>
-        {alerts.map((alert) => (
-          <AlertItem key={alert.id} {...alert} />
+    <ScrollView
+      style={{ flex: 1, backgroundColor: COLORS.white }}
+      showsVerticalScrollIndicator={false}
+      refreshControl={
+        <RefreshControl refreshing={refreshing} onRefresh={handleRefresh} />
+      }
+    >
+      <ListContainer>
+        {notifications.map(notification => (
+          <AlertItem
+            key={notification.id}
+            notification={notification}
+            onRead={handleNotificationRead}
+          />
         ))}
-      </View>
+      </ListContainer>
     </ScrollView>
   );
 };
 
-const styles = StyleSheet.create({
-  container: {
-    flex: 1,
-    backgroundColor: COLORS.white,
-  },
-  listContainer: {
-    flex: 1,
-    width: '100%',
-    paddingBottom: 40,
-  },
-  emptyContainer: {
-    flex: 1,
-    justifyContent: 'center',
-    alignItems: 'center',
-    paddingVertical: 80,
-  },
-});
+const ListContainer = styled.View`
+  flex: 1;
+  width: 100%;
+  background-color: ${COLORS.white};
+`;
+
+const EmptyContainer = styled.View`
+  flex: 1;
+  justify-content: center;
+  align-items: center;
+  padding-vertical: 80px;
+`;
 
 export default AlertList;

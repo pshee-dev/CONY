@@ -35,56 +35,75 @@ const MySalesPage = () => {
     onSale: SaleListResponseDto[];
     pending: SaleListResponseDto[];
   }>({ onSale: [], pending: [] });
-  const [autoSaleGifticons, setAutoSaleGifticons] = useState<GifticonListResponseDto[]>([]);
+  const [autoSaleGifticons, setAutoSaleGifticons] = useState<
+    GifticonListResponseDto[]
+  >([]);
   const [loading, setLoading] = useState(false);
   const [searchKeyword, setSearchKeyword] = useState('');
 
   const fetchSales = useCallback(async () => {
     try {
       setLoading(true);
-      
+
       if (activeTab === 'AUTO_SALE') {
         // 자동판매 예정: 자동 판매 등록된 기프티콘만 조회
         const gifticonResponse = await getMyGifticons({ page: 0, size: 50 });
-        
-        console.log('[MySalesPage] 전체 기프티콘 개수:', gifticonResponse.content.length);
-        
-        // scheduledSaleDate가 있는 기프티콘만 필터링 (자동 판매 등록된 것)
-        const autoSaleList = gifticonResponse.content.filter(
-          (gifticon) => {
-            const hasScheduledDate = !!(gifticon.scheduledSaleDate || gifticon.autoSellDate);
-            if (hasScheduledDate) {
-              console.log('[MySalesPage] 자동 판매 기프티콘 발견:', {
-                gifticonId: gifticon.gifticonId,
-                productName: gifticon.productName,
-                scheduledSaleDate: gifticon.scheduledSaleDate,
-                autoSellDate: gifticon.autoSellDate,
-                plannedSalePrice: gifticon.plannedSalePrice,
-                autoSellAmount: gifticon.autoSellAmount,
-              });
-            }
-            return hasScheduledDate;
-          }
+
+        console.log(
+          '[MySalesPage] 전체 기프티콘 개수:',
+          gifticonResponse.content.length,
         );
-        
-        console.log('[MySalesPage] 자동 판매 등록된 기프티콘 개수:', autoSaleList.length);
-        
+
+        // scheduledSaleDate가 있는 기프티콘만 필터링 (자동 판매 등록된 것)
+        const autoSaleList = gifticonResponse.content.filter(gifticon => {
+          const hasScheduledDate = !!(
+            gifticon.scheduledSaleDate || gifticon.autoSellDate
+          );
+          if (hasScheduledDate) {
+            console.log('[MySalesPage] 자동 판매 기프티콘 발견:', {
+              gifticonId: gifticon.gifticonId,
+              productName: gifticon.productName,
+              scheduledSaleDate: gifticon.scheduledSaleDate,
+              autoSellDate: gifticon.autoSellDate,
+              plannedSalePrice: gifticon.plannedSalePrice,
+              autoSellAmount: gifticon.autoSellAmount,
+            });
+          }
+          return hasScheduledDate;
+        });
+
+        console.log(
+          '[MySalesPage] 자동 판매 등록된 기프티콘 개수:',
+          autoSaleList.length,
+        );
+
         // 검색 키워드가 있으면 필터링
         const filteredAutoSale = searchKeyword
           ? autoSaleList.filter(
-              (gifticon) =>
-                gifticon.brandName.toLowerCase().includes(searchKeyword.toLowerCase()) ||
-                gifticon.productName.toLowerCase().includes(searchKeyword.toLowerCase())
+              gifticon =>
+                gifticon.brandName
+                  .toLowerCase()
+                  .includes(searchKeyword.toLowerCase()) ||
+                gifticon.productName
+                  .toLowerCase()
+                  .includes(searchKeyword.toLowerCase()),
             )
           : autoSaleList;
-        
+
         setAutoSaleGifticons(filteredAutoSale);
         setSales({ onSale: [], pending: [] });
       } else if (activeTab === 'ON_SALE') {
         // 판매 중: ON_SALE 상태의 판매글만 조회
-        const onSaleResponse = await getMySales('ON_SALE', searchKeyword || undefined, { page: 0, size: 50 });
-        console.log('[MySalesPage] 판매 중인 쿠폰 개수:', onSaleResponse.content.length);
-        
+        const onSaleResponse = await getMySales(
+          'ON_SALE',
+          searchKeyword || undefined,
+          { page: 0, size: 50 },
+        );
+        console.log(
+          '[MySalesPage] 판매 중인 쿠폰 개수:',
+          onSaleResponse.content.length,
+        );
+
         setAutoSaleGifticons([]);
         setSales({
           onSale: onSaleResponse.content, // 판매 중
@@ -92,7 +111,11 @@ const MySalesPage = () => {
         });
       } else {
         // 판매 완료: 실제 판매 목록 조회
-        const response = await getMySales('SOLD_OUT', searchKeyword || undefined, { page: 0, size: 50 });
+        const response = await getMySales(
+          'SOLD_OUT',
+          searchKeyword || undefined,
+          { page: 0, size: 50 },
+        );
         setSales({ onSale: [], pending: response.content });
         setAutoSaleGifticons([]);
       }
@@ -113,12 +136,12 @@ const MySalesPage = () => {
     useCallback(() => {
       console.log('[MySalesPage] 화면 포커스됨, 데이터 다시 불러오기...');
       fetchSales();
-    }, [fetchSales])
+    }, [fetchSales]),
   );
 
   const handleCancelSale = async (saleId: number) => {
     console.log('[MySalesPage] 판매 취소 시도:', { saleId });
-    
+
     // saleId 유효성 검증
     if (!saleId || saleId <= 0) {
       Alert.alert('오류', '유효하지 않은 판매 ID입니다.');
@@ -138,59 +161,52 @@ const MySalesPage = () => {
       gifticonId: targetSale.gifticonId,
     });
 
-    Alert.alert(
-      '판매 취소',
-      '정말 판매를 취소하시겠습니까?',
-      [
-        { text: '아니오', style: 'cancel' },
-        {
-          text: '예',
-          onPress: async () => {
-            try {
-              console.log('[MySalesPage] 판매 취소 API 호출 시작:', saleId);
-              await cancelSale(saleId);
-              console.log('[MySalesPage] 판매 취소 성공:', saleId);
-              Alert.alert('알림', '판매가 취소되었습니다.');
-              fetchSales();
-            } catch (error: any) {
-              console.error('[MySalesPage] 판매 취소 실패:', {
-                saleId,
-                error: error?.message || error,
-                stack: error?.stack,
-              });
-              const errorMessage = error?.message || '판매 취소에 실패했습니다.';
-              Alert.alert('판매 취소 오류', errorMessage);
-            }
-          },
+    Alert.alert('판매 취소', '정말 판매를 취소하시겠습니까?', [
+      { text: '아니오', style: 'cancel' },
+      {
+        text: '예',
+        onPress: async () => {
+          try {
+            console.log('[MySalesPage] 판매 취소 API 호출 시작:', saleId);
+            await cancelSale(saleId);
+            console.log('[MySalesPage] 판매 취소 성공:', saleId);
+            Alert.alert('알림', '판매가 취소되었습니다.');
+            fetchSales();
+          } catch (error: any) {
+            console.error('[MySalesPage] 판매 취소 실패:', {
+              saleId,
+              error: error?.message || error,
+              stack: error?.stack,
+            });
+            const errorMessage = error?.message || '판매 취소에 실패했습니다.';
+            Alert.alert('판매 취소 오류', errorMessage);
+          }
         },
-      ]
-    );
+      },
+    ]);
   };
 
   const handleCancelAutoSale = async (gifticonId: number) => {
-    Alert.alert(
-      '자동 판매 취소',
-      '자동 판매 설정을 취소하시겠습니까?',
-      [
-        { text: '아니오', style: 'cancel' },
-        {
-          text: '예',
-          onPress: async () => {
-            try {
-              // 자동 판매 등록된 기프티콘은 판매 대기 상태이므로 자동 판매 설정만 취소
-              console.log('[MySalesPage] 자동 판매 설정 취소:', gifticonId);
-              await cancelAutoSale(gifticonId);
-              Alert.alert('알림', '판매 대기가 취소되었습니다.');
-              fetchSales();
-            } catch (error: any) {
-              console.error('[MySalesPage] 자동 판매 취소 실패:', error);
-              const errorMessage = error?.message || '자동 판매 취소에 실패했습니다.';
-              Alert.alert('자동 판매 취소 오류', errorMessage);
-            }
-          },
+    Alert.alert('자동 판매 취소', '자동 판매 설정을 취소하시겠습니까?', [
+      { text: '아니오', style: 'cancel' },
+      {
+        text: '예',
+        onPress: async () => {
+          try {
+            // 자동 판매 등록된 기프티콘은 판매 대기 상태이므로 자동 판매 설정만 취소
+            console.log('[MySalesPage] 자동 판매 설정 취소:', gifticonId);
+            await cancelAutoSale(gifticonId);
+            Alert.alert('알림', '판매 대기가 취소되었습니다.');
+            fetchSales();
+          } catch (error: any) {
+            console.error('[MySalesPage] 자동 판매 취소 실패:', error);
+            const errorMessage =
+              error?.message || '자동 판매 취소에 실패했습니다.';
+            Alert.alert('자동 판매 취소 오류', errorMessage);
+          }
         },
-      ]
-    );
+      },
+    ]);
   };
 
   const handleAddProduct = () => {
@@ -219,7 +235,7 @@ const MySalesPage = () => {
               autoSaleGifticons.length === 0 ? (
                 <EmptyState message={getEmptyMessage()} />
               ) : (
-                autoSaleGifticons.map((gifticon) => (
+                autoSaleGifticons.map(gifticon => (
                   <AutoSaleCard
                     key={gifticon.gifticonId}
                     gifticon={gifticon}
@@ -232,7 +248,7 @@ const MySalesPage = () => {
               sales.onSale.length === 0 ? (
                 <EmptyState message={getEmptyMessage()} />
               ) : (
-                sales.onSale.map((sale) => (
+                sales.onSale.map(sale => (
                   <SaleCard
                     key={sale.saleId}
                     sale={sale}
@@ -241,20 +257,18 @@ const MySalesPage = () => {
                   />
                 ))
               )
+            ) : // 판매 완료 탭
+            sales.pending.length === 0 ? (
+              <EmptyState message={getEmptyMessage()} />
             ) : (
-              // 판매 완료 탭
-              sales.pending.length === 0 ? (
-                <EmptyState message={getEmptyMessage()} />
-              ) : (
-                sales.pending.map((sale) => (
-                  <SaleCard
-                    key={sale.saleId}
-                    sale={sale}
-                    showCancelButton={false}
-                    onCancel={() => {}}
-                  />
-                ))
-              )
+              sales.pending.map(sale => (
+                <SaleCard
+                  key={sale.saleId}
+                  sale={sale}
+                  showCancelButton={false}
+                  onCancel={() => {}}
+                />
+              ))
             )}
           </CouponListContainer>
         </ScrollView>

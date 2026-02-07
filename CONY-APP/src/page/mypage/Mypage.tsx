@@ -8,7 +8,6 @@ import ConnectAccount from '@/components/mypage/ConnectAccount';
 import CouponStatTable from '@/components/mypage/CouponStatTable';
 import LogoutButton from '@/components/mypage/LogoutButton';
 import CouponList from '@/components/common/card/CouponList';
-import GeofenceTestCard from '@/components/mypage/GeofenceTestCard';
 import { COLORS } from '@/constants/colors';
 import { getMyGifticons } from '@/api/gifticon/gifticonApi';
 import { getMyRooms, getGifticonsInRoom } from '@/api/room/roomApi';
@@ -32,7 +31,9 @@ const Divider = styled.View`
 
 const Mypage = () => {
   const navigation = useNavigation();
-  const [sellingCoupons, setSellingCoupons] = useState<GifticonListResponseDto[]>([]);
+  const [sellingCoupons, setSellingCoupons] = useState<
+    GifticonListResponseDto[]
+  >([]);
   const [myCouponCount, setMyCouponCount] = useState(0);
   const [sharedCouponCount, setSharedCouponCount] = useState(0);
   const [soldCouponCount, setSoldCouponCount] = useState(0);
@@ -50,7 +51,12 @@ const Mypage = () => {
         let totalSharedCount = 0;
         for (const room of rooms) {
           try {
-            const roomGifticons = await getGifticonsInRoom(room.roomId, 'ALL', undefined, { page: 0, size: 1 });
+            const roomGifticons = await getGifticonsInRoom(
+              room.roomId,
+              'ALL',
+              undefined,
+              { page: 0, size: 1 },
+            );
             totalSharedCount += roomGifticons.totalElements || 0;
           } catch (err) {
             console.error(`Room ${room.roomId} 쿠폰 개수 조회 실패:`, err);
@@ -60,23 +66,29 @@ const Mypage = () => {
 
         // 판매 중인 쿠폰 개수 (판매 대기 + 판매 중)
         const saleStats = await getMySaleStats();
-        setSoldCouponCount((saleStats.onSaleCount || 0) + (saleStats.pendingCount || 0));
+        setSoldCouponCount(
+          (saleStats.onSaleCount || 0) + (saleStats.pendingCount || 0),
+        );
 
         // 판매 중인 기프티콘 목록 (판매 중인 판매글만 조회)
-        const sellingResponse = await getMySales('ON_SALE', undefined, { page: 0, size: 20 });
+        const sellingResponse = await getMySales('ON_SALE', undefined, {
+          page: 0,
+          size: 20,
+        });
         // SaleListResponseDto를 GifticonListResponseDto 형식으로 변환
-        const convertedCoupons: GifticonListResponseDto[] = sellingResponse.content.map(sale => ({
-          gifticonId: sale.gifticonId,
-          brandName: sale.brandName,
-          productName: sale.productName,
-          barcodeNumber: '',
-          expiryDate: sale.expiryDate,
-          status: 'NOT_USED' as const,
-          imageUrl: sale.imageUrl,
-          originalPrice: sale.originalPrice,
-          saleId: sale.saleId, // 판매 ID 포함
-          salePrice: sale.salePrice, // 판매 가격 포함
-        }));
+        const convertedCoupons: GifticonListResponseDto[] =
+          sellingResponse.content.map(sale => ({
+            gifticonId: sale.gifticonId,
+            brandName: sale.brandName,
+            productName: sale.productName,
+            barcodeNumber: '',
+            expiryDate: sale.expiryDate,
+            status: 'NOT_USED' as const,
+            imageUrl: sale.imageUrl,
+            originalPrice: sale.originalPrice,
+            saleId: sale.saleId, // 판매 ID 포함
+            salePrice: sale.salePrice, // 판매 가격 포함
+          }));
         setSellingCoupons(convertedCoupons);
       } catch (err) {
         console.error('데이터 조회 실패:', err);
@@ -90,22 +102,21 @@ const Mypage = () => {
       <ScrollView>
         <Container>
           <MyInfoCard />
-          <CouponStatTable 
-            myCouponCount={myCouponCount} 
-            sharedCouponCount={sharedCouponCount} 
-            soldCouponCount={soldCouponCount} 
+          <CouponStatTable
+            myCouponCount={myCouponCount}
+            sharedCouponCount={sharedCouponCount}
+            soldCouponCount={soldCouponCount}
           />
           <Divider>
-            <CouponList 
-              coupons={sellingCoupons} 
-              title="판매 중인 기프티콘" 
+            <CouponList
+              coupons={sellingCoupons}
+              title="판매 중인 기프티콘"
               onMoreClick={() => {
                 (navigation as any).navigate('MySalesPage');
               }}
             />
           </Divider>
-          <GeofenceTestCard />
-          <ConnectAccount />
+          {/* <ConnectAccount /> */}
           <LogoutButton />
         </Container>
       </ScrollView>
