@@ -3,16 +3,16 @@
 // Android 에뮬레이터: 10.0.2.2 (localhost를 가리킴)
 // iOS 시뮬레이터: localhost
 // 실제 기기: 컴퓨터의 로컬 IP 주소 사용 (예: 192.168.x.x)
-const isLocalDev = false; // 배포 서버 사용으로 강제 설정
-export const LOCAL_HOST = '10.0.2.2'; // Android 에뮬레이터용 (실제 기기나 iOS는 환경 변수로 변경 필요)
+const isLocalDev = true; // 배포 서버 사용으로 강제 설정 false
+export const LOCAL_HOST = 'localhost'; // Android 에뮬레이터용 (실제 기기나 iOS는 환경 변수로 변경 필요)
 export const LOCAL_MANAGE_PORT = '8080'; // Manage 서버 포트
 export const LOCAL_PAYMENT_PORT = '8081'; // Payment 서버 포트 (React Native가 8082 사용)
 
 // 로컬 개발 서버 URL
 // 로컬에서는 /api/manage prefix 없이 직접 접근 (Nginx 없이 직접 실행)
-const LOCAL_API_BASE_URL = `https://${LOCAL_HOST}:${LOCAL_MANAGE_PORT}`;
+const LOCAL_API_BASE_URL = `http://${LOCAL_HOST}:${LOCAL_MANAGE_PORT}`;
 // Payment 서버는 context-path가 /api/payment로 설정되어 있음
-const LOCAL_PAYMENT_API_BASE_URL = `https://${LOCAL_HOST}:${LOCAL_PAYMENT_PORT}/api/payment`;
+const LOCAL_PAYMENT_API_BASE_URL = `http://${LOCAL_HOST}:${LOCAL_PAYMENT_PORT}/api/payment`;
 
 // 운영 서버 URL
 const PROD_API_BASE_URL = 'https://i14c106.p.ssafy.io/api/manage';
