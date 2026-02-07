@@ -1,4 +1,4 @@
-export type SaleCategory = 'FOOD' | 'CAFE' | 'RETAIL' | 'ENTERTAINMENT' | 'ETC';
+export type SaleCategory = 'ALL' | 'CAFE' | 'ICE_CREAM' | 'CHICKEN' | 'CONVENIENCE';
 export type SaleSort = 'LATEST' | 'EXPIRY' | 'DISTANCE';
 export type SaleStatus = 'PENDING' | 'ON_SALE' | 'SOLD_OUT' | 'CANCELLED';
 

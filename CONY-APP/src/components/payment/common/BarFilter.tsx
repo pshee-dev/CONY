@@ -25,19 +25,17 @@ const getTabButtonStyle = (isSelected: boolean) => ({
   borderBottomColor: isSelected ? COLORS.primary : 'transparent',
 });
 
-// 카테고리 이름을 SaleCategory enum으로 매핑
+// 카테고리 이름을 SaleCategory enum으로 매핑 (백엔드 enum 값과 일치)
 const mapCategoryNameToSaleCategory = (categoryName: string): SaleCategory | null => {
   const mapping: Record<string, SaleCategory> = {
     '카페': 'CAFE',
-    '편의점': 'RETAIL',
-    '치킨': 'FOOD',
-    '아이스크림/빙수': 'FOOD',
-    '음식': 'FOOD',
-    '식음료': 'FOOD',
-    '엔터테인먼트': 'ENTERTAINMENT',
-    '기타': 'ETC',
+    '편의점': 'CONVENIENCE', // 백엔드는 CONVENIENCE 사용
+    '치킨': 'CHICKEN', // 백엔드는 CHICKEN 사용
+    '아이스크림/빙수': 'ICE_CREAM', // 백엔드는 ICE_CREAM 사용
   };
-  return mapping[categoryName] || null;
+  const mapped = mapping[categoryName];
+  console.log('[BarFilter] 카테고리 매핑:', { categoryName, mapped });
+  return mapped || null;
 };
 
 interface BarFilterProps {
