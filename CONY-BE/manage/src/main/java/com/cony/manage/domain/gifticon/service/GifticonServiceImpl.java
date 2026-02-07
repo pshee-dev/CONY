@@ -509,8 +509,16 @@ public class GifticonServiceImpl implements GifticonService {
             throw new CustomException(ErrorCode.ACCESS_DENIED);
         }
 
-        String s3Key = gifticonImageRepository.findByGifticonIdAndImageType(gifticonId, ImageType.ORIGINAL)
+        // 썸네일 이미지 조회
+        String thumbnailS3Key = gifticonImageRepository.findByGifticonIdAndImageType(gifticonId, ImageType.THUMBNAIL)
                 .map(GifticonImage::getS3Key)
+                .filter(key -> key != null && !key.isEmpty())
+                .orElse(null);
+
+        // 원본 이미지 조회
+        String originalS3Key = gifticonImageRepository.findByGifticonIdAndImageType(gifticonId, ImageType.ORIGINAL)
+                .map(GifticonImage::getS3Key)
+                .filter(key -> key != null && !key.isEmpty())
                 .orElse(null);
 
         List<GifticonUsageLogResponseDto> useLogs = new ArrayList<>();
@@ -536,7 +544,8 @@ public class GifticonServiceImpl implements GifticonService {
                 .originalPrice(gifticon.getOriginalPrice())
                 .currentBalance(gifticon.getCurrentBalance())
                 .categoryName(gifticon.getCategory().getName())
-                .imageUrl(fileUploader.getPresignedUrl(s3Key))
+                .imageUrl(originalS3Key != null ? fileUploader.getPresignedUrl(originalS3Key) : null)
+                .thumbnailUrl(thumbnailS3Key != null ? fileUploader.getPresignedUrl(thumbnailS3Key) : null)
                 .gifticonType(gifticon.getGifticonType())
                 .scheduledSaleDate(gifticon.getScheduledSaleDate())
                 .plannedSalePrice(gifticon.getPlannedSalePrice())

@@ -170,7 +170,8 @@ public class GifticonController implements GifticonControllerDocs {
     @PutMapping(value = "/{gifticonId}", consumes = MediaType.MULTIPART_FORM_DATA_VALUE)
     public ApiResponse<Long> updateGifticonInfoWithImage(
             @PathVariable Long gifticonId,
-            @RequestPart(value = "request") @Valid GifticonUpdateRequestDto request,
+            @RequestPart(value = "request", required = false) MultipartFile requestPart,
+            @RequestParam(value = "request", required = false) String requestString,
             @RequestPart(value = "image", required = false) MultipartFile image,
             @RequestPart(value = "thumbnail", required = false) MultipartFile thumbnail,
             @AuthUser Long userId) {
@@ -178,10 +179,48 @@ public class GifticonController implements GifticonControllerDocs {
         try {
             log.info("=== 기프티콘 수정 Multipart 요청 수신 ===");
             log.info("gifticonId: {}", gifticonId);
+            log.info("requestPart: {}", requestPart != null ? String.format("있음 (이름: %s, 크기: %d, Content-Type: %s)",
+                    requestPart.getName(), requestPart.getSize(), requestPart.getContentType()) : "없음");
+            log.info("requestString: {}",
+                    requestString != null ? String.format("있음 (길이: %d)", requestString.length()) : "없음");
             log.info("image 파일: {}", image != null ? String.format("있음 (이름: %s, 크기: %d, Content-Type: %s)",
                     image.getOriginalFilename(), image.getSize(), image.getContentType()) : "없음");
             log.info("thumbnail 파일: {}", thumbnail != null ? String.format("있음 (이름: %s, 크기: %d, Content-Type: %s)",
                     thumbnail.getOriginalFilename(), thumbnail.getSize(), thumbnail.getContentType()) : "없음");
+
+            String jsonString = null;
+
+            // requestPart가 있으면 파일로 받은 경우
+            if (requestPart != null && !requestPart.isEmpty()) {
+                log.info("requestPart로 받음");
+                jsonString = StreamUtils.copyToString(requestPart.getInputStream(), StandardCharsets.UTF_8);
+            }
+            // requestString이 있으면 문자열로 받은 경우 (React Native)
+            else if (requestString != null && !requestString.trim().isEmpty()) {
+                log.info("requestString으로 받음");
+                jsonString = requestString;
+            }
+            // 둘 다 없으면 에러
+            else {
+                log.error("request 파트가 없습니다. requestPart={}, requestString={}",
+                        requestPart != null, requestString != null);
+                throw new RuntimeException("요청 데이터가 비어있습니다.");
+            }
+
+            log.info("받은 JSON 문자열 (길이: {}): {}", jsonString.length(), jsonString);
+
+            if (jsonString == null || jsonString.trim().isEmpty()) {
+                log.error("JSON 문자열이 비어있습니다.");
+                throw new RuntimeException("요청 데이터가 비어있습니다.");
+            }
+
+            GifticonUpdateRequestDto request = objectMapper.readValue(
+                    jsonString,
+                    GifticonUpdateRequestDto.class);
+
+            log.info("파싱된 요청: brandName={}, productName={}, expiryDate={}, originalPrice={}, roomId={}",
+                    request.getBrandName(), request.getProductName(), request.getExpiryDate(),
+                    request.getOriginalPrice(), request.getRoomId());
 
             return ApiResponse.success("잘못된 정보가 수정되었습니다.",
                     gifticonService.updateGifticon(gifticonId, userId, request, image, thumbnail));

@@ -34,7 +34,10 @@ public class GifticonDetailResponseDto {
     private GifticonStatus status;
 
     @Schema(description = "기프티콘 원본 이미지 URL", example = "https://example.com/original.jpg")
-    private String imageUrl; // 썸네일 이미지
+    private String imageUrl; // 원본 이미지
+
+    @Schema(description = "기프티콘 썸네일 이미지 URL", example = "https://example.com/thumbnail.jpg")
+    private String thumbnailUrl; // 썸네일 이미지 (있으면 우선 사용)
 
     // 상세에서만 보여줄 추가 정보들
     @Schema(description = "원가", example = "4500")

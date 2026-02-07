@@ -194,8 +194,10 @@ const InfoDetailCard = ({ gifticonId, onEdit, onDelete }: InfoDetailCardProps) =
   const formattedBarcode = formatBarcodeNumber(defaultBarcode);
 
   // Presigned URL을 React Native에서 안정적으로 로드하기 위해 정규화
-  // 이미 인코딩된 URL이므로 그대로 사용하되, 공백이나 특수 문자 문제를 방지
-  const imageUri = coupon.imageUrl ? coupon.imageUrl.trim() : null;
+  // 썸네일이 있으면 썸네일을, 없으면 원본 이미지를 사용
+  const imageUri = coupon.thumbnailUrl 
+    ? coupon.thumbnailUrl.trim() 
+    : (coupon.imageUrl ? coupon.imageUrl.trim() : null);
 
   const handleDelete = () => {
     Alert.alert(

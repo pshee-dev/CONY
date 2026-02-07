@@ -122,7 +122,10 @@ const DetailInfoCard = ({
         <DdayWrapper>
           <DdayView type="gift" dday={daysUntilExpiration} size="Medium" />
         </DdayWrapper>
-        <ProductImage source={{ uri: coupon.imageUrl }} resizeMode="cover" />
+        <ProductImage 
+          source={{ uri: coupon.thumbnailUrl || coupon.imageUrl }} 
+          resizeMode="cover" 
+        />
       </ImageContainer>
 
       <InfoContainer>

@@ -3,13 +3,15 @@ import { View, ScrollView, Alert, BackHandler, Dimensions, Platform, Permissions
 import styled from 'styled-components/native';
 import { useNavigation, useRoute } from '@react-navigation/native';
 import ImagePicker from 'react-native-image-crop-picker';
+import RNFS from 'react-native-fs';
 import InfoModifyCard from '@/components/InfoModify/InfoModifyCard';
 import { GifticonRegisterRequestDto, GifticonType } from '@/types/gifticon/gifticon';
 import { COLORS } from '@/constants/colors';
 import { DefaultButton } from '@/components/common/atomic/Button';
 import ContentLayout from '@/components/layout/ContentLayout';
 import { showConfirm } from '@/utils/utils';
-import { registerGifticons, registerGifticonsWithImage } from '@/api/gifticon/gifticonApi';
+import { registerGifticons, registerGifticonsWithImage, getCategories } from '@/api/gifticon/gifticonApi';
+import { CategoryResponseDto } from '@/types/gifticon/gifticon';
 import { getMyRooms } from '@/api/room/roomApi';
 import { StyledText } from '@/utils/StyledText';
 import { Svg, Line, Circle } from 'react-native-svg';
@@ -171,6 +173,20 @@ const CouponCreate = () => {
   const [coupons, setCoupons] = useState<CouponFormData[]>(initialCoupons);
   const [rooms, setRooms] = useState<any[]>([]);
   const [selectedRoomId, setSelectedRoomId] = useState<number | undefined>(undefined);
+  const [categories, setCategories] = useState<CategoryResponseDto[]>([]);
+
+  useEffect(() => {
+    const fetchCategories = async () => {
+      try {
+        const categoryList = await getCategories();
+        setCategories(categoryList);
+      } catch (err) {
+        console.error('카테고리 조회 실패:', err);
+      }
+    };
+
+    fetchCategories();
+  }, []);
 
   useEffect(() => {
     const fetchRooms = async () => {
@@ -386,6 +402,103 @@ const CouponCreate = () => {
     } catch (error) {
       console.error('이미지 선택 오류:', error);
       Alert.alert('오류', '이미지 선택 중 오류가 발생했습니다.');
+    }
+  };
+
+  const handleThumbnailCreate = async (couponId: string) => {
+    const coupon = coupons.find(c => c.id === couponId);
+    if (!coupon || !coupon.imageUrl) {
+      Alert.alert('알림', '먼저 이미지를 등록해주세요.');
+      return;
+    }
+
+    try {
+      // 권한 요청
+      const hasPermission = await requestImagePermission();
+      if (!hasPermission) {
+        Alert.alert(
+          '권한 필요',
+          '이미지를 선택하려면 갤러리 접근 권한이 필요합니다.\n설정에서 권한을 허용해주세요.'
+        );
+        return;
+      }
+
+      // 현재 이미지 경로 사용
+      let imagePath = coupon.imageUrl;
+      
+      // 원격 이미지인 경우 다운로드하여 임시 파일로 저장
+      if (imagePath.startsWith('http://') || imagePath.startsWith('https://')) {
+        try {
+          Alert.alert('알림', '이미지를 다운로드하는 중입니다...');
+          
+          // 임시 파일 경로 생성
+          const tempFilePath = `${RNFS.CachesDirectoryPath}/thumbnail_temp_${Date.now()}.jpg`;
+          
+          // 이미지 다운로드
+          const downloadResult = await RNFS.downloadFile({
+            fromUrl: imagePath,
+            toFile: tempFilePath,
+          }).promise;
+          
+          if (downloadResult.statusCode === 200) {
+            imagePath = tempFilePath;
+            console.log('원격 이미지 다운로드 완료:', imagePath);
+          } else {
+            throw new Error(`이미지 다운로드 실패: ${downloadResult.statusCode}`);
+          }
+        } catch (downloadError: any) {
+          console.error('원격 이미지 다운로드 오류:', downloadError);
+          Alert.alert('오류', `이미지 다운로드에 실패했습니다.\n${downloadError.message || '알 수 없는 오류'}`);
+          return;
+        }
+      } else if (imagePath.startsWith('file://')) {
+        imagePath = imagePath.replace('file://', '');
+      }
+
+      try {
+        const croppedImage = await ImagePicker.openCropper({
+          path: imagePath,
+          width: 400,
+          height: 400,
+          cropping: true,
+          cropperToolbarTitle: '썸네일 영역 선택',
+          compressImageQuality: 0.7,
+          mediaType: 'photo',
+        });
+
+        const thumbnailFile = {
+          uri: croppedImage.path,
+          type: croppedImage.mime || 'image/jpeg',
+          name: `thumbnail_${Date.now()}.jpg`,
+        };
+
+        setCoupons(prevCoupons => 
+          prevCoupons.map(c => 
+            c.id === couponId 
+              ? { ...c, thumbnailFile }
+              : c
+          )
+        );
+
+        console.log('썸네일 생성 완료:', thumbnailFile);
+        Alert.alert('성공', '썸네일이 생성되었습니다.');
+      } catch (cropError: any) {
+        const errorMessage = cropError?.message || cropError?.toString() || '알 수 없는 오류';
+        const errorCode = cropError?.code || '';
+        
+        // 사용자가 취소한 경우가 아니면 에러 표시
+        if (errorMessage !== 'User cancelled image selection' && 
+            errorCode !== 'E_PICKER_CANCELLED' &&
+            !errorMessage.includes('cancelled')) {
+          console.error('썸네일 크롭 실패:', cropError);
+          Alert.alert('오류', `썸네일 생성에 실패했습니다.\n${errorMessage}`);
+        } else {
+          console.log('사용자가 썸네일 크롭을 취소했습니다.');
+        }
+      }
+    } catch (error) {
+      console.error('썸네일 생성 오류:', error);
+      Alert.alert('오류', '썸네일 생성 중 오류가 발생했습니다.');
     }
   };
 
@@ -642,7 +755,9 @@ const CouponCreate = () => {
                   scheduledSaleDate={coupon.scheduledSaleDate}
                   plannedSalePrice={coupon.plannedSalePrice}
                   selectedRoomId={coupon.roomId}
+                  categories={categories}
                   onImageEdit={() => handleImageSelect(coupon.id)}
+                  onThumbnailCreate={() => handleThumbnailCreate(coupon.id)}
                   onGiftCardNameChange={(value) => updateCoupon(coupon.id, 'giftCardName', value)}
                   onBarcodeChange={(value) => updateCoupon(coupon.id, 'barcode', value)}
                   onStoreChange={(value) => updateCoupon(coupon.id, 'store', value)}
