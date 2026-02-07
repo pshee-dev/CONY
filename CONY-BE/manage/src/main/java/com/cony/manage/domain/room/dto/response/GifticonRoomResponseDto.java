@@ -34,7 +34,23 @@ public class GifticonRoomResponseDto {
     @Schema(description = "기프티콘 상태", example = "AVAILABLE")
     private GifticonStatus status;
 
-    public static GifticonRoomResponseDto from(Gifticon gifticon, String imageUrl) {
+    @Schema(description = "원가", example = "4500")
+    private Integer originalPrice;
+
+    @Schema(description = "바코드 번호", example = "123456789012")
+    private String barcodeNumber;
+
+    @Schema(description = "본인 소유 여부", example = "true")
+    @com.fasterxml.jackson.annotation.JsonProperty("isOwner")
+    private Boolean isOwner;
+
+    @Schema(description = "방 ID (공유방이면 ID, 기본방이면 null)", example = "1")
+    private Long roomId;
+
+    @Schema(description = "방 이름", example = "가족 공유방")
+    private String roomName;
+
+    public static GifticonRoomResponseDto from(Gifticon gifticon, String imageUrl, Long currentUserId) {
         return GifticonRoomResponseDto.builder()
                 .gifticonId(gifticon.getId())
                 .brandName(gifticon.getBrand().getName())
@@ -43,6 +59,13 @@ public class GifticonRoomResponseDto {
                 .expiryDate(gifticon.getExpiryDate())
                 .dDay(calculateDday(gifticon.getExpiryDate()))
                 .status(gifticon.getStatus())
+                .originalPrice(gifticon.getOriginalPrice())
+                .barcodeNumber(gifticon.getBarcodeNumber())
+                .isOwner(gifticon.getUser().getId().equals(currentUserId))
+                .roomId(gifticon.getRoom() != null && !Boolean.TRUE.equals(gifticon.getRoom().getIsDefault())
+                        ? gifticon.getRoom().getId()
+                        : null)
+                .roomName(gifticon.getRoom() != null ? gifticon.getRoom().getName() : "기본 쿠폰함")
                 .build();
     }
 
