@@ -203,6 +203,9 @@ public class RoomService {
                         cb.like(root.get("productName"), likePattern)));
             }
 
+            // 3. 삭제된 기프티콘 제외
+            predicates.add(cb.isFalse(root.get("isDeleted")));
+
             // 3. 상태 필터링
             if (status != null) {
                 switch (status) {
