@@ -24,39 +24,28 @@ import { COLORS } from '@/constants/colors';
 const RECENT_SEARCHES_KEY = 'recentSearches_payment';
 const MAX_RECENT_SEARCHES = 10;
 
-// 카테고리별 브랜드 매핑
-const BRANDS_BY_CATEGORY: Record<string, string[]> = {
-  '카페': [
-    '스타벅스',
-    '투썸플레이스',
-    '이디야커피',
-    '컴포즈커피',
-    '공차',
-    '맥도날드',
-  ],
-  '아이스크림/빙수': [
-    '배스킨라빈스',
-    '설빙',
-    '요거트아이스크림의정석',
-    '요거트월드',
-  ],
-  '치킨': [
-    'BHC',
-    'BBQ',
-    '교촌치킨',
-    '푸라닭',
-    '노랑통닭',
-  ],
-  '편의점': [
-    'GS25',
-    'CU',
-    '세븐일레븐',
-    '이마트24',
-  ],
-};
-
-// 모든 허용된 브랜드 목록 (전체보기 시 사용)
-const ALLOWED_BRANDS = Object.values(BRANDS_BY_CATEGORY).flat();
+// 허용된 브랜드 목록 (브랜드 필터에 표시될 브랜드만)
+const ALLOWED_BRANDS = [
+  '스타벅스',
+  '투썸플레이스',
+  '이디야커피',
+  '컴포즈커피',
+  '공차',
+  '배스킨라빈스',
+  '설빙',
+  '요거트아이스크림의정석',
+  '요거트월드',
+  '맥도날드',
+  'BHC',
+  'BBQ',
+  '교촌치킨',
+  '푸라닭',
+  '노랑통닭',
+  'GS25',
+  'CU',
+  '세븐일레븐',
+  '이마트24',
+];
 
 const screenWidth = Dimensions.get('window').width;
 const cardWidth = (screenWidth - 60) / 2; // 화면 너비에서 패딩과 gap 제외 후 2로 나눔
@@ -179,37 +168,6 @@ const Main = () => {
     setBrands(filteredBrands);
   }, []);
 
-  // 카테고리 선택 시 브랜드 필터링
-  useEffect(() => {
-    if (selectedCategoryId === null) {
-      // 전체보기: 모든 브랜드 표시
-      setBrands(allBrands);
-      // 카테고리 선택 해제 시 브랜드 선택도 해제
-      if (selectedBrand) {
-        setSelectedBrand(null);
-      }
-    } else {
-      // 특정 카테고리 선택: 해당 카테고리의 브랜드만 표시
-      const selectedCategoryName = categories.find(c => c.id === selectedCategoryId)?.name;
-      if (selectedCategoryName && BRANDS_BY_CATEGORY[selectedCategoryName]) {
-        const categoryBrands = BRANDS_BY_CATEGORY[selectedCategoryName];
-        setBrands(categoryBrands);
-        console.log('[Main] 카테고리별 브랜드 필터링:', {
-          category: selectedCategoryName,
-          brands: categoryBrands.length,
-        });
-        
-        // 선택된 브랜드가 현재 카테고리에 없으면 브랜드 선택 해제
-        if (selectedBrand && !categoryBrands.includes(selectedBrand)) {
-          setSelectedBrand(null);
-        }
-      } else {
-        // 카테고리 이름을 찾을 수 없거나 매핑이 없으면 모든 브랜드 표시
-        setBrands(allBrands);
-      }
-    }
-  }, [selectedCategoryId, categories, allBrands, selectedBrand]);
-
   // 추천 쿠폰 조회
   useEffect(() => {
     const fetchRecommended = async () => {
@@ -246,33 +204,17 @@ const Main = () => {
           lat: position.lat !== 0 ? position.lat : undefined,
           lon: position.lon !== 0 ? position.lon : undefined,
         });
-        
-        // 추천 쿠폰의 gifticonId 목록으로 판매 목록 조회하여 saleId 찾기
-        const gifticonIds = response.items.map(item => item.gifticonId);
-        const salesResponse = await getSalesOnSale({}, { page: 0, size: 100 });
-        
-        // gifticonId로 saleId 매핑 생성
-        const gifticonToSaleMap = new Map<number, SaleListResponseDto>();
-        salesResponse.content.forEach(sale => {
-          gifticonToSaleMap.set(sale.gifticonId, sale);
-        });
-        
-        // RecommendGifticonSummaryDto를 GifticonListResponseDto 형식으로 변환 (saleId 포함)
-        const converted: GifticonListResponseDto[] = response.items.map(item => {
-          const sale = gifticonToSaleMap.get(item.gifticonId);
-          return {
-            gifticonId: item.gifticonId,
-            brandName: item.brandName,
-            productName: item.productName,
-            barcodeNumber: '',
-            expiryDate: sale?.expiryDate || '', // 판매 목록에서 expiryDate 가져오기
-            status: 'NOT_USED' as const,
-            imageUrl: item.imageUrl,
-            originalPrice: item.originalPrice,
-            saleId: sale?.saleId, // 판매 ID 추가
-            salePrice: item.salePrice || sale?.salePrice, // 할인가 (추천 API 또는 판매 목록에서)
-          };
-        });
+        // RecommendGifticonSummaryDto를 GifticonListResponseDto 형식으로 변환
+        const converted: GifticonListResponseDto[] = response.items.map(item => ({
+          gifticonId: item.gifticonId,
+          brandName: item.brandName,
+          productName: item.productName,
+          barcodeNumber: '',
+          expiryDate: '', // 추천 API에는 expiryDate가 없으므로 빈 문자열
+          status: 'NOT_USED' as const,
+          imageUrl: item.imageUrl,
+          originalPrice: item.originalPrice,
+        }));
         setRecommendedCoupons(converted);
       } catch (err) {
         console.error('추천 쿠폰 조회 실패:', err);
@@ -422,47 +364,6 @@ const Main = () => {
             onMoreClick={() => {
               // 더보기 클릭 시 추천 쿠폰 전체 목록으로 이동하거나 검색어 초기화
               setSearchKeyword('');
-            }}
-            onCouponClick={(coupon) => {
-              // 추천 쿠폰 클릭 시 판매 상세 페이지로 이동
-              // GifticonListResponseDto 타입 체크
-              if ('saleId' in coupon && coupon.saleId) {
-                // 판매 목록에서 해당 saleId를 가진 판매글 찾기
-                const sale = coupons.find(s => s.saleId === coupon.saleId);
-                if (sale) {
-                  (navigation as any).navigate('PaymentDetail', {
-                    coupon: {
-                      ...sale,
-                      gifticonType: 'PRODUCT' as const,
-                      originalPrice: sale.originalPrice,
-                    }
-                  });
-                } else {
-                  // 판매글을 찾을 수 없으면 gifticonId로 판매 목록에서 찾기
-                  const saleByGifticonId = coupons.find(s => s.gifticonId === coupon.gifticonId);
-                  if (saleByGifticonId) {
-                    (navigation as any).navigate('PaymentDetail', {
-                      coupon: {
-                        ...saleByGifticonId,
-                        gifticonType: 'PRODUCT' as const,
-                        originalPrice: saleByGifticonId.originalPrice,
-                      }
-                    });
-                  }
-                }
-              } else {
-                // saleId가 없으면 gifticonId로 판매 목록에서 찾기
-                const saleByGifticonId = coupons.find(s => s.gifticonId === coupon.gifticonId);
-                if (saleByGifticonId) {
-                  (navigation as any).navigate('PaymentDetail', {
-                    coupon: {
-                      ...saleByGifticonId,
-                      gifticonType: 'PRODUCT' as const,
-                      originalPrice: saleByGifticonId.originalPrice,
-                    }
-                  });
-                }
-              }
             }}
           />
         )}

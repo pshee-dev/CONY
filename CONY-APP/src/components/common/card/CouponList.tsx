@@ -44,10 +44,9 @@ interface CouponListProps {
   coupons: (GifticonDetailResponseDto | GifticonListResponseDto)[];
   title: string;
   onMoreClick?: () => void;
-  onCouponClick?: (coupon: GifticonDetailResponseDto | GifticonListResponseDto) => void;
 }
 
-const CouponList = ({ coupons, title, onMoreClick, onCouponClick }: CouponListProps) => {
+const CouponList = ({ coupons, title, onMoreClick }: CouponListProps) => {
   const displayCoupons = coupons.slice(0, 10);
 
   // 빈 배열이면 렌더링하지 않음
@@ -74,31 +73,14 @@ const CouponList = ({ coupons, title, onMoreClick, onCouponClick }: CouponListPr
         showsHorizontalScrollIndicator={false}
         contentContainerStyle={styles.scrollContent}
       >
-        {displayCoupons.map((coupon, index) => {
-          // 할인가 계산 (salePrice가 있으면 사용, 없으면 originalPrice 사용)
-          const salePrice = 'salePrice' in coupon && coupon.salePrice 
-            ? coupon.salePrice 
-            : ('saleId' in coupon && coupon.saleId ? coupon.originalPrice : coupon.originalPrice);
-          const originalPrice = coupon.originalPrice || 0;
-          const discountRate = originalPrice > 0 && salePrice && salePrice < originalPrice
-            ? Math.round((1 - salePrice / originalPrice) * 100)
-            : 0;
-
-          return (
-            <View 
-              key={coupon.gifticonId} 
-              style={index < displayCoupons.length - 1 ? styles.cardWrapper : undefined}
-            >
-              <CommonCouponCard 
-                coupon={coupon}
-                salePrice={salePrice}
-                originalPrice={originalPrice}
-                discountRate={discountRate}
-                handleCardClickProps={onCouponClick ? () => onCouponClick(coupon) : undefined}
-              />
-            </View>
-          );
-        })}
+        {displayCoupons.map((coupon, index) => (
+          <View 
+            key={coupon.gifticonId} 
+            style={index < displayCoupons.length - 1 ? styles.cardWrapper : undefined}
+          >
+            <CommonCouponCard coupon={coupon} />
+          </View>
+        ))}
       </ScrollView>
     </View>
   );
