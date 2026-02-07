@@ -1,5 +1,5 @@
 import React, { useEffect, useState, useCallback } from 'react';
-import { Alert, Platform } from 'react-native';
+import { Alert, Platform, TouchableOpacity } from 'react-native';
 import styled from 'styled-components/native';
 import { useNavigation, useFocusEffect } from '@react-navigation/native';
 import { COLORS } from '@/constants/colors';
@@ -15,9 +15,7 @@ const Container = styled.View`
   width: 90%;
   border-radius: 12px;
   padding: 3% 5%;
-  flex-direction: row;
   align-items: center;
-  gap: 16px;
   shadow-color: #000;
   shadow-offset: 0px 2px;
   shadow-opacity: 0.1;
@@ -25,16 +23,10 @@ const Container = styled.View`
   elevation: 3;
 `;
 
-const AvatarPlaceholder = styled.View`
-  width: 20%;
-  aspect-ratio: 1;
-  border-radius: 999px;
-  background-color: ${COLORS.background.lightGray};
-`;
-
 const InfoSection = styled.View`
-  flex: 1;
+  width: 100%;
   justify-content: space-between;
+  gap: 3px;
 `;
 
 const NameEmailContainer = styled.View`
@@ -78,7 +70,7 @@ const ChargeButton = styled.TouchableOpacity<{ disabled?: boolean }>`
   border-radius: 20px;
   align-items: center;
   justify-content: center;
-  opacity: ${(props) => (props.disabled ? 0.6 : 1)};
+  opacity: ${props => (props.disabled ? 0.6 : 1)};
 `;
 
 const MyInfoCard = () => {
@@ -109,13 +101,17 @@ const MyInfoCard = () => {
   useFocusEffect(
     useCallback(() => {
       fetchUserInfo();
-    }, [fetchUserInfo])
+    }, [fetchUserInfo]),
   );
 
   if (loading || !userInfo) {
     return (
       <Container>
-        <StyledText fontSize={14} fontWeight={400} color={COLORS.text.secondary}>
+        <StyledText
+          fontSize={14}
+          fontWeight={400}
+          color={COLORS.text.secondary}
+        >
           로딩 중...
         </StyledText>
       </Container>
@@ -146,22 +142,25 @@ const MyInfoCard = () => {
   const chargeCoin = async (amount: number) => {
     try {
       setIsCharging(true);
-      
+
       // 카카오페이 결제 준비
       const paymentResponse = await readyPayment({ amount });
-      
+
       // 앱 URL만 사용 (웹 URL 제거)
       if (!paymentResponse.next_redirect_app_url) {
-        Alert.alert('결제 오류', '카카오톡 앱이 필요합니다. 카카오톡을 설치해주세요.');
+        Alert.alert(
+          '결제 오류',
+          '카카오톡 앱이 필요합니다. 카카오톡을 설치해주세요.',
+        );
         setIsCharging(false);
         return;
       }
-      
+
       console.log('[MyInfoCard] 충전 URL 선택:', {
         platform: Platform.OS,
         appUrl: paymentResponse.next_redirect_app_url,
       });
-      
+
       // WebView로 카카오페이 결제 페이지 열기
       (navigation as any).navigate('OAuthWebView', {
         url: paymentResponse.next_redirect_app_url,
@@ -179,49 +178,63 @@ const MyInfoCard = () => {
     }
   };
 
+  const handleNicknamePress = () => {
+    (navigation as any).navigate('GeofenceTestPage');
+  };
+
   return (
     <Container>
-      <AvatarPlaceholder />
       <InfoSection>
         <NameEmailContainer>
-          <StyledText fontSize={18} fontWeight={700} color={COLORS.text.primary}>
-            {userInfo.name}
-          </StyledText>
-          <StyledText fontSize={14} fontWeight={400} color={COLORS.text.secondary}>
+          <TouchableOpacity onPress={handleNicknamePress}>
+            <StyledText
+              fontSize={18}
+              fontWeight={700}
+              color={COLORS.text.primary}
+            >
+              {userInfo.name}
+            </StyledText>
+          </TouchableOpacity>
+          <StyledText
+            fontSize={14}
+            fontWeight={400}
+            color={COLORS.text.secondary}
+          >
             {userInfo.email}
           </StyledText>
         </NameEmailContainer>
-          <BalanceContainer>
-            <StyledText fontSize={24} fontWeight={700} color={COLORS.text.primary}>
-              {formattedBalance}
+        <BalanceContainer>
+          <StyledText
+            fontSize={24}
+            fontWeight={700}
+            color={COLORS.text.primary}
+          >
+            {formattedBalance}
+          </StyledText>
+          <StyledText fontSize={24} fontWeight={700} color={COLORS.primary}>
+            C
+          </StyledText>
+        </BalanceContainer>
+        <ButtonRow>
+          <ChargeButton onPress={handleCharge} disabled={isCharging}>
+            <StyledText fontSize={10} fontWeight={700} color={COLORS.white}>
+              {isCharging ? '충전 중...' : '충전'}
             </StyledText>
-            <StyledText fontSize={24} fontWeight={700} color={COLORS.primary}>
-              C
+          </ChargeButton>
+          <EditButton onPress={handleEditInfo}>
+            <StyledText fontSize={10} fontWeight={700} color={COLORS.white}>
+              정보 수정
             </StyledText>
-          </BalanceContainer>
-          <ButtonRow>
-            <ChargeButton 
-              onPress={handleCharge}
-              disabled={isCharging}
-            >
-              <StyledText fontSize={10} fontWeight={700} color={COLORS.white}>
-                {isCharging ? '충전 중...' : '충전'}
-              </StyledText>
-            </ChargeButton>
-            <EditButton onPress={handleEditInfo}>
-              <StyledText fontSize={10} fontWeight={700} color={COLORS.white}>
-                정보 수정
-              </StyledText>
-            </EditButton>
-          </ButtonRow>
+          </EditButton>
+        </ButtonRow>
       </InfoSection>
-      
+
       <ChargeAmountModal
         visible={showChargeModal}
         onClose={() => setShowChargeModal(false)}
         onSelectAmount={handleSelectAmount}
       />
-      
+
       <NicknameEditModal
         visible={showNicknameModal}
         currentName={userInfo.name}

@@ -1,131 +1,168 @@
 import React from 'react';
-import { View, StyleSheet, Image, TouchableOpacity } from 'react-native';
 import { useNavigation } from '@react-navigation/native';
+import styled from 'styled-components/native';
 import { StyledText } from '@/utils/StyledText';
 import { COLORS } from '@/constants/colors';
+import type { NotificationResponseDto } from '@/types/notification/notification';
+import { markNotificationAsRead } from '@/api/notification/notificationApi';
 
 interface AlertItemProps {
-  id: number;
-  type: 'EXPIRATION' | 'LOCATION';
-  brandName: string;
-  productName: string;
-  imageUrl: string;
-  userName: string;
-  remainingDays?: number;
-  distance?: number;
+  notification: NotificationResponseDto;
+  onRead?: (notificationId: number) => void;
 }
 
-const AlertItem = ({
-  id,
-  type,
-  brandName,
-  productName,
-  imageUrl,
-  userName,
-  remainingDays,
-  distance,
-}: AlertItemProps) => {
+const AlertItem = ({ notification, onRead }: AlertItemProps) => {
   const navigation = useNavigation();
 
-  const handlePress = () => {
+  const handlePress = async () => {
+    // 읽지 않은 알림이면 읽음 처리
+    if (!notification.isRead) {
+      try {
+        await markNotificationAsRead(notification.id);
+        if (onRead) {
+          onRead(notification.id);
+        }
+      } catch (error) {
+        console.error('[AlertItem] 알림 읽음 처리 실패:', error);
+      }
+    }
+
     // 알림 타입에 따라 다른 페이지로 이동
-    if (type === 'EXPIRATION') {
-      // 만료 임박 알림은 쿠폰 상세 페이지로
-      // TODO: 쿠폰 ID를 알림 데이터에 포함시켜야 함
-      (navigation as any).navigate('CouponDetail', { id });
-    } else if (type === 'LOCATION') {
-      // 위치 기반 알림은 메인 페이지로
-      (navigation as any).navigate('MainPage');
+    const notificationType = notification.notificationType?.toUpperCase();
+    if (notificationType === 'EXPIRY' || notificationType === 'EXPIRATION') {
+      // 유효기간 알림은 CouponList로 이동하고 기간순 필터 적용
+      (navigation as any).navigate('CouponList', {
+        initialSort: 'period' as const,
+      });
+    } else if (notificationType === 'GEOFENCE' || notificationType === 'LOCATION') {
+      // 근처 매장 알림은 CouponList로 이동하고 거리순 필터 적용
+      (navigation as any).navigate('CouponList', {
+        initialSort: 'distance' as const,
+      });
+    } else {
+      // 기본적으로 CouponList로 이동
+      (navigation as any).navigate('CouponList');
     }
   };
 
-  const getAlertMessage = () => {
-    if (type === 'EXPIRATION' && remainingDays !== undefined) {
-      return `${userName}님의 ${productName}이(가) ${remainingDays}일 후 만료됩니다.`;
-    } else if (type === 'LOCATION' && distance !== undefined) {
-      return `${userName}님 근처 ${distance}m 거리에 ${brandName} 매장이 있습니다.`;
+  const getBadgeText = () => {
+    const notificationType = notification.notificationType?.toUpperCase();
+    if (notificationType === 'EXPIRY' || notificationType === 'EXPIRATION') {
+      return '만료임박';
+    } else if (notificationType === 'GEOFENCE' || notificationType === 'LOCATION') {
+      return '근처매장';
     }
-    return `${userName}님의 ${productName}에 대한 알림입니다.`;
+    return '알림';
   };
+
+  const getBadgeColor = () => {
+    const notificationType = notification.notificationType?.toUpperCase();
+    if (notificationType === 'EXPIRY' || notificationType === 'EXPIRATION') {
+      return COLORS.primary;
+    } else if (notificationType === 'GEOFENCE' || notificationType === 'LOCATION') {
+      return COLORS.secondary;
+    }
+    return COLORS.text.secondary;
+  };
+
+  const formatDate = (dateString: string) => {
+    const date = new Date(dateString);
+    const now = new Date();
+    const diffMs = now.getTime() - date.getTime();
+    const diffMins = Math.floor(diffMs / 60000);
+    const diffHours = Math.floor(diffMs / 3600000);
+    const diffDays = Math.floor(diffMs / 86400000);
+
+    if (diffMins < 1) {
+      return '방금 전';
+    } else if (diffMins < 60) {
+      return `${diffMins}분 전`;
+    } else if (diffHours < 24) {
+      return `${diffHours}시간 전`;
+    } else if (diffDays < 7) {
+      return `${diffDays}일 전`;
+    } else {
+      return date.toLocaleDateString('ko-KR', {
+        month: 'short',
+        day: 'numeric',
+      });
+    }
+  };
+
+  const badgeColor = getBadgeColor();
+  const isUnread = !notification.isRead;
 
   return (
-    <TouchableOpacity
-      style={styles.container}
-      onPress={handlePress}
-      activeOpacity={0.7}
-    >
-      <View style={styles.imageContainer}>
-        <Image source={{ uri: imageUrl }} style={styles.image} />
-      </View>
-      <View style={styles.contentContainer}>
-        <StyledText fontSize={14} fontWeight={600} color={COLORS.text.primary}>
-          {brandName}
-        </StyledText>
-        <StyledText fontSize={16} fontWeight={700} color={COLORS.text.primary} style={styles.productName}>
-          {productName}
-        </StyledText>
-        <StyledText fontSize={13} fontWeight={400} color={COLORS.text.secondary} style={styles.message}>
-          {getAlertMessage()}
-        </StyledText>
-      </View>
-      <View style={styles.badgeContainer}>
-        <View style={[styles.badge, type === 'EXPIRATION' ? styles.expirationBadge : styles.locationBadge]}>
-          <StyledText fontSize={11} fontWeight={600} color={COLORS.white}>
-            {type === 'EXPIRATION' ? '만료임박' : '근처매장'}
-          </StyledText>
-        </View>
-      </View>
-    </TouchableOpacity>
+    <Container $isUnread={isUnread} onPress={handlePress} activeOpacity={0.7}>
+      <ContentContainer>
+        <HeaderContainer>
+          <TitleContainer>
+            <TitleText fontSize={16} fontWeight={700} color={COLORS.text.primary}>
+              {notification.title}
+            </TitleText>
+            <Badge $backgroundColor={badgeColor}>
+              <StyledText fontSize={11} fontWeight={600} color={COLORS.white}>
+                {getBadgeText()}
+              </StyledText>
+            </Badge>
+            {isUnread && <UnreadDot />}
+          </TitleContainer>
+          <DateText fontSize={12} fontWeight={400} color={COLORS.text.secondary}>
+            {formatDate(notification.createdAt)}
+          </DateText>
+        </HeaderContainer>
+        <BodyText fontSize={14} fontWeight={400} color={COLORS.text.secondary}>
+          {notification.body}
+        </BodyText>
+      </ContentContainer>
+    </Container>
   );
 };
 
-const styles = StyleSheet.create({
-  container: {
-    flexDirection: 'row',
-    backgroundColor: COLORS.white,
-    padding: 16,
-    borderBottomWidth: 1,
-    borderBottomColor: COLORS.background.lightGray,
-  },
-  imageContainer: {
-    width: 60,
-    height: 60,
-    borderRadius: 8,
-    overflow: 'hidden',
-    backgroundColor: COLORS.background.lightGray,
-    marginRight: 12,
-  },
-  image: {
-    width: '100%',
-    height: '100%',
-    resizeMode: 'cover',
-  },
-  contentContainer: {
-    flex: 1,
-    justifyContent: 'center',
-  },
-  productName: {
-    marginTop: 4,
-    marginBottom: 4,
-  },
-  message: {
-    marginTop: 2,
-  },
-  badgeContainer: {
-    justifyContent: 'center',
-    alignItems: 'flex-end',
-  },
-  badge: {
-    paddingHorizontal: 8,
-    paddingVertical: 4,
-    borderRadius: 12,
-  },
-  expirationBadge: {
-    backgroundColor: COLORS.primary,
-  },
-  locationBadge: {
-    backgroundColor: COLORS.secondary,
-  },
-});
+const Container = styled.TouchableOpacity<{ $isUnread: boolean }>`
+  background-color: ${props => props.$isUnread ? `${COLORS.background.lightGray}40` : COLORS.white};
+  padding: 16px;
+  border-bottom-width: 1px;
+  border-bottom-color: ${COLORS.background.lightGray};
+`;
+
+const ContentContainer = styled.View`
+  flex: 1;
+`;
+
+const HeaderContainer = styled.View`
+  margin-bottom: 8px;
+`;
+
+const TitleContainer = styled.View`
+  flex-direction: row;
+  align-items: center;
+  margin-bottom: 6px;
+  gap: 8px;
+`;
+
+const TitleText = styled(StyledText)`
+  flex: 1;
+`;
+
+const Badge = styled.View<{ $backgroundColor: string }>`
+  padding-horizontal: 8px;
+  padding-vertical: 4px;
+  border-radius: 12px;
+  background-color: ${props => props.$backgroundColor};
+`;
+
+const UnreadDot = styled.View`
+  width: 8px;
+  height: 8px;
+  border-radius: 4px;
+  background-color: ${COLORS.primary};
+`;
+
+const DateText = styled(StyledText)``;
+
+const BodyText = styled(StyledText)`
+  line-height: 20px;
+`;
 
 export default AlertItem;

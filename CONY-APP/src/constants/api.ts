@@ -20,7 +20,9 @@ const PROD_PAYMENT_API_BASE_URL = 'https://i14c106.p.ssafy.io/api/payment';
 
 // 환경 변수로 강제 설정 가능 (환경 변수가 있으면 우선 사용)
 export const API_BASE_URL = isLocalDev ? LOCAL_API_BASE_URL : PROD_API_BASE_URL;
-export const PAYMENT_API_BASE_URL = isLocalDev ? LOCAL_PAYMENT_API_BASE_URL : PROD_PAYMENT_API_BASE_URL;
+export const PAYMENT_API_BASE_URL = isLocalDev
+  ? LOCAL_PAYMENT_API_BASE_URL
+  : PROD_PAYMENT_API_BASE_URL;
 
 // 디버깅용: 실제 사용되는 URL 확인
 if (__DEV__) {
@@ -43,7 +45,8 @@ export const API_ENDPOINTS = {
   GIFTCON_ANALYZE: '/v1/gifticons/analyze',
   GIFTCON_LOG_UPDATE: (logId: number) => `/v1/gifticons/log/${logId}`,
   GIFTCON_LOG_CANCEL: (logId: number) => `/v1/gifticons/log/${logId}/cancel`,
-  GIFTCON_AUTO_SALE_PROCESSED: (id: number) => `/v1/gifticons/${id}/auto-sale/processed`,
+  GIFTCON_AUTO_SALE_PROCESSED: (id: number) =>
+    `/v1/gifticons/${id}/auto-sale/processed`,
   GIFTCON_CATEGORIES: '/v1/gifticons/categories',
   // Geofence
   GEOFENCE_NEARBY: '/v1/geofence/nearby',
@@ -56,7 +59,8 @@ export const API_ENDPOINTS = {
   ROOM_GIFTICONS: (id: number) => `/v1/rooms/${id}/gifticons`,
   ROOM_JOIN: '/v1/rooms/join',
   ROOM_MEMBERS: (id: number) => `/v1/rooms/${id}/members`,
-  ROOM_KICK_MEMBER: (roomId: number, memberId: number) => `/v1/rooms/${roomId}/members/${memberId}`,
+  ROOM_KICK_MEMBER: (roomId: number, memberId: number) =>
+    `/v1/rooms/${roomId}/members/${memberId}`,
   // Point
   POINTS: '/points',
   // Sale
@@ -92,4 +96,9 @@ export const API_ENDPOINTS = {
   INTERACTIONS: '/interactions',
   // User
   USER_UPDATE_NAME: '/v1/users/me/name',
+  // Notification
+  NOTIFICATIONS: '/v1/notifications',
+  NOTIFICATION_READ: (id: number) => `/v1/notifications/${id}/read`,
+  NOTIFICATIONS_READ_ALL: '/v1/notifications/read-all',
+  NOTIFICATION_EXPIRY_TRIGGER: '/v1/notifications/expiry/trigger',
 } as const;

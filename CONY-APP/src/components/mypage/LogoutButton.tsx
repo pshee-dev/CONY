@@ -64,7 +64,7 @@ const LogoutButton = ({ onPress }: LogoutButtonProps) => {
 
   return (
     <TouchableOpacity style={styles.container} onPress={handleLogout}>
-      <StyledText fontSize={16} fontWeight={600} color={COLORS.text.primary}>
+      <StyledText fontSize={14} fontWeight={600} color={COLORS.text.primary}>
         로그아웃
       </StyledText>
     </TouchableOpacity>
