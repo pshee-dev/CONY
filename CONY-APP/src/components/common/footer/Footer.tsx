@@ -268,18 +268,52 @@ const Footer = () => {
               
               console.log('OCR 분석 결과:', analysisResults);
               
-              // 원본 이미지 파일 정보도 함께 전달
-              const ocrDataWithImages = analysisResults.map((result, index) => ({
-                ...result,
-                originalImageFile: imageFiles[index],
-              }));
-
+              // 기프티콘으로 추정되는 이미지만 필터링
+              const gifticonLikeResults = analysisResults
+                .map((result, index) => ({
+                  ...result,
+                  originalImageFile: imageFiles[index],
+                }))
+                .filter((result) => {
+                  const fields = result.fields || {};
+                  // 기프티콘으로 추정되는 조건:
+                  // 1. 브랜드명이나 상품명이 있는 경우
+                  // 2. 바코드 번호가 있는 경우
+                  // 3. 유효기간이나 가격 정보가 있는 경우
+                  // 4. needsReview가 있는 경우 (검토가 필요한 경우도 기프티콘일 가능성)
+                  const hasBrandName = fields.brandName && fields.brandName.trim().length > 0;
+                  const hasProductName = fields.productName && fields.productName.trim().length > 0;
+                  const hasBarcode = fields.barcodeNumber && fields.barcodeNumber.trim().length > 0;
+                  const hasExpiryDate = fields.expiryDate && fields.expiryDate.trim().length > 0;
+                  const hasPrice = fields.originalPrice && fields.originalPrice > 0;
+                  const hasNeedsReview = result.needsReview && result.needsReview.length > 0;
+                  
+                  return hasBrandName || hasProductName || hasBarcode || hasExpiryDate || hasPrice || hasNeedsReview;
+                });
+              
+              console.log('기프티콘으로 추정되는 이미지:', gifticonLikeResults.length, '개');
+              
               // AI 로딩 모달 숨기기
               setIsAILoading(false);
 
-              // CouponCreate 페이지로 이동하면서 OCR 결과 전달
+              if (gifticonLikeResults.length === 0) {
+                Alert.alert(
+                  '기프티콘을 찾을 수 없습니다',
+                  '선택한 이미지 중 기프티콘으로 추정되는 이미지가 없습니다.\n다시 선택해주세요.'
+                );
+                return;
+              }
+
+              if (gifticonLikeResults.length < analysisResults.length) {
+                Alert.alert(
+                  '기프티콘 필터링 완료',
+                  `선택한 ${response.assets.length}개 이미지 중 ${gifticonLikeResults.length}개의 기프티콘을 찾았습니다.`
+                );
+              }
+
+              // CouponCreate 페이지로 이동하면서 필터링된 OCR 결과 전달
               (navigation as any).navigate('CouponCreate', {
-                ocrResults: ocrDataWithImages,
+                ocrResults: gifticonLikeResults,
               });
             } catch (error: any) {
               console.error('OCR 분석 오류:', error);
