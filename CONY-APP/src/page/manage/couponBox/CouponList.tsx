@@ -410,33 +410,35 @@ const CouponList = () => {
               onRoomCreated={fetchRooms}
             />
           </StickyHeader>
-          <SharedCouponContainer>
-            <ShareCoupon
-              invitationCode={selectedRoomId ? rooms.find(r => r.roomId === selectedRoomId)?.roomCode : undefined}
-              invitedCount={selectedRoomId ? rooms.find(r => r.roomId === selectedRoomId)?.memberCount : 0}
-              onShareClick={() => {
-                if (selectedRoomId) {
-                  const room = rooms.find(r => r.roomId === selectedRoomId);
-                  if (room) {
-                    setSelectedRoomForDetail(room.roomId);
-                    setRoomDetailModalVisible(true);
+          {selectedRoomId !== null && (
+            <SharedCouponContainer>
+              <ShareCoupon
+                invitationCode={rooms.find(r => r.roomId === selectedRoomId)?.roomCode}
+                invitedCount={rooms.find(r => r.roomId === selectedRoomId)?.memberCount || 0}
+                onShareClick={() => {
+                  if (selectedRoomId) {
+                    const room = rooms.find(r => r.roomId === selectedRoomId);
+                    if (room) {
+                      setSelectedRoomForDetail(room.roomId);
+                      setRoomDetailModalVisible(true);
+                    }
                   }
-                }
-              }}
-              onEditClick={() => {
-                if (selectedRoomId) {
-                  const room = rooms.find(r => r.roomId === selectedRoomId);
-                  if (room) {
-                    setSelectedRoomForDetail(room.roomId);
-                    setRoomDetailModalVisible(true);
+                }}
+                onEditClick={() => {
+                  if (selectedRoomId) {
+                    const room = rooms.find(r => r.roomId === selectedRoomId);
+                    if (room) {
+                      setSelectedRoomForDetail(room.roomId);
+                      setRoomDetailModalVisible(true);
+                    }
                   }
-                }
-              }}
-              onCopyClick={() => {
-                // 복사 완료 알림은 ShareCoupon 내부에서 처리
-              }}
-            />
-          </SharedCouponContainer>
+                }}
+                onCopyClick={() => {
+                  // 복사 완료 알림은 ShareCoupon 내부에서 처리
+                }}
+              />
+            </SharedCouponContainer>
+          )}
           <Filter
             key={`filter-${selectedSort}`}
             selectedSort={selectedSort}

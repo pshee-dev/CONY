@@ -13,6 +13,7 @@ const styles = StyleSheet.create({
     justifyContent: 'center',
     position: 'relative',
     backgroundColor: '#FFFFFF',
+    minHeight: 400,
     borderRadius: 10,
     width: 260,
     padding: 18,
@@ -78,9 +79,11 @@ const styles = StyleSheet.create({
     flexDirection: 'row',
     justifyContent: 'space-between',
     alignItems: 'flex-end',
+    gap : '5px',
   },
   textContainer: {
     flex: 1,
+    gap: 8,
   },
 
 });
@@ -143,14 +146,18 @@ const MainGiftCard = ({ coupon }: { coupon: GifticonDetailResponseDto | Gifticon
       <View style={styles.infoContainer}>
         <View style={styles.textContainer}>
           {coupon.brandName && typeof coupon.brandName === 'string' && coupon.brandName.trim() && (
-            <StyledText fontSize={14} fontWeight={600} color={COLORS.text.secondary}>
-              {coupon.brandName.trim()}
-            </StyledText>
+            <View style={{ marginBottom: 4 }}>
+              <StyledText fontSize={14} fontWeight={600} color={COLORS.text.secondary}>
+                {coupon.brandName.trim()}
+              </StyledText>
+            </View>
           )}
           {coupon.productName && typeof coupon.productName === 'string' && coupon.productName.trim() && (
-            <StyledText fontSize={20} fontWeight={800} color={COLORS.text.primary}>
-              {coupon.productName.trim()}
-            </StyledText>
+            <View style={{ marginBottom: 8 }}>
+              <StyledText fontSize={20} fontWeight={800} color={COLORS.text.primary}>
+                {coupon.productName.trim()}
+              </StyledText>
+            </View>
           )}
           {hasValidPrice && formattedPrice && (
             <StyledText fontSize={16} fontWeight={700} color={COLORS.text.primary}>
