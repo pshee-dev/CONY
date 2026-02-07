@@ -26,12 +26,15 @@ const CouponListContainer = styled.View`
   padding-bottom: 100px;
 `;
 
-type TabType = 'PENDING' |'SOLD_OUT';
+type TabType = 'AUTO_SALE' | 'ON_SALE' | 'SOLD_OUT';
 
 const MySalesPage = () => {
   const navigation = useNavigation();
-  const [activeTab, setActiveTab] = useState<TabType>('PENDING');
-  const [sales, setSales] = useState<SaleListResponseDto[]>([]);
+  const [activeTab, setActiveTab] = useState<TabType>('AUTO_SALE');
+  const [sales, setSales] = useState<{
+    onSale: SaleListResponseDto[];
+    pending: SaleListResponseDto[];
+  }>({ onSale: [], pending: [] });
   const [autoSaleGifticons, setAutoSaleGifticons] = useState<GifticonListResponseDto[]>([]);
   const [loading, setLoading] = useState(false);
   const [searchKeyword, setSearchKeyword] = useState('');
@@ -40,9 +43,8 @@ const MySalesPage = () => {
     try {
       setLoading(true);
       
-      if (activeTab === 'PENDING') {
-        // 판매 대기: 자동 판매 등록된 기프티콘과 판매 중인 쿠폰 모두 조회
-        // 1. 자동 판매 등록된 기프티콘 조회
+      if (activeTab === 'AUTO_SALE') {
+        // 자동판매 예정: 자동 판매 등록된 기프티콘만 조회
         const gifticonResponse = await getMyGifticons({ page: 0, size: 50 });
         
         console.log('[MySalesPage] 전체 기프티콘 개수:', gifticonResponse.content.length);
@@ -76,23 +78,22 @@ const MySalesPage = () => {
             )
           : autoSaleList;
         
-        // 2. 판매 중인 쿠폰 조회 (ON_SALE 상태)
-        const salesResponse = await getMySales('ON_SALE', searchKeyword || undefined, { page: 0, size: 50 });
-        console.log('[MySalesPage] 판매 중인 쿠폰 개수:', salesResponse.content.length);
-        
-        // 3. 판매 대기 중인 쿠폰도 조회 (PENDING 상태 - 자동 판매로 생성된 판매글 포함)
-        const pendingSalesResponse = await getMySales('PENDING', searchKeyword || undefined, { page: 0, size: 50 });
-        console.log('[MySalesPage] 판매 대기 중인 쿠폰 개수:', pendingSalesResponse.content.length);
-        
-        // 판매 중인 쿠폰과 판매 대기 중인 쿠폰을 합침
-        const allSales = [...salesResponse.content, ...pendingSalesResponse.content];
-        
         setAutoSaleGifticons(filteredAutoSale);
-        setSales(allSales);
+        setSales({ onSale: [], pending: [] });
+      } else if (activeTab === 'ON_SALE') {
+        // 판매 중: ON_SALE 상태의 판매글만 조회
+        const onSaleResponse = await getMySales('ON_SALE', searchKeyword || undefined, { page: 0, size: 50 });
+        console.log('[MySalesPage] 판매 중인 쿠폰 개수:', onSaleResponse.content.length);
+        
+        setAutoSaleGifticons([]);
+        setSales({
+          onSale: onSaleResponse.content, // 판매 중
+          pending: [],
+        });
       } else {
         // 판매 완료: 실제 판매 목록 조회
         const response = await getMySales('SOLD_OUT', searchKeyword || undefined, { page: 0, size: 50 });
-        setSales(response.content);
+        setSales({ onSale: [], pending: response.content });
         setAutoSaleGifticons([]);
       }
     } catch (error: any) {
@@ -124,8 +125,8 @@ const MySalesPage = () => {
       return;
     }
 
-    // 해당 판매글이 존재하는지 확인
-    const targetSale = sales.find(sale => sale.saleId === saleId);
+    // 해당 판매글이 존재하는지 확인 (판매 대기 중인 것만 찾기)
+    const targetSale = sales.pending.find(sale => sale.saleId === saleId);
     if (!targetSale) {
       Alert.alert('오류', '판매글을 찾을 수 없습니다.');
       return;
@@ -176,33 +177,10 @@ const MySalesPage = () => {
           text: '예',
           onPress: async () => {
             try {
-              // 해당 기프티콘의 판매글이 있는지 확인 (ON_SALE과 PENDING 상태 모두 확인)
-              let existingSale = sales.find(sale => sale.gifticonId === gifticonId);
-              
-              // sales 배열에 없으면 ON_SALE과 PENDING 상태의 판매글을 별도로 조회
-              if (!existingSale) {
-                try {
-                  const onSaleResponse = await getMySales('ON_SALE', undefined, { page: 0, size: 50 });
-                  const pendingResponse = await getMySales('PENDING', undefined, { page: 0, size: 50 });
-                  const allActiveSales = [...onSaleResponse.content, ...pendingResponse.content];
-                  existingSale = allActiveSales.find(sale => sale.gifticonId === gifticonId);
-                } catch (err) {
-                  console.warn('[MySalesPage] 판매글 조회 실패:', err);
-                }
-              }
-              
-              if (existingSale) {
-                // 판매글이 있으면 cancelSale 호출 (자동판매 설정 해제 포함)
-                console.log('[MySalesPage] 판매글 발견, 판매 취소:', { saleId: existingSale.saleId, gifticonId });
-                await cancelSale(existingSale.saleId);
-                Alert.alert('알림', '판매가 취소되었습니다.');
-              } else {
-                // 판매글이 없으면 자동 판매 설정만 취소
-                console.log('[MySalesPage] 판매글 없음, 자동 판매 설정만 취소:', gifticonId);
-                await cancelAutoSale(gifticonId);
-                Alert.alert('알림', '자동 판매 설정이 취소되었습니다.');
-              }
-              
+              // 자동 판매 등록된 기프티콘은 판매 대기 상태이므로 자동 판매 설정만 취소
+              console.log('[MySalesPage] 자동 판매 설정 취소:', gifticonId);
+              await cancelAutoSale(gifticonId);
+              Alert.alert('알림', '판매 대기가 취소되었습니다.');
               fetchSales();
             } catch (error: any) {
               console.error('[MySalesPage] 자동 판매 취소 실패:', error);
@@ -221,7 +199,8 @@ const MySalesPage = () => {
   };
 
   const getEmptyMessage = () => {
-    if (activeTab === 'PENDING') return '판매 대기 중인 쿠폰이 없습니다.';
+    if (activeTab === 'AUTO_SALE') return '자동판매 예정인 쿠폰이 없습니다.';
+    if (activeTab === 'ON_SALE') return '판매 중인 쿠폰이 없습니다.';
     return '판매 완료된 쿠폰이 없습니다.';
   };
 
@@ -235,46 +214,52 @@ const MySalesPage = () => {
           <CouponListContainer>
             {loading ? (
               <EmptyState message="로딩 중..." />
-            ) : activeTab === 'PENDING' ? (
-              autoSaleGifticons.length === 0 && sales.length === 0 ? (
+            ) : activeTab === 'AUTO_SALE' ? (
+              // 자동판매 예정 탭
+              autoSaleGifticons.length === 0 ? (
                 <EmptyState message={getEmptyMessage()} />
               ) : (
-                <>
-                  {/* 자동 판매 등록된 기프티콘 */}
-                  {autoSaleGifticons.map((gifticon) => (
-                    <AutoSaleCard
-                      key={gifticon.gifticonId}
-                      gifticon={gifticon}
-                      onCancel={handleCancelAutoSale}
-                    />
-                  ))}
-                  {/* 판매 중인 쿠폰 */}
-                  {sales.map((sale) => (
-                    <SaleCard
-                      key={sale.saleId}
-                      sale={sale}
-                      showCancelButton={true}
-                      onCancel={handleCancelSale}
-                    />
-                  ))}
-                </>
+                autoSaleGifticons.map((gifticon) => (
+                  <AutoSaleCard
+                    key={gifticon.gifticonId}
+                    gifticon={gifticon}
+                    onCancel={handleCancelAutoSale}
+                  />
+                ))
               )
-            ) : sales.length === 0 ? (
-              <EmptyState message={getEmptyMessage()} />
+            ) : activeTab === 'ON_SALE' ? (
+              // 판매 중 탭
+              sales.onSale.length === 0 ? (
+                <EmptyState message={getEmptyMessage()} />
+              ) : (
+                sales.onSale.map((sale) => (
+                  <SaleCard
+                    key={sale.saleId}
+                    sale={sale}
+                    showCancelButton={false}
+                    onCancel={() => {}}
+                  />
+                ))
+              )
             ) : (
-              sales.map((sale) => (
-                <SaleCard
-                  key={sale.saleId}
-                  sale={sale}
-                  showCancelButton={false}
-                  onCancel={handleCancelAutoSale}
-                />
-              ))
+              // 판매 완료 탭
+              sales.pending.length === 0 ? (
+                <EmptyState message={getEmptyMessage()} />
+              ) : (
+                sales.pending.map((sale) => (
+                  <SaleCard
+                    key={sale.saleId}
+                    sale={sale}
+                    showCancelButton={false}
+                    onCancel={() => {}}
+                  />
+                ))
+              )
             )}
           </CouponListContainer>
         </ScrollView>
 
-        {activeTab !== 'SOLD_OUT' && (
+        {(activeTab === 'AUTO_SALE' || activeTab === 'ON_SALE') && (
           <AddProductButton onPress={handleAddProduct} />
         )}
       </Container>

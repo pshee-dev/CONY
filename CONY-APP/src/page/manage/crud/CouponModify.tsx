@@ -99,8 +99,12 @@ const CouponModify = () => {
         type: 'amount' as 'product' | 'amount',
         price: 0,
         expirationDate: '',
+        isAutoSellEnabled: false,
+        scheduledSaleDate: '',
+        plannedSalePrice: 0,
       };
     }
+    const hasAutoSale = !!(coupon.scheduledSaleDate || coupon.autoSellDate);
     return {
       imageUrl: coupon.imageUrl || '',
       giftCardName: coupon.productName || '',
@@ -110,6 +114,9 @@ const CouponModify = () => {
       type: (coupon.gifticonType === 'PREPAID' ? 'amount' : 'product') as 'product' | 'amount',
       price: coupon.originalPrice || 0,
       expirationDate: coupon.expiryDate || '',
+      isAutoSellEnabled: hasAutoSale,
+      scheduledSaleDate: coupon.scheduledSaleDate || coupon.autoSellDate || '',
+      plannedSalePrice: coupon.plannedSalePrice || coupon.autoSellAmount || 0,
     };
   }, [coupon]);
 
@@ -122,6 +129,7 @@ const CouponModify = () => {
 
   useEffect(() => {
     if (coupon) {
+      const hasAutoSale = !!(coupon.scheduledSaleDate || coupon.autoSellDate);
       setFormData({
         imageUrl: coupon.imageUrl || '',
         giftCardName: coupon.productName || '',
@@ -131,6 +139,9 @@ const CouponModify = () => {
         type: (coupon.gifticonType === 'PREPAID' ? 'amount' : 'product') as 'product' | 'amount',
         price: coupon.originalPrice || 0,
         expirationDate: coupon.expiryDate || '',
+        isAutoSellEnabled: hasAutoSale,
+        scheduledSaleDate: coupon.scheduledSaleDate || coupon.autoSellDate || '',
+        plannedSalePrice: coupon.plannedSalePrice || coupon.autoSellAmount || 0,
       });
       // roomId가 있으면 설정, 없으면 null 유지 (기본 방인 경우)
       setSelectedRoomId(coupon.roomId ?? null);
@@ -367,12 +378,33 @@ const CouponModify = () => {
     }
 
     try {
+      // 자동 판매 설정: 활성화되어 있고 날짜와 금액이 있으면 설정, 아니면 null
+      let scheduledSaleDate: string | null = null;
+      let plannedSalePrice: number | null = null;
+      
+      if (formData.isAutoSellEnabled) {
+        if (formData.scheduledSaleDate && formData.plannedSalePrice > 0) {
+          // 날짜 형식 변환 (YYYY/MM/DD -> YYYY-MM-DD)
+          let saleDate = formData.scheduledSaleDate;
+          if (saleDate.includes('/')) {
+            saleDate = saleDate.replace(/\//g, '-');
+          }
+          if (/^\d{4}-\d{2}-\d{2}$/.test(saleDate)) {
+            scheduledSaleDate = saleDate;
+            plannedSalePrice = formData.plannedSalePrice;
+          }
+        }
+      }
+      
       const updateData: GifticonUpdateRequestDto = {
         productName: formData.giftCardName.trim(),
         brandName: formData.store.trim(),
         categoryName: formData.categoryName?.trim() || undefined,
         originalPrice: formData.price,
         expiryDate: formattedDate,
+        barcodeNumber: formData.barcode.trim() || undefined, // 바코드 번호
+        scheduledSaleDate: scheduledSaleDate,
+        plannedSalePrice: plannedSalePrice,
         roomId: selectedRoomId ?? null, // 폴더(방) ID (null이면 변경 안함)
       };
       
@@ -421,6 +453,12 @@ const CouponModify = () => {
             onTypeChange={(type) => setFormData({ ...formData, type })}
             onPriceChange={(value) => setFormData({ ...formData, price: value })}
             onExpirationDateChange={(value) => setFormData({ ...formData, expirationDate: value })}
+            isAutoSellEnabled={formData.isAutoSellEnabled}
+            scheduledSaleDate={formData.scheduledSaleDate}
+            plannedSalePrice={formData.plannedSalePrice}
+            onAutoSellToggle={(enabled) => setFormData({ ...formData, isAutoSellEnabled: enabled })}
+            onSaleDateChange={(date) => setFormData({ ...formData, scheduledSaleDate: date })}
+            onSaleAmountChange={(amount) => setFormData({ ...formData, plannedSalePrice: amount })}
             onRoomSelect={(roomId) => setSelectedRoomId(roomId)}
           />
         </View>

@@ -1,5 +1,5 @@
 import React, { useEffect, useState, useCallback, useRef } from 'react';
-import { ScrollView, View, TouchableOpacity, Alert, StyleSheet } from 'react-native';
+import { ScrollView, View, TouchableOpacity, Alert, StyleSheet, Modal } from 'react-native';
 import styled from 'styled-components/native';
 import { useRoute, useFocusEffect } from '@react-navigation/native';
 import Geolocation from '@react-native-community/geolocation';
@@ -10,7 +10,7 @@ import ShareCoupon from '@/components/couponBox/ShareCoupon';
 import Filter, { SortType } from '@/components/couponBox/filter/Filter';
 import AvailableFilter, { AvailableType } from '@/components/couponBox/filter/AvailableFilter';
 import HorizontalGiftCard from '@/components/common/card/atomic/HorizontalGiftCard';
-import { getMyGifticons, deleteGifticon } from '@/api/gifticon/gifticonApi';
+import { getMyGifticons, deleteGifticon, getGifticonDetail, updateGifticonInfo } from '@/api/gifticon/gifticonApi';
 import { getMyRooms, getRoomDetail, getGifticonsInRoom } from '@/api/room/roomApi';
 import { createSale } from '@/api/sale/saleApi';
 import { GifticonListResponseDto, GifticonSearchCondition } from '@/types/gifticon/gifticon';
@@ -78,7 +78,50 @@ const SelectionInfo = styled.View`
 
 const ActionButtons = styled.View`
   flex-direction: row;
-  gap: 12px;
+  gap: 8px;
+  flex-wrap: wrap;
+`;
+
+const FolderModalOverlay = styled.TouchableOpacity`
+  flex: 1;
+  background-color: rgba(0, 0, 0, 0.5);
+  justify-content: center;
+  align-items: center;
+`;
+
+const FolderModalContent = styled.View`
+  background-color: ${COLORS.white};
+  border-radius: 20px;
+  padding: 24px;
+  width: 85%;
+  max-width: 400px;
+  max-height: 70%;
+`;
+
+const FolderModalTitle = styled.Text`
+  font-size: 18px;
+  font-weight: 700;
+  color: ${COLORS.text.primary};
+  margin-bottom: 20px;
+`;
+
+const FolderListContainer = styled.ScrollView`
+  max-height: 400px;
+`;
+
+const FolderItem = styled.TouchableOpacity<{ isSelected: boolean }>`
+  padding: 16px;
+  border-radius: 12px;
+  background-color: ${props => props.isSelected ? COLORS.primary + '20' : COLORS.background.lightGray};
+  margin-bottom: 8px;
+  border-width: ${props => props.isSelected ? '2px' : '0px'};
+  border-color: ${props => props.isSelected ? COLORS.primary : 'transparent'};
+`;
+
+const FolderItemText = styled.Text`
+  font-size: 15px;
+  font-weight: 600;
+  color: ${COLORS.text.primary};
 `;
 
 const CouponList = () => {
@@ -101,6 +144,7 @@ const CouponList = () => {
   const [selectedRoomForDetail, setSelectedRoomForDetail] = useState<number | null>(null);
   const [isSelectionMode, setIsSelectionMode] = useState(false);
   const [selectedCouponIds, setSelectedCouponIds] = useState<Set<number>>(new Set());
+  const [folderChangeModalVisible, setFolderChangeModalVisible] = useState(false);
 
   const fetchCoupons = useCallback(async () => {
     try {
@@ -512,6 +556,62 @@ const CouponList = () => {
     );
   }, [selectedCouponIds, fetchCoupons]);
 
+  // 다중 폴더 변경
+  const handleChangeFolder = useCallback(async (targetRoomId: number | null) => {
+    if (selectedCouponIds.size === 0) {
+      Alert.alert('알림', '이동할 쿠폰을 선택해주세요.');
+      return;
+    }
+
+    const selectedCoupons = coupons.filter(c => selectedCouponIds.has(c.gifticonId));
+    
+    if (selectedCoupons.length === 0) {
+      Alert.alert('알림', '이동할 쿠폰을 찾을 수 없습니다.');
+      return;
+    }
+
+    try {
+      // 각 쿠폰의 상세 정보를 가져와서 roomId만 변경하여 업데이트
+      const updatePromises = selectedCoupons.map(async (coupon) => {
+        try {
+          // 쿠폰 상세 정보 가져오기
+          const detail = await getGifticonDetail(coupon.gifticonId);
+          
+          // roomId만 변경하여 업데이트
+          await updateGifticonInfo(coupon.gifticonId, {
+            brandName: detail.brandName,
+            productName: detail.productName,
+            categoryName: detail.categoryName,
+            expiryDate: detail.expiryDate,
+            originalPrice: detail.originalPrice,
+            scheduledSaleDate: detail.scheduledSaleDate || null,
+            plannedSalePrice: detail.plannedSalePrice || null,
+            roomId: targetRoomId, // 폴더 변경
+          });
+        } catch (error: any) {
+          console.error(`[CouponList] 쿠폰 ${coupon.gifticonId} 폴더 변경 실패:`, error);
+          throw error;
+        }
+      });
+
+      await Promise.all(updatePromises);
+      
+      const folderName = targetRoomId === null 
+        ? '전체' 
+        : rooms.find(r => r.roomId === targetRoomId)?.name || '폴더';
+      
+      Alert.alert('알림', `${selectedCoupons.length}개의 쿠폰이 "${folderName}" 폴더로 이동되었습니다.`);
+      setIsSelectionMode(false);
+      setSelectedCouponIds(new Set());
+      setFolderChangeModalVisible(false);
+      fetchCoupons();
+      fetchRooms();
+    } catch (error: any) {
+      console.error('[CouponList] 다중 폴더 변경 실패:', error);
+      Alert.alert('오류', `쿠폰 폴더 변경 중 오류가 발생했습니다.\n${error?.message || '알 수 없는 오류가 발생했습니다.'}`);
+    }
+  }, [selectedCouponIds, coupons, rooms, fetchCoupons, fetchRooms]);
+
   // 다중 판매
   const handleSellSelected = useCallback(async () => {
     if (selectedCouponIds.size === 0) {
@@ -713,6 +813,19 @@ const CouponList = () => {
           </SelectionInfo>
           <ActionButtons>
             <TouchableOpacity
+              onPress={() => setFolderChangeModalVisible(true)}
+              style={{
+                paddingHorizontal: 16,
+                paddingVertical: 8,
+                backgroundColor: COLORS.secondary,
+                borderRadius: 8,
+              }}
+            >
+              <StyledText fontSize={14} fontWeight={600} color={COLORS.white}>
+                폴더 변경
+              </StyledText>
+            </TouchableOpacity>
+            <TouchableOpacity
               onPress={handleDeleteSelected}
               style={{
                 paddingHorizontal: 16,
@@ -741,6 +854,59 @@ const CouponList = () => {
           </ActionButtons>
         </SelectionBar>
       )}
+      
+      {/* 폴더 변경 모달 */}
+      <Modal
+        visible={folderChangeModalVisible}
+        transparent
+        animationType="fade"
+        onRequestClose={() => setFolderChangeModalVisible(false)}
+      >
+        <FolderModalOverlay
+          activeOpacity={1}
+          onPress={() => setFolderChangeModalVisible(false)}
+        >
+          <FolderModalContent
+            onStartShouldSetResponder={() => true}
+          >
+            <FolderModalTitle>폴더 선택</FolderModalTitle>
+            <FolderListContainer>
+              {/* 전체 폴더 */}
+              <FolderItem
+                isSelected={false}
+                onPress={() => handleChangeFolder(null)}
+                activeOpacity={0.7}
+              >
+                <FolderItemText>전체</FolderItemText>
+              </FolderItem>
+              
+              {/* 공유방 폴더들 */}
+              {rooms.map((room) => (
+                <FolderItem
+                  key={room.roomId}
+                  isSelected={false}
+                  onPress={() => handleChangeFolder(room.roomId)}
+                  activeOpacity={0.7}
+                >
+                  <FolderItemText>{room.name}</FolderItemText>
+                </FolderItem>
+              ))}
+            </FolderListContainer>
+            <TouchableOpacity
+              onPress={() => setFolderChangeModalVisible(false)}
+              style={{
+                marginTop: 16,
+                padding: 12,
+                alignItems: 'center',
+              }}
+            >
+              <StyledText fontSize={14} fontWeight={600} color={COLORS.text.secondary}>
+                취소
+              </StyledText>
+            </TouchableOpacity>
+          </FolderModalContent>
+        </FolderModalOverlay>
+      </Modal>
     </>
   );
 };

@@ -81,6 +81,17 @@ public class Gifticon {
     }
 
     /**
+     * 비즈니스 로직: 바코드 번호 업데이트
+     * 
+     * @param barcodeNumber 바코드 번호
+     */
+    public void updateBarcodeNumber(String barcodeNumber) {
+        if (barcodeNumber != null && !barcodeNumber.trim().isEmpty()) {
+            this.barcodeNumber = barcodeNumber.trim();
+        }
+    }
+
+    /**
      * 비즈니스 로직: 기프티콘이 속한 방 변경
      * 
      * @param room 변경할 방

@@ -582,6 +582,11 @@ public class GifticonServiceImpl implements GifticonService {
 
         gifticon.updateInformation(brand, category, request.getProductName(), request.getExpiryDate(),
                 request.getOriginalPrice());
+        
+        // 바코드 번호 업데이트
+        if (request.getBarcodeNumber() != null && !request.getBarcodeNumber().trim().isEmpty()) {
+            gifticon.updateBarcodeNumber(request.getBarcodeNumber());
+        }
 
         // 자동판매 설정 업데이트
         gifticon.updateAutoSaleSetting(
