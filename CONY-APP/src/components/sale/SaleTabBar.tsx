@@ -20,7 +20,7 @@ const Tab = styled.TouchableOpacity<{ active: boolean }>`
   border-bottom-color: ${(props) => (props.active ? COLORS.primary : 'transparent')};
 `;
 
-type TabType = 'PENDING' | 'SOLD_OUT';
+type TabType = 'AUTO_SALE' | 'ON_SALE' | 'SOLD_OUT';
 
 interface SaleTabBarProps {
   activeTab: TabType;
@@ -30,13 +30,22 @@ interface SaleTabBarProps {
 const SaleTabBar = ({ activeTab, onTabChange }: SaleTabBarProps) => {
   return (
     <TabContainer>
-      <Tab active={activeTab === 'PENDING'} onPress={() => onTabChange('PENDING')}>
+      <Tab active={activeTab === 'AUTO_SALE'} onPress={() => onTabChange('AUTO_SALE')}>
         <StyledText 
           fontSize={14} 
-          fontWeight={activeTab === 'PENDING' ? 700 : 400} 
-          color={activeTab === 'PENDING' ? COLORS.primary : COLORS.text.secondary}
+          fontWeight={activeTab === 'AUTO_SALE' ? 700 : 400} 
+          color={activeTab === 'AUTO_SALE' ? COLORS.primary : COLORS.text.secondary}
         >
-          판매 대기
+          자동판매 예정
+        </StyledText>
+      </Tab>
+      <Tab active={activeTab === 'ON_SALE'} onPress={() => onTabChange('ON_SALE')}>
+        <StyledText 
+          fontSize={14} 
+          fontWeight={activeTab === 'ON_SALE' ? 700 : 400} 
+          color={activeTab === 'ON_SALE' ? COLORS.primary : COLORS.text.secondary}
+        >
+          판매 중
         </StyledText>
       </Tab>
       <Tab active={activeTab === 'SOLD_OUT'} onPress={() => onTabChange('SOLD_OUT')}>

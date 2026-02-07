@@ -41,6 +41,7 @@ export interface GifticonUpdateRequestDto {
   categoryName?: string;
   expiryDate: string;
   originalPrice?: number;
+  barcodeNumber?: string; // 바코드 번호
   // 자동 판매 설정
   scheduledSaleDate?: string | null; // ISO date string (YYYY-MM-DD), null이면 자동판매 OFF
   plannedSalePrice?: number | null;
@@ -110,7 +111,8 @@ export interface GifticonDetailResponseDto {
 export interface GifticonUsageLogResponseDto {
   logId: number;
   usedAmount: number;
-  usedAt: string; 
+  usedAt: string;
+  userName?: string; // 사용자 닉네임
 }
 
 export interface OcrFields {

@@ -173,7 +173,7 @@ const RemainMoneyCard = ({ gifticon, coupon, onUpdate, gifticonId }: RemainMoney
   const extendedHistories: ExtendedUsageLog[] = histories.map(log => ({
     ...log,
     userId: undefined,
-    userNickname: '사용자닉네임',
+    userNickname: log.userName || '닉네임 없음',
   }));
 
   const handleEdit = (log: ExtendedUsageLog) => {
@@ -284,6 +284,7 @@ const RemainMoneyCard = ({ gifticon, coupon, onUpdate, gifticonId }: RemainMoney
           text: '확인',
           onPress: async () => {
             try {
+              // 백엔드가 자동으로 사용자 닉네임을 조회하여 저장함
               await useGifticon(gifticonId, { amount });
               Alert.alert('알림', '금액 사용 처리되었습니다.');
               setShowAmountModal(false);

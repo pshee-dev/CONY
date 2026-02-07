@@ -279,6 +279,7 @@ const CouponDetail = () => {
                 ? coupon.currentBalance
                 : coupon.originalPrice;
 
+              // 백엔드가 자동으로 사용자 닉네임을 조회하여 저장함
               // API 호출
               await useGifticon(id, { amount: useAmount });
               

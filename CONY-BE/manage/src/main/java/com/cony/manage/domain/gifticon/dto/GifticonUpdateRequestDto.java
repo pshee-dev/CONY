@@ -28,6 +28,9 @@ public class GifticonUpdateRequestDto {
     @Schema(description = "원가 (수정 시)", example = "4500")
     private Integer originalPrice;
 
+    @Schema(description = "바코드 번호", example = "1234567890123")
+    private String barcodeNumber;
+
     // === 자동판매 설정 === //
     @Schema(description = "판매 예정일 (자동판매 시, null이면 자동판매 OFF)", example = "2024-11-30")
     private LocalDate scheduledSaleDate;
