@@ -108,6 +108,27 @@ const MySalesPage = () => {
   }, [fetchSales]);
 
   const handleCancelSale = async (saleId: number) => {
+    console.log('[MySalesPage] 판매 취소 시도:', { saleId });
+    
+    // saleId 유효성 검증
+    if (!saleId || saleId <= 0) {
+      Alert.alert('오류', '유효하지 않은 판매 ID입니다.');
+      return;
+    }
+
+    // 해당 판매글이 존재하는지 확인
+    const targetSale = sales.find(sale => sale.saleId === saleId);
+    if (!targetSale) {
+      Alert.alert('오류', '판매글을 찾을 수 없습니다.');
+      return;
+    }
+
+    console.log('[MySalesPage] 취소할 판매글 정보:', {
+      saleId: targetSale.saleId,
+      status: targetSale.status,
+      gifticonId: targetSale.gifticonId,
+    });
+
     Alert.alert(
       '판매 취소',
       '정말 판매를 취소하시겠습니까?',
@@ -117,11 +138,17 @@ const MySalesPage = () => {
           text: '예',
           onPress: async () => {
             try {
+              console.log('[MySalesPage] 판매 취소 API 호출 시작:', saleId);
               await cancelSale(saleId);
+              console.log('[MySalesPage] 판매 취소 성공:', saleId);
               Alert.alert('알림', '판매가 취소되었습니다.');
               fetchSales();
             } catch (error: any) {
-              console.error('판매 취소 실패:', error);
+              console.error('[MySalesPage] 판매 취소 실패:', {
+                saleId,
+                error: error?.message || error,
+                stack: error?.stack,
+              });
               const errorMessage = error?.message || '판매 취소에 실패했습니다.';
               Alert.alert('판매 취소 오류', errorMessage);
             }

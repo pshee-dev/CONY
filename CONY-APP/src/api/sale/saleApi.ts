@@ -293,8 +293,19 @@ export const startSale = async (saleId: number): Promise<void> => {
  * 판매 취소
  */
 export const cancelSale = async (saleId: number): Promise<void> => {
-  await apiCall<void>(
-    API_ENDPOINTS.SALE_DETAIL(saleId),
-    { method: 'DELETE' }
-  );
+  console.log('[saleApi] cancelSale 호출:', { saleId, endpoint: API_ENDPOINTS.SALE_DETAIL(saleId) });
+  try {
+    await apiCall<void>(
+      API_ENDPOINTS.SALE_DETAIL(saleId),
+      { method: 'DELETE' }
+    );
+    console.log('[saleApi] cancelSale 성공:', saleId);
+  } catch (error: any) {
+    console.error('[saleApi] cancelSale 실패:', {
+      saleId,
+      error: error?.message || error,
+      stack: error?.stack,
+    });
+    throw error;
+  }
 };
