@@ -1,6 +1,6 @@
 import React, { useState, useEffect, useCallback } from 'react';
 import { ScrollView, Alert } from 'react-native';
-import { useNavigation } from '@react-navigation/native';
+import { useNavigation, useFocusEffect } from '@react-navigation/native';
 import styled from 'styled-components/native';
 import ContentLayout from '@/components/layout/ContentLayout';
 import SaleTabBar from '@/components/sale/SaleTabBar';
@@ -107,6 +107,14 @@ const MySalesPage = () => {
     fetchSales();
   }, [fetchSales]);
 
+  // 화면이 포커스될 때마다 데이터 다시 불러오기 (구매/취소 후 돌아왔을 때 반영)
+  useFocusEffect(
+    useCallback(() => {
+      console.log('[MySalesPage] 화면 포커스됨, 데이터 다시 불러오기...');
+      fetchSales();
+    }, [fetchSales])
+  );
+
   const handleCancelSale = async (saleId: number) => {
     console.log('[MySalesPage] 판매 취소 시도:', { saleId });
     
@@ -168,22 +176,36 @@ const MySalesPage = () => {
           text: '예',
           onPress: async () => {
             try {
-              // 해당 기프티콘의 판매글이 있는지 확인
-              const existingSale = sales.find(sale => sale.gifticonId === gifticonId);
+              // 해당 기프티콘의 판매글이 있는지 확인 (ON_SALE과 PENDING 상태 모두 확인)
+              let existingSale = sales.find(sale => sale.gifticonId === gifticonId);
+              
+              // sales 배열에 없으면 ON_SALE과 PENDING 상태의 판매글을 별도로 조회
+              if (!existingSale) {
+                try {
+                  const onSaleResponse = await getMySales('ON_SALE', undefined, { page: 0, size: 50 });
+                  const pendingResponse = await getMySales('PENDING', undefined, { page: 0, size: 50 });
+                  const allActiveSales = [...onSaleResponse.content, ...pendingResponse.content];
+                  existingSale = allActiveSales.find(sale => sale.gifticonId === gifticonId);
+                } catch (err) {
+                  console.warn('[MySalesPage] 판매글 조회 실패:', err);
+                }
+              }
               
               if (existingSale) {
                 // 판매글이 있으면 cancelSale 호출 (자동판매 설정 해제 포함)
+                console.log('[MySalesPage] 판매글 발견, 판매 취소:', { saleId: existingSale.saleId, gifticonId });
                 await cancelSale(existingSale.saleId);
                 Alert.alert('알림', '판매가 취소되었습니다.');
               } else {
                 // 판매글이 없으면 자동 판매 설정만 취소
+                console.log('[MySalesPage] 판매글 없음, 자동 판매 설정만 취소:', gifticonId);
                 await cancelAutoSale(gifticonId);
                 Alert.alert('알림', '자동 판매 설정이 취소되었습니다.');
               }
               
               fetchSales();
             } catch (error: any) {
-              console.error('자동 판매 취소 실패:', error);
+              console.error('[MySalesPage] 자동 판매 취소 실패:', error);
               const errorMessage = error?.message || '자동 판매 취소에 실패했습니다.';
               Alert.alert('자동 판매 취소 오류', errorMessage);
             }

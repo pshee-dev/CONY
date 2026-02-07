@@ -1,7 +1,7 @@
-import React, { useEffect, useState } from 'react';
+import React, { useEffect, useState, useCallback } from 'react';
 import { ScrollView, BackHandler, Alert, ActivityIndicator, Platform, Linking } from 'react-native';
 import styled from 'styled-components/native';
-import { useRoute, useNavigation } from '@react-navigation/native';
+import { useRoute, useNavigation, useFocusEffect } from '@react-navigation/native';
 import DetailInfoCard from '@/components/payment/common/detail/DetailInfoCard';
 import { DefaultButton } from '@/components/common/atomic/Button';
 import { GifticonDetailResponseDto, GifticonListResponseDto } from '@/types/gifticon/gifticon';
@@ -66,60 +66,69 @@ const PaymentDetail = () => {
     }
   };
 
-  useEffect(() => {
-    const fetchRecommended = async () => {
-      try {
-        // 현재 위치 가져오기
-        const getCurrentPosition = (): Promise<{ lat: number; lon: number }> => {
-          return new Promise((resolve) => {
-            Geolocation.getCurrentPosition(
-              (position) => {
-                resolve({
-                  lat: position.coords.latitude,
-                  lon: position.coords.longitude,
-                });
-              },
-              (error) => {
-                console.warn('위치 정보 가져오기 실패:', error);
-                resolve({ lat: 0, lon: 0 });
-              },
-              {
-                enableHighAccuracy: false,
-                timeout: 10000,
-                maximumAge: 300000, // 5분 캐시 허용
-              }
-            );
-          });
-        };
-
-        const position = await getCurrentPosition();
-        
-        const response = await getRecommendations({
-          context: 'MARKET',
-          limit: 10,
-          lat: position.lat !== 0 ? position.lat : undefined,
-          lon: position.lon !== 0 ? position.lon : undefined,
+  const fetchRecommended = useCallback(async () => {
+    try {
+      // 현재 위치 가져오기
+      const getCurrentPosition = (): Promise<{ lat: number; lon: number }> => {
+        return new Promise((resolve) => {
+          Geolocation.getCurrentPosition(
+            (position) => {
+              resolve({
+                lat: position.coords.latitude,
+                lon: position.coords.longitude,
+              });
+            },
+            (error) => {
+              console.warn('위치 정보 가져오기 실패:', error);
+              resolve({ lat: 0, lon: 0 });
+            },
+            {
+              enableHighAccuracy: false,
+              timeout: 10000,
+              maximumAge: 300000, // 5분 캐시 허용
+            }
+          );
         });
-        
-        // RecommendGifticonSummaryDto를 GifticonListResponseDto 형식으로 변환
-        const converted: GifticonListResponseDto[] = response.items.map(item => ({
-          gifticonId: item.gifticonId,
-          brandName: item.brandName,
-          productName: item.productName,
-          barcodeNumber: '',
-          expiryDate: '', // 추천 API에는 expiryDate가 없으므로 빈 문자열
-          status: 'NOT_USED' as const,
-          imageUrl: item.imageUrl,
-          originalPrice: item.originalPrice,
-        }));
-        
-        setRecommendedCoupons(converted);
-      } catch (err) {
-        console.error('추천 쿠폰 조회 실패:', err);
-      }
-    };
-    fetchRecommended();
+      };
+
+      const position = await getCurrentPosition();
+      
+      const response = await getRecommendations({
+        context: 'MARKET',
+        limit: 10,
+        lat: position.lat !== 0 ? position.lat : undefined,
+        lon: position.lon !== 0 ? position.lon : undefined,
+      });
+      
+      // RecommendGifticonSummaryDto를 GifticonListResponseDto 형식으로 변환
+      const converted: GifticonListResponseDto[] = response.items.map(item => ({
+        gifticonId: item.gifticonId,
+        brandName: item.brandName,
+        productName: item.productName,
+        barcodeNumber: '',
+        expiryDate: '', // 추천 API에는 expiryDate가 없으므로 빈 문자열
+        status: 'NOT_USED' as const,
+        imageUrl: item.imageUrl,
+        originalPrice: item.originalPrice,
+      }));
+      
+      setRecommendedCoupons(converted);
+    } catch (err) {
+      console.error('추천 쿠폰 조회 실패:', err);
+    }
   }, []);
+
+  useEffect(() => {
+    fetchRecommended();
+  }, [fetchRecommended]);
+
+  // 화면이 포커스될 때마다 추천 쿠폰 다시 불러오기 (구매 후 돌아왔을 때 반영)
+  useFocusEffect(
+    useCallback(() => {
+      console.log('[PaymentDetail] 화면 포커스됨, 추천 쿠폰 다시 불러오기...');
+      fetchRecommended();
+    }, [fetchRecommended])
+  );
 
   // 구매 상세 페이지 진입 시 상호작용 로그 생성
   useEffect(() => {
