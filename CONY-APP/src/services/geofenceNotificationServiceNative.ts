@@ -17,6 +17,7 @@ class GeofenceNotificationServiceNative {
   };
   private userCoupons: GifticonListResponseDto[] = [];
   private isEnabled = false;
+  private hasPermission = false;
   private appStateSubscription: any = null;
   private enterListener: any = null;
   private exitListener: any = null;
@@ -28,9 +29,12 @@ class GeofenceNotificationServiceNative {
   async requestNotificationPermission(): Promise<boolean> {
     try {
       const settings = await notifee.requestPermission();
-      return settings.authorizationStatus >= 1; // 1: AUTHORIZED, 2: PROVISIONAL
+      const granted = settings.authorizationStatus >= 1; // 1: AUTHORIZED, 2: PROVISIONAL
+      this.hasPermission = granted;
+      return granted;
     } catch (error) {
       console.error('알림 권한 요청 실패:', error);
+      this.hasPermission = false;
       return false;
     }
   }
@@ -40,7 +44,9 @@ class GeofenceNotificationServiceNative {
    */
   async requestLocationPermission(): Promise<boolean> {
     if (Platform.OS === 'ios') {
-      // iOS는 네이티브 모듈에서 처리
+      // iOS는 네이티브 모듈에서 권한을 처리하므로 여기서는 true 반환
+      // 실제 권한 확인은 네이티브 모듈에서 수행됨
+      console.log('[GeofenceService] iOS 위치 권한 확인 - 네이티브 모듈에서 처리');
       return true;
     }
 
@@ -130,8 +136,13 @@ class GeofenceNotificationServiceNative {
       await geofenceModule.registerGeofences(geofences);
       this.currentGeofences = geofences;
       console.log(`[GeofenceService] 지오펜스 등록 완료: ${geofences.length}개`);
-    } catch (error) {
+    } catch (error: any) {
       console.error('[GeofenceService] 지오펜스 등록 실패:', error);
+      // iOS에서 "항상 허용" 권한이 필요한 경우 에러 메시지 개선
+      if (Platform.OS === 'ios' && error?.code === 'PERMISSION_ERROR') {
+        throw new Error('백그라운드 위치 알림을 사용하려면 "항상 허용" 위치 권한이 필요합니다.\n\n설정 > 개인정보 보호 및 보안 > 위치 서비스 > ConyApp에서 "항상"을 선택해주세요.');
+      }
+      throw error;
     }
   }
 
@@ -231,8 +242,13 @@ class GeofenceNotificationServiceNative {
       
       // 네이티브 모듈에 지오펜스 등록
       await this.registerGeofencesFromStores(relevantStores);
-    } catch (error) {
+    } catch (error: any) {
       console.error('[GeofenceService] 지오펜스 갱신 실패:', error);
+      // iOS에서 위치 권한 에러인 경우 다시 throw하여 상위에서 처리
+      if (Platform.OS === 'ios' && error?.message?.includes('항상 허용')) {
+        throw error;
+      }
+      // 다른 에러는 무시 (서비스는 계속 실행)
     }
   }
 
@@ -286,7 +302,8 @@ class GeofenceNotificationServiceNative {
     }
 
     if (!geofenceModule.isAvailable()) {
-      throw new Error('네이티브 Geofence 모듈을 사용할 수 없습니다. 빌드 설정을 확인하세요.');
+      const platform = Platform.OS === 'ios' ? 'iOS' : 'Android';
+      throw new Error(`네이티브 Geofence 모듈을 사용할 수 없습니다.\n\n${platform}에서 모듈이 제대로 링크되지 않았습니다.\n\n해결 방법:\n1. Xcode/Android Studio에서 프로젝트를 Clean Build\n2. 앱을 완전히 삭제하고 재설치\n3. 개발 서버 재시작 (npm start -- --reset-cache)`);
     }
 
     const hasNotificationPermission = await this.requestNotificationPermission();
@@ -294,39 +311,19 @@ class GeofenceNotificationServiceNative {
       throw new Error('알림 권한이 필요합니다.');
     }
 
+    console.log('[GeofenceService] 위치 권한 확인 중...');
     const hasLocationPermission = await this.requestLocationPermission();
     if (!hasLocationPermission) {
       throw new Error('위치 권한이 필요합니다.');
     }
+    console.log('[GeofenceService] 위치 권한 확인 완료');
 
     // 사용자 기프티콘 로드
+    console.log('[GeofenceService] 사용자 기프티콘 로드 중...');
     await this.loadUserCoupons();
+    console.log('[GeofenceService] 사용자 기프티콘 로드 완료:', this.userCoupons.length, '개');
 
-    // 초기 지오펜스 등록을 위해 현재 위치로 nearby API 호출
-    // 이후에는 네이티브 모듈이 진입/진출만 알림
-    try {
-      const Geolocation = require('@react-native-community/geolocation').default;
-      Geolocation.getCurrentPosition(
-        async (position: any) => {
-          await this.refreshGeofences(
-            position.coords.latitude,
-            position.coords.longitude
-          );
-        },
-        (error: any) => {
-          console.error('[GeofenceService] 초기 위치 확인 실패:', error);
-        },
-        {
-          enableHighAccuracy: false,
-          timeout: 20000,
-          maximumAge: 300000,
-        }
-      );
-    } catch (error) {
-      console.error('[GeofenceService] 위치 확인 실패:', error);
-    }
-
-    // 네이티브 모듈 이벤트 리스너 등록
+    // 네이티브 모듈 이벤트 리스너 등록 (먼저 등록하여 이벤트를 받을 수 있도록)
     this.enterListener = geofenceModule.addGeofenceEnterListener((event) => {
       this.handleGeofenceEntry(event);
     });
@@ -337,6 +334,52 @@ class GeofenceNotificationServiceNative {
 
     // 앱 상태 변경 감지
     this.appStateSubscription = AppState.addEventListener('change', this.handleAppStateChange);
+
+    // 초기 지오펜스 등록을 위해 현재 위치로 nearby API 호출
+    // 이후에는 네이티브 모듈이 진입/진출만 알림
+    console.log('[GeofenceService] 현재 위치 확인 중...');
+    try {
+      const Geolocation = require('@react-native-community/geolocation').default;
+      await new Promise<void>((resolve, reject) => {
+        const timeoutId = setTimeout(() => {
+          console.warn('[GeofenceService] 위치 확인 타임아웃, 서비스는 시작하지만 지오펜스는 나중에 등록됩니다.');
+          resolve();
+        }, 20000); // 20초 타임아웃
+
+        Geolocation.getCurrentPosition(
+          async (position: any) => {
+            clearTimeout(timeoutId);
+            try {
+              console.log('[GeofenceService] 위치 획득 성공:', position.coords.latitude, position.coords.longitude);
+              await this.refreshGeofences(
+                position.coords.latitude,
+                position.coords.longitude
+              );
+              console.log('[GeofenceService] 지오펜스 등록 완료');
+              resolve();
+            } catch (error) {
+              console.error('[GeofenceService] 지오펜스 등록 실패:', error);
+              // 지오펜스 등록 실패해도 서비스는 시작
+              resolve();
+            }
+          },
+          (error: any) => {
+            clearTimeout(timeoutId);
+            console.error('[GeofenceService] 초기 위치 확인 실패:', error);
+            // 위치 확인 실패해도 서비스는 시작 (나중에 위치를 얻으면 자동으로 등록됨)
+            resolve();
+          },
+          {
+            enableHighAccuracy: false,
+            timeout: 20000,
+            maximumAge: 300000,
+          }
+        );
+      });
+    } catch (error) {
+      console.error('[GeofenceService] 위치 확인 실패:', error);
+      // 위치 확인 실패해도 서비스는 시작
+    }
 
     this.isEnabled = true;
     console.log('[GeofenceService] 네이티브 Geofence 알림 서비스 시작됨');
@@ -379,8 +422,16 @@ class GeofenceNotificationServiceNative {
   getStatus(): { enabled: boolean; hasPermission: boolean } {
     return {
       enabled: this.isEnabled,
-      hasPermission: geofenceModule.isAvailable(),
+      hasPermission: this.hasPermission,
     };
+  }
+
+  /**
+   * 알림 상태 초기화 (중복 알림 방지 해제)
+   */
+  resetNotifications(): void {
+    this.notificationState.notifiedStores.clear();
+    console.log('[GeofenceService] 알림 상태 초기화됨');
   }
 
   /**

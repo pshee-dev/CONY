@@ -74,6 +74,8 @@ const Mypage = () => {
           status: 'NOT_USED' as const,
           imageUrl: sale.imageUrl,
           originalPrice: sale.originalPrice,
+          saleId: sale.saleId, // 판매 ID 포함
+          salePrice: sale.salePrice, // 판매 가격 포함
         }));
         setSellingCoupons(convertedCoupons);
       } catch (err) {

@@ -29,6 +29,9 @@ class GeofenceModuleWrapper implements GeofenceModuleInterface {
   constructor() {
     if (NativeGeofenceModule) {
       this.eventEmitter = new NativeEventEmitter(NativeGeofenceModule);
+    } else {
+      console.warn('[GeofenceModule] 네이티브 모듈을 찾을 수 없습니다. Platform:', Platform.OS);
+      console.warn('[GeofenceModule] 사용 가능한 네이티브 모듈:', Object.keys(NativeModules));
     }
   }
 

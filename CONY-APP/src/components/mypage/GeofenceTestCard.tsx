@@ -1,7 +1,7 @@
 import React, { useState, useEffect } from 'react';
 import { View, StyleSheet, TouchableOpacity, Alert } from 'react-native';
 import { useGeofenceNotification } from '@/hooks/useGeofenceNotification';
-import { geofenceNotificationService } from '@/services/geofenceNotificationService';
+import { geofenceNotificationServiceNative } from '@/services/geofenceNotificationServiceNative';
 import { StyledText } from '@/utils/StyledText';
 import { COLORS } from '@/constants/colors';
 import notifee, { AndroidImportance } from '@notifee/react-native';
@@ -75,7 +75,7 @@ const GeofenceTestCard = () => {
     
     try {
       // 위치 권한 확인 및 요청
-      const hasLocationPermission = await geofenceNotificationService.requestLocationPermission();
+      const hasLocationPermission = await geofenceNotificationServiceNative.requestLocationPermission();
       if (!hasLocationPermission) {
         Alert.alert(
           '위치 권한 필요',
@@ -252,7 +252,7 @@ const GeofenceTestCard = () => {
 
   // 알림 상태 초기화 (중복 알림 방지 해제)
   const resetNotifications = () => {
-    geofenceNotificationService.resetNotifications();
+    geofenceNotificationServiceNative.resetNotifications();
     Alert.alert('완료', '알림 상태가 초기화되었습니다. 같은 매장에 대해 다시 알림을 받을 수 있습니다.');
   };
 

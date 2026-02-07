@@ -73,6 +73,9 @@ export interface GifticonListResponseDto {
   plannedSalePrice?: number;
   autoSellDate?: string; // scheduledSaleDate의 별칭
   autoSellAmount?: number; // plannedSalePrice의 별칭
+  // 판매 중인 기프티콘인 경우 saleId와 salePrice 포함
+  saleId?: number;
+  salePrice?: number;
 }
 
 export interface GifticonDetailResponseDto {

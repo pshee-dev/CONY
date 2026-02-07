@@ -1,6 +1,7 @@
 import Foundation
 import CoreLocation
 import React
+import UserNotifications
 
 @objc(GeofenceModule)
 class GeofenceModule: RCTEventEmitter {
@@ -168,7 +169,16 @@ extension GeofenceModule: CLLocationManagerDelegate {
         ]
         
         print("[GeofenceModule] 지오펜스 진입: \(circularRegion.identifier)")
+        
+        // React Native에 이벤트 전송 (앱이 실행 중일 때)
         sendEvent(withName: "geofenceEnter", body: params)
+        
+        // 네이티브에서 직접 알림 전송 (앱이 종료되어도 동작)
+        sendLocalNotification(
+            title: "근처 매장 알림",
+            body: "사용 가능한 기프티콘이 있는 매장 근처에 도착했습니다.",
+            identifier: circularRegion.identifier
+        )
     }
     
     func locationManager(_ manager: CLLocationManager, didExitRegion region: CLRegion) {
@@ -192,6 +202,40 @@ extension GeofenceModule: CLLocationManagerDelegate {
     
     func locationManager(_ manager: CLLocationManager, monitoringDidFailFor region: CLRegion?, withError error: Error) {
         print("[GeofenceModule] 지오펜스 모니터링 실패: \(error.localizedDescription)")
+    }
+    
+    // MARK: - Local Notification
+    
+    private func sendLocalNotification(title: String, body: String, identifier: String) {
+        let content = UNMutableNotificationContent()
+        content.title = title
+        content.body = body
+        content.sound = .default
+        content.badge = 1
+        
+        // 알림 카테고리 설정 (선택사항)
+        content.categoryIdentifier = "GEOFENCE_ENTER"
+        
+        // 사용자 정보에 지오펜스 ID 포함
+        content.userInfo = [
+            "geofenceId": identifier,
+            "type": "geofence"
+        ]
+        
+        // 즉시 알림 전송
+        let request = UNNotificationRequest(
+            identifier: "geofence_\(identifier)_\(Date().timeIntervalSince1970)",
+            content: content,
+            trigger: nil // nil이면 즉시 전송
+        )
+        
+        UNUserNotificationCenter.current().add(request) { error in
+            if let error = error {
+                print("[GeofenceModule] 알림 전송 실패: \(error.localizedDescription)")
+            } else {
+                print("[GeofenceModule] 알림 전송 성공: \(identifier)")
+            }
+        }
     }
 }
 
