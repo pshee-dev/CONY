@@ -2,13 +2,16 @@ import React, { useState, useEffect, useMemo } from 'react';
 import { View, StyleSheet, ScrollView, Alert, BackHandler, Platform, PermissionsAndroid } from 'react-native';
 import { useRoute, useNavigation } from '@react-navigation/native';
 import { launchImageLibrary, ImagePickerResponse, MediaType } from 'react-native-image-picker';
+import ImagePicker from 'react-native-image-crop-picker';
+import RNFS from 'react-native-fs';
 import ContentLayout from '@/components/layout/ContentLayout';
 import InfoModifyCard from '@/components/InfoModify/InfoModifyCard';
 import { DefaultButton } from '@/components/common/atomic/Button';
 import { GifticonDetailResponseDto, GifticonUpdateRequestDto } from '@/types/gifticon/gifticon';
 import { COLORS } from '@/constants/colors';
 import { StyledText } from '@/utils/StyledText';
-import { getGifticonDetail, updateGifticonInfo } from '@/api/gifticon/gifticonApi';
+import { getGifticonDetail, updateGifticonInfo, updateGifticonInfoWithImage, getCategories } from '@/api/gifticon/gifticonApi';
+import { CategoryResponseDto } from '@/types/gifticon/gifticon';
 
 const styles = StyleSheet.create({
   container: {
@@ -32,6 +35,7 @@ const CouponModify = () => {
   const [coupon, setCoupon] = useState<GifticonDetailResponseDto | null>(null);
   const [loading, setLoading] = useState(true);
   const [error, setError] = useState<string | null>(null);
+  const [categories, setCategories] = useState<CategoryResponseDto[]>([]);
 
   useEffect(() => {
     const backHandler = BackHandler.addEventListener('hardwareBackPress', () => {
@@ -71,6 +75,19 @@ const CouponModify = () => {
     }
   }, [id]);
 
+  useEffect(() => {
+    const fetchCategories = async () => {
+      try {
+        const categoryList = await getCategories();
+        setCategories(categoryList);
+      } catch (err) {
+        console.error('카테고리 조회 실패:', err);
+      }
+    };
+
+    fetchCategories();
+  }, []);
+
   const initialFormData = useMemo(() => {
     if (!coupon) {
       return {
@@ -98,6 +115,7 @@ const CouponModify = () => {
 
   const [formData, setFormData] = useState(initialFormData);
   const [imageFile, setImageFile] = useState<{ uri: string; type?: string; name?: string } | undefined>(undefined);
+  const [thumbnailFile, setThumbnailFile] = useState<{ uri: string; type?: string; name?: string } | undefined>(undefined);
   // 초기값을 null로 설정 (기본 방을 의미)
   // coupon이 로드된 후에 실제 roomId로 업데이트됨
   const [selectedRoomId, setSelectedRoomId] = useState<number | null>(null);
@@ -123,21 +141,17 @@ const CouponModify = () => {
     if (Platform.OS === 'android') {
       try {
         const androidVersion = Platform.Version;
-        let permission: string;
-        
-        if (androidVersion >= 33) {
-          permission = PermissionsAndroid.PERMISSIONS.READ_MEDIA_IMAGES;
-        } else {
-          permission = PermissionsAndroid.PERMISSIONS.READ_EXTERNAL_STORAGE;
-        }
+        const permission = androidVersion >= 33
+          ? PermissionsAndroid.PERMISSIONS.READ_MEDIA_IMAGES
+          : PermissionsAndroid.PERMISSIONS.READ_EXTERNAL_STORAGE;
 
-        const checkResult = await PermissionsAndroid.check(permission);
+        const checkResult = await PermissionsAndroid.check(permission as any);
         if (checkResult) {
           return true;
         }
 
         const granted = await PermissionsAndroid.request(
-          permission,
+          permission as any,
           {
             title: '이미지 접근 권한',
             message: '이미지를 선택하려면 갤러리 접근 권한이 필요합니다.',
@@ -220,7 +234,7 @@ const CouponModify = () => {
               // formData와 imageFile 업데이트
               setFormData(prev => ({
                 ...prev,
-                imageUrl: asset.uri,
+                imageUrl: asset.uri || prev.imageUrl,
               }));
               setImageFile(selectedImageFile);
               
@@ -236,6 +250,96 @@ const CouponModify = () => {
     } catch (error) {
       console.error('이미지 선택 오류:', error);
       Alert.alert('오류', '이미지 선택 중 오류가 발생했습니다.');
+    }
+  };
+
+  const handleThumbnailCreate = async () => {
+    if (!formData.imageUrl) {
+      Alert.alert('알림', '먼저 이미지를 등록해주세요.');
+      return;
+    }
+
+    try {
+      // 권한 요청
+      const hasPermission = await requestImagePermission();
+      if (!hasPermission) {
+        Alert.alert(
+          '권한 필요',
+          '이미지를 선택하려면 갤러리 접근 권한이 필요합니다.\n설정에서 권한을 허용해주세요.'
+        );
+        return;
+      }
+
+      // 현재 이미지 URL을 사용하여 크롭기 열기
+      // 로컬 파일 경로인 경우 file:// 제거
+      let imagePath = formData.imageUrl;
+      
+      // 원격 이미지인 경우 다운로드하여 임시 파일로 저장
+      if (imagePath.startsWith('http://') || imagePath.startsWith('https://')) {
+        try {
+          Alert.alert('알림', '이미지를 다운로드하는 중입니다...');
+          
+          // 임시 파일 경로 생성
+          const tempFilePath = `${RNFS.CachesDirectoryPath}/thumbnail_temp_${Date.now()}.jpg`;
+          
+          // 이미지 다운로드
+          const downloadResult = await RNFS.downloadFile({
+            fromUrl: imagePath,
+            toFile: tempFilePath,
+          }).promise;
+          
+          if (downloadResult.statusCode === 200) {
+            imagePath = tempFilePath;
+            console.log('원격 이미지 다운로드 완료:', imagePath);
+          } else {
+            throw new Error(`이미지 다운로드 실패: ${downloadResult.statusCode}`);
+          }
+        } catch (downloadError: any) {
+          console.error('원격 이미지 다운로드 오류:', downloadError);
+          Alert.alert('오류', `이미지 다운로드에 실패했습니다.\n${downloadError.message || '알 수 없는 오류'}`);
+          return;
+        }
+      } else if (imagePath.startsWith('file://')) {
+        imagePath = imagePath.replace('file://', '');
+      }
+
+      try {
+        const croppedImage = await ImagePicker.openCropper({
+          path: imagePath,
+          width: 400,
+          height: 400,
+          cropping: true,
+          cropperToolbarTitle: '썸네일 영역 선택',
+          compressImageQuality: 0.7,
+          mediaType: 'photo',
+        });
+
+        const thumbnailFileData = {
+          uri: croppedImage.path,
+          type: croppedImage.mime || 'image/jpeg',
+          name: `thumbnail_${Date.now()}.jpg`,
+        };
+
+        setThumbnailFile(thumbnailFileData);
+        console.log('썸네일 생성 완료:', thumbnailFileData);
+        Alert.alert('성공', '썸네일이 생성되었습니다.\n수정 완료 버튼을 눌러 저장해주세요.');
+      } catch (cropError: any) {
+        const errorMessage = cropError?.message || cropError?.toString() || '알 수 없는 오류';
+        const errorCode = cropError?.code || '';
+        
+        // 사용자가 취소한 경우가 아니면 에러 표시
+        if (errorMessage !== 'User cancelled image selection' && 
+            errorCode !== 'E_PICKER_CANCELLED' &&
+            !errorMessage.includes('cancelled')) {
+          console.error('썸네일 크롭 실패:', cropError);
+          Alert.alert('오류', `썸네일 생성에 실패했습니다.\n${errorMessage}`);
+        } else {
+          console.log('사용자가 썸네일 크롭을 취소했습니다.');
+        }
+      }
+    } catch (error) {
+      console.error('썸네일 생성 오류:', error);
+      Alert.alert('오류', '썸네일 생성 중 오류가 발생했습니다.');
     }
   };
 
@@ -275,7 +379,12 @@ const CouponModify = () => {
         roomId: selectedRoomId ?? null, // 폴더(방) ID (null이면 변경 안함)
       };
       
-      await updateGifticonInfo(id, updateData);
+      // 이미지나 썸네일이 있으면 Multipart 방식으로 업데이트
+      if (imageFile || thumbnailFile) {
+        await updateGifticonInfoWithImage(id, updateData, imageFile, thumbnailFile);
+      } else {
+        await updateGifticonInfo(id, updateData);
+      }
       
       Alert.alert('성공', '쿠폰이 성공적으로 수정되었습니다.');
       handleBack();
@@ -304,7 +413,9 @@ const CouponModify = () => {
             price={formData.price}
             expirationDate={formData.expirationDate}
             selectedRoomId={selectedRoomId}
+            categories={categories}
             onImageEdit={handleImageEdit}
+            onThumbnailCreate={handleThumbnailCreate}
             onGiftCardNameChange={(value) => setFormData({ ...formData, giftCardName: value })}
             onBarcodeChange={(value) => setFormData({ ...formData, barcode: value })}
             onStoreChange={(value) => setFormData({ ...formData, store: value })}

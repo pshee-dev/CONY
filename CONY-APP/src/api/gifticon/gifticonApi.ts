@@ -163,7 +163,8 @@ async function apiCall<T>(
 // FormData를 사용하는 API 호출 (React Native에서는 react-native-image-picker 등 사용)
 async function apiCallFormData<T>(
   endpoint: string,
-  formData: FormData
+  formData: FormData,
+  method: string = 'POST'
 ): Promise<ApiResponse<T>> {
   const token = await AsyncStorage.getItem('accessToken');
 
@@ -198,7 +199,7 @@ async function apiCallFormData<T>(
     console.log('[apiCallFormData] Authorization 헤더 존재:', !!headers['Authorization']);
     
     const response = await fetch(url, {
-      method: 'POST',
+      method,
       body: formData,
       headers,
     });
@@ -479,6 +480,67 @@ export const updateGifticonInfo = async (
   }
   
   return response.body as number;
+};
+
+/**
+ * 기프티콘 정보 수정 (Multipart 방식 - 이미지/썸네일 파일 전송)
+ * @param gifticonId 기프티콘 ID
+ * @param updateData 기프티콘 수정 데이터
+ * @param imageFile 이미지 파일 (선택)
+ * @param thumbnailFile 썸네일 파일 (선택)
+ */
+export const updateGifticonInfoWithImage = async (
+  gifticonId: number,
+  updateData: GifticonUpdateRequestDto,
+  imageFile?: { uri: string; type?: string; name?: string },
+  thumbnailFile?: { uri: string; type?: string; name?: string }
+): Promise<number> => {
+  const formData = new FormData();
+  
+  // JSON 데이터를 문자열로 변환하여 FormData에 추가
+  // React Native에서는 문자열을 직접 append하면 백엔드 @RequestPart가 받을 수 있음
+  formData.append('request', JSON.stringify(updateData) as any);
+  
+  // 이미지 파일 추가
+  if (imageFile) {
+    let imageUri = imageFile.uri;
+    if (imageUri.startsWith('file://')) {
+      imageUri = imageUri.replace('file://', '');
+    }
+    const imageFormData = {
+      uri: imageUri,
+      type: imageFile.type || 'image/jpeg',
+      name: imageFile.name || 'image.jpg',
+    };
+    console.log('[updateGifticonInfoWithImage] 이미지 FormData:', imageFormData);
+    formData.append('image', imageFormData as any);
+  }
+  
+  // 썸네일 파일 추가
+  if (thumbnailFile) {
+    let thumbnailUri = thumbnailFile.uri;
+    if (thumbnailUri.startsWith('file://')) {
+      thumbnailUri = thumbnailUri.replace('file://', '');
+    }
+    const thumbnailFormData = {
+      uri: thumbnailUri,
+      type: thumbnailFile.type || 'image/jpeg',
+      name: thumbnailFile.name || 'thumbnail.jpg',
+    };
+    console.log('[updateGifticonInfoWithImage] 썸네일 FormData:', thumbnailFormData);
+    formData.append('thumbnail', thumbnailFormData as any);
+  }
+  
+  console.log('[updateGifticonInfoWithImage] FormData 항목 수:', 
+    (updateData ? 1 : 0) + (imageFile ? 1 : 0) + (thumbnailFile ? 1 : 0));
+  
+  const response = await apiCallFormData<number>(
+    API_ENDPOINTS.GIFTCON_DETAIL(gifticonId),
+    formData,
+    'PUT'
+  );
+  
+  return (response.body as number) || gifticonId;
 };
 
 /**

@@ -83,6 +83,7 @@ export interface GifticonDetailResponseDto {
   expiryDate: string;
   status: GifticonStatus;
   imageUrl: string;
+  thumbnailUrl?: string; // 썸네일 이미지 URL (있으면 우선 사용)
   originalPrice: number;
   currentBalance?: number; 
   categoryName?: string;

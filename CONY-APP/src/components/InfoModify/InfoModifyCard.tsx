@@ -8,7 +8,9 @@ import { FolderData } from '@/types/coupon/coupon';
 import { RoomResponseDto } from '@/types/room/room';
 import { getMyRooms } from '@/api/room/roomApi';
 import DatePicker from '@/components/common/atomic/DatePicker';
-import { Svg, Path } from 'react-native-svg';
+import CategorySelector from './CategorySelector';
+import { CategoryResponseDto } from '@/types/gifticon/gifticon';
+import { Svg, Path, Polyline, Line } from 'react-native-svg';
 
 const Container = styled.View`
   width: 80%;
@@ -62,6 +64,33 @@ const EditButton = styled.TouchableOpacity`
   shadow-opacity: 0.15;
   shadow-radius: 8px;
   elevation: 3;
+`;
+
+const ThumbnailButton = styled.TouchableOpacity`
+  position: absolute;
+  top: 8px;
+  right: 52px;
+  width: 36px;
+  height: 36px;
+  border-radius: 18px;
+  background-color: ${COLORS.white};
+  align-items: center;
+  justify-content: center;
+  z-index: 10;
+  shadow-color: #000;
+  shadow-offset: 0px 2px;
+  shadow-opacity: 0.15;
+  shadow-radius: 8px;
+  elevation: 3;
+`;
+
+const ButtonRow = styled.View`
+  position: absolute;
+  top: 8px;
+  right: 8px;
+  flex-direction: row;
+  gap: 8px;
+  z-index: 10;
 `;
 
 const FormSection = styled.View`
@@ -135,7 +164,9 @@ interface InfoModifyCardProps {
   plannedSalePrice?: number;
   // Room(폴더) 설정
   selectedRoomId?: number | null;
+  categories?: CategoryResponseDto[]; // 카테고리 목록
   onImageEdit?: () => void;
+  onThumbnailCreate?: () => void;
   onGiftCardNameChange?: (value: string) => void;
   onBarcodeChange?: (value: string) => void;
   onStoreChange?: (value: string) => void;
@@ -162,7 +193,9 @@ const InfoModifyCard = ({
   scheduledSaleDate = '',
   plannedSalePrice = 0,
   selectedRoomId,
+  categories = [],
   onImageEdit,
+  onThumbnailCreate,
   onGiftCardNameChange,
   onBarcodeChange,
   onStoreChange,
@@ -328,9 +361,20 @@ const InfoModifyCard = ({
                 </StyledText>
               </EmptyImageContainer>
             )}
+          <ButtonRow>
+            {localImageUrl && onThumbnailCreate && (
+              <ThumbnailButton onPress={onThumbnailCreate}>
+                <Svg width={18} height={18} viewBox="0 0 24 24" fill="none" stroke={COLORS.primary} strokeWidth={2}>
+                  <Path d="M21 15v4a2 2 0 0 1-2 2H5a2 2 0 0 1-2-2v-4" />
+                  <Polyline points="17 8 12 3 7 8" />
+                  <Line x1="12" y1="3" x2="12" y2="15" />
+                </Svg>
+              </ThumbnailButton>
+            )}
             <EditButton onPress={onImageEdit}>
               <EditIcon />
             </EditButton>
+          </ButtonRow>
           </ImageCard>
         </ImageSection>
         <LoadingContainer>
@@ -346,18 +390,29 @@ const InfoModifyCard = ({
     <Container>
       <ImageSection>
         <ImageCard>
-          {localImageUrl ? (
-            <ProductImage source={{ uri: localImageUrl }} />
-          ) : (
-            <EmptyImageContainer>
-              <StyledText fontSize={12} fontWeight={400} color={COLORS.text.secondary}>
-                이미지 없음
-              </StyledText>
-            </EmptyImageContainer>
-          )}
-          <EditButton onPress={onImageEdit}>
-            <EditIcon />
-          </EditButton>
+            {localImageUrl ? (
+              <ProductImage source={{ uri: localImageUrl }} />
+            ) : (
+              <EmptyImageContainer>
+                <StyledText fontSize={12} fontWeight={400} color={COLORS.text.secondary}>
+                  이미지 없음
+                </StyledText>
+              </EmptyImageContainer>
+            )}
+            <ButtonRow>
+              {localImageUrl && onThumbnailCreate && (
+                <ThumbnailButton onPress={onThumbnailCreate}>
+                  <Svg width={18} height={18} viewBox="0 0 24 24" fill="none" stroke={COLORS.primary} strokeWidth={2}>
+                    <Path d="M21 15v4a2 2 0 0 1-2 2H5a2 2 0 0 1-2-2v-4" />
+                    <Polyline points="17 8 12 3 7 8" />
+                    <Line x1="12" y1="3" x2="12" y2="15" />
+                  </Svg>
+                </ThumbnailButton>
+              )}
+              <EditButton onPress={onImageEdit}>
+                <EditIcon />
+              </EditButton>
+            </ButtonRow>
         </ImageCard>
       </ImageSection>
       <FolderSelector 
@@ -407,40 +462,51 @@ const InfoModifyCard = ({
           <StyledText fontSize={14} fontWeight={600} color={COLORS.text.primary}>
             카테고리
           </StyledText>
-          <ButtonGroup>
-            <TypeButton
-              $isSelected={localCategoryName === '카페'}
-              onPress={() => {
-                const newCategory = '카페';
-                setLocalCategoryName(newCategory);
-                onCategoryNameChange?.(newCategory);
+          {categories.length > 0 ? (
+            <CategorySelector
+              categories={categories}
+              selectedCategoryName={localCategoryName}
+              onSelect={(categoryName) => {
+                setLocalCategoryName(categoryName);
+                onCategoryNameChange?.(categoryName);
               }}
-            >
-              <StyledText
-                fontSize={14}
-                fontWeight={600}
-                color={localCategoryName === '카페' ? COLORS.white : COLORS.text.primary}
+            />
+          ) : (
+            <ButtonGroup>
+              <TypeButton
+                $isSelected={localCategoryName === '카페'}
+                onPress={() => {
+                  const newCategory = '카페';
+                  setLocalCategoryName(newCategory);
+                  onCategoryNameChange?.(newCategory);
+                }}
               >
-                카페
-              </StyledText>
-            </TypeButton>
-            <TypeButton
-              $isSelected={localCategoryName === '편의점'}
-              onPress={() => {
-                const newCategory = '편의점';
-                setLocalCategoryName(newCategory);
-                onCategoryNameChange?.(newCategory);
-              }}
-            >
-              <StyledText
-                fontSize={14}
-                fontWeight={600}
-                color={localCategoryName === '편의점' ? COLORS.white : COLORS.text.primary}
+                <StyledText
+                  fontSize={14}
+                  fontWeight={600}
+                  color={localCategoryName === '카페' ? COLORS.white : COLORS.text.primary}
+                >
+                  카페
+                </StyledText>
+              </TypeButton>
+              <TypeButton
+                $isSelected={localCategoryName === '편의점'}
+                onPress={() => {
+                  const newCategory = '편의점';
+                  setLocalCategoryName(newCategory);
+                  onCategoryNameChange?.(newCategory);
+                }}
               >
-                편의점
-              </StyledText>
-            </TypeButton>
-          </ButtonGroup>
+                <StyledText
+                  fontSize={14}
+                  fontWeight={600}
+                  color={localCategoryName === '편의점' ? COLORS.white : COLORS.text.primary}
+                >
+                  편의점
+                </StyledText>
+              </TypeButton>
+            </ButtonGroup>
+          )}
         </FormField>
 
         <FormField>

@@ -1,5 +1,5 @@
 import React, { useState } from 'react';
-import { Modal } from 'react-native';
+import { Modal, ScrollView } from 'react-native';
 import styled from 'styled-components/native';
 import { COLORS } from '@/constants/colors';
 import { StyledText } from '@/utils/StyledText';
@@ -43,7 +43,7 @@ const ModalOverlay = styled.TouchableOpacity`
   align-items: center;
 `;
 
-const DropdownMenu = styled.TouchableOpacity`
+const DropdownMenu = styled.View`
   background-color: ${COLORS.white};
   border-width: 1px;
   border-color: ${COLORS.background.lightGray};
@@ -55,9 +55,10 @@ const DropdownMenu = styled.TouchableOpacity`
   shadow-opacity: 0.1;
   shadow-radius: 12px;
   elevation: 5;
+  overflow: hidden;
 `;
 
-const DropdownItem = styled.TouchableOpacity<{ hasBorder?: boolean; isSelected?: boolean }>`
+const DropdownItem = styled.TouchableOpacity<{ hasBorder?: boolean; isSelected?: boolean; isFirst?: boolean; isLast?: boolean }>`
   width: 100%;
   flex-direction: row;
   align-items: center;
@@ -68,6 +69,14 @@ const DropdownItem = styled.TouchableOpacity<{ hasBorder?: boolean; isSelected?:
   ${(props) => props.hasBorder && `
     border-top-width: 1px;
     border-top-color: ${COLORS.background.lightGray};
+  `}
+  ${(props) => props.isFirst && `
+    border-top-left-radius: 12px;
+    border-top-right-radius: 12px;
+  `}
+  ${(props) => props.isLast && `
+    border-bottom-left-radius: 12px;
+    border-bottom-right-radius: 12px;
   `}
 `;
 
@@ -139,28 +148,29 @@ const CategorySelector = ({
           activeOpacity={1}
           onPress={() => setIsOpen(false)}
         >
-          <DropdownMenu
-            activeOpacity={1}
-            onPress={(e) => e.stopPropagation()}
-          >
-            {categories.map((category, index) => (
-              <DropdownItem
-                key={category.id}
-                hasBorder={index > 0}
-                isSelected={selectedCategoryName === category.name}
-                onPress={() => handleSelect(category.name)}
-              >
-                <TextContainer>
-                  <StyledText 
-                    fontSize={14} 
-                    fontWeight={selectedCategoryName === category.name ? 600 : 400} 
-                    color={selectedCategoryName === category.name ? COLORS.primary : COLORS.text.primary}
-                  >
-                    {category.name}
-                  </StyledText>
-                </TextContainer>
-              </DropdownItem>
-            ))}
+          <DropdownMenu>
+            <ScrollView>
+              {categories.map((category, index) => (
+                <DropdownItem
+                  key={category.id}
+                  hasBorder={index > 0}
+                  isSelected={selectedCategoryName === category.name}
+                  isFirst={index === 0}
+                  isLast={index === categories.length - 1}
+                  onPress={() => handleSelect(category.name)}
+                >
+                  <TextContainer>
+                    <StyledText 
+                      fontSize={14} 
+                      fontWeight={selectedCategoryName === category.name ? 600 : 400} 
+                      color={selectedCategoryName === category.name ? COLORS.primary : COLORS.text.primary}
+                    >
+                      {category.name}
+                    </StyledText>
+                  </TextContainer>
+                </DropdownItem>
+              ))}
+            </ScrollView>
           </DropdownMenu>
         </ModalOverlay>
       </Modal>
