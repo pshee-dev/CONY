@@ -132,8 +132,20 @@ const CommonCouponCard = ({
     if (handleCardClickProps) {
       handleCardClickProps?.();
     } else {
-      // React Navigation 사용
-      (navigation as any).navigate('CouponDetail', { id: coupon.gifticonId });
+      // 판매 중인 기프티콘인 경우 판매 상세 페이지로 이동
+      if ('saleId' in coupon && coupon.saleId) {
+        // PaymentDetail은 coupon 객체를 받아야 함
+        (navigation as any).navigate('PaymentDetail', { 
+          coupon: {
+            ...coupon,
+            saleId: coupon.saleId,
+            salePrice: 'salePrice' in coupon ? coupon.salePrice : coupon.originalPrice || 0,
+          }
+        });
+      } else {
+        // 일반 기프티콘은 내 기프티콘 상세 페이지로 이동
+        (navigation as any).navigate('CouponDetail', { id: coupon.gifticonId });
+      }
     }
   };
 

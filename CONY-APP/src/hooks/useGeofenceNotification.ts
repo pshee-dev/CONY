@@ -1,5 +1,5 @@
 import { useState, useEffect, useCallback } from 'react';
-import { geofenceNotificationService } from '@/services/geofenceNotificationService';
+import { geofenceNotificationServiceNative } from '@/services/geofenceNotificationServiceNative';
 
 /**
  * 백그라운드 Geofence 알림을 관리하는 커스텀 훅 (React Native)
@@ -31,7 +31,7 @@ export const useGeofenceNotification = () => {
   useEffect(() => {
     const checkPermission = async () => {
       try {
-        const permission = await geofenceNotificationService.requestNotificationPermission();
+        const permission = await geofenceNotificationServiceNative.requestNotificationPermission();
         setHasPermission(permission);
       } catch (err) {
         setHasPermission(false);
@@ -42,7 +42,7 @@ export const useGeofenceNotification = () => {
     
     // 상태 업데이트를 위한 주기적 체크
     const interval = setInterval(() => {
-      const status = geofenceNotificationService.getStatus();
+      const status = geofenceNotificationServiceNative.getStatus();
       setIsEnabled(status.enabled);
       setHasPermission(status.hasPermission);
     }, 1000);
@@ -55,7 +55,7 @@ export const useGeofenceNotification = () => {
    */
   const requestPermission = useCallback(async (): Promise<boolean> => {
     try {
-      const granted = await geofenceNotificationService.requestNotificationPermission();
+      const granted = await geofenceNotificationServiceNative.requestNotificationPermission();
       setHasPermission(granted);
       return granted;
     } catch (err: any) {
@@ -80,7 +80,7 @@ export const useGeofenceNotification = () => {
         }
       }
 
-      await geofenceNotificationService.start();
+      await geofenceNotificationServiceNative.start();
       setIsEnabled(true);
     } catch (err: any) {
       setError(err.message || '백그라운드 알림 시작에 실패했습니다.');
@@ -94,7 +94,7 @@ export const useGeofenceNotification = () => {
    * 백그라운드 알림 중지
    */
   const stop = useCallback((): void => {
-    geofenceNotificationService.stop();
+    geofenceNotificationServiceNative.stop();
     setIsEnabled(false);
     setError(null);
   }, []);
@@ -103,7 +103,7 @@ export const useGeofenceNotification = () => {
    * 알림 상태 초기화 (새로운 위치로 이동했을 때)
    */
   const resetNotifications = useCallback((): void => {
-    geofenceNotificationService.resetNotifications();
+    geofenceNotificationServiceNative.resetNotifications();
   }, []);
 
   return {

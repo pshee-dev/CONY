@@ -8,6 +8,8 @@
 
 /* Begin PBXBuildFile section */
 		13B07FBF1A68108700A75B9A /* Images.xcassets in Resources */ = {isa = PBXBuildFile; fileRef = 13B07FB51A68108700A75B9A /* Images.xcassets */; };
+		306637643962303830333739343337613965656130343363 /* GeofenceModule.swift in Sources */ = {isa = PBXBuildFile; fileRef = 656136626138363533653030343638326231373866393633 /* GeofenceModule.swift */; };
+		363232656333663736626235346363313864613563383437 /* GeofenceModule.m in Sources */ = {isa = PBXBuildFile; fileRef = 323461363033396532353434346363366234373765393239 /* GeofenceModule.m */; };
 		58B9B3732F33688B0003F1A9 /* GoogleService-Info.plist in Resources */ = {isa = PBXBuildFile; fileRef = 58B9B3722F33688B0003F1A9 /* GoogleService-Info.plist */; };
 		670959609BF2DE3E96174AF5 /* libPods-ConyApp.a in Frameworks */ = {isa = PBXBuildFile; fileRef = 067994ABD69BD7D020AD78FE /* libPods-ConyApp.a */; };
 		761780ED2CA45674006654EE /* AppDelegate.swift in Sources */ = {isa = PBXBuildFile; fileRef = 761780EC2CA45674006654EE /* AppDelegate.swift */; };
@@ -23,7 +25,9 @@
 		13B07FB81A68108700A75B9A /* PrivacyInfo.xcprivacy */ = {isa = PBXFileReference; fileEncoding = 4; lastKnownFileType = text.plist.xml; name = PrivacyInfo.xcprivacy; path = ConyApp/PrivacyInfo.xcprivacy; sourceTree = "<group>"; };
 		13B07FB91A68108700A75B9A /* ConyApp.entitlements */ = {isa = PBXFileReference; lastKnownFileType = text.plist.entitlements; name = ConyApp.entitlements; path = ConyApp/ConyApp.entitlements; sourceTree = "<group>"; };
 		2BF6460A546355033334D9E4 /* Pods-ConyApp.release.xcconfig */ = {isa = PBXFileReference; includeInIndex = 1; lastKnownFileType = text.xcconfig; name = "Pods-ConyApp.release.xcconfig"; path = "Target Support Files/Pods-ConyApp/Pods-ConyApp.release.xcconfig"; sourceTree = "<group>"; };
+		323461363033396532353434346363366234373765393239 /* GeofenceModule.m */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.c.objc; name = GeofenceModule.m; path = ConyApp/GeofenceModule.m; sourceTree = "<group>"; };
 		58B9B3722F33688B0003F1A9 /* GoogleService-Info.plist */ = {isa = PBXFileReference; lastKnownFileType = text.plist.xml; name = "GoogleService-Info.plist"; path = "/Users/jiu/Downloads/GoogleService-Info.plist"; sourceTree = "<absolute>"; };
+		656136626138363533653030343638326231373866393633 /* GeofenceModule.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; name = GeofenceModule.swift; path = ConyApp/GeofenceModule.swift; sourceTree = "<group>"; };
 		761780EC2CA45674006654EE /* AppDelegate.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; name = AppDelegate.swift; path = ConyApp/AppDelegate.swift; sourceTree = "<group>"; };
 		81AB9BB72411601600AC10FF /* LaunchScreen.storyboard */ = {isa = PBXFileReference; fileEncoding = 4; lastKnownFileType = file.storyboard; name = LaunchScreen.storyboard; path = ConyApp/LaunchScreen.storyboard; sourceTree = "<group>"; };
 		CF7E45107D8DC731DA1B56A4 /* Pods-ConyApp.debug.xcconfig */ = {isa = PBXFileReference; includeInIndex = 1; lastKnownFileType = text.xcconfig; name = "Pods-ConyApp.debug.xcconfig"; path = "Target Support Files/Pods-ConyApp/Pods-ConyApp.debug.xcconfig"; sourceTree = "<group>"; };
@@ -48,6 +52,8 @@
 				58B9B3722F33688B0003F1A9 /* GoogleService-Info.plist */,
 				13B07FB51A68108700A75B9A /* Images.xcassets */,
 				761780EC2CA45674006654EE /* AppDelegate.swift */,
+				656136626138363533653030343638326231373866393633 /* GeofenceModule.swift */,
+				323461363033396532353434346363366234373765393239 /* GeofenceModule.m */,
 				13B07FB61A68108700A75B9A /* Info.plist */,
 				13B07FB91A68108700A75B9A /* ConyApp.entitlements */,
 				81AB9BB72411601600AC10FF /* LaunchScreen.storyboard */,
@@ -270,6 +276,8 @@
 			buildActionMask = 2147483647;
 			files = (
 				761780ED2CA45674006654EE /* AppDelegate.swift in Sources */,
+				306637643962303830333739343337613965656130343363 /* GeofenceModule.swift in Sources */,
+				363232656333663736626235346363313864613563383437 /* GeofenceModule.m in Sources */,
 			);
 			runOnlyForDeploymentPostprocessing = 0;
 		};
