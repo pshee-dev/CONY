@@ -14,6 +14,7 @@ import SearchBar from '@/components/payment/common/SearchBar';
 import BrandFilterBar from '@/components/payment/common/BrandFilterBar';
 import CommonCouponCard from '@/components/common/card/CommonCouponCard';
 import RecentSearch from '@/components/common/RecentSearch';
+import EmptyState from '@/components/sale/EmptyState';
 import { getSalesOnSale, getRecommendations } from '@/api/sale/saleApi';
 import { getCategories } from '@/api/gifticon/gifticonApi';
 import { SaleListResponseDto, RecommendGifticonSummaryDto, SaleCategory, SaleSort } from '@/types/sale/sale';
@@ -68,6 +69,7 @@ const Main = () => {
   const [coupons, setCoupons] = useState<SaleListResponseDto[]>([]);
   const [recommendedCoupons, setRecommendedCoupons] = useState<GifticonListResponseDto[]>([]);
   const [brands, setBrands] = useState<string[]>([]);
+  const [allBrands, setAllBrands] = useState<string[]>([]); // 모든 브랜드 목록 (필터링 전)
   const [categories, setCategories] = useState<CategoryResponseDto[]>([]);
   const [isSearchFocused, setIsSearchFocused] = useState(false);
   const [recentSearches, setRecentSearches] = useState<string[]>([]);
@@ -121,13 +123,35 @@ const Main = () => {
   useEffect(() => {
     const fetchCategories = async () => {
       try {
+        console.log('[Main] 카테고리 목록 조회 시작');
         const categoryList = await getCategories();
+        console.log('[Main] 카테고리 목록 조회 성공:', categoryList.length, '개');
         setCategories(categoryList);
       } catch (err) {
-        console.error('카테고리 목록 조회 실패:', err);
+        console.error('[Main] 카테고리 목록 조회 실패:', err);
       }
     };
     fetchCategories();
+  }, []);
+
+  // 브랜드 목록 초기 로드 (필터링 전 모든 판매글에서 추출)
+  useEffect(() => {
+    const fetchAllBrands = async () => {
+      try {
+        setLoading(true);
+        // 필터링 없이 모든 판매글 조회하여 브랜드 목록 추출
+        const response = await getSalesOnSale({}, { page: 0, size: 1000 });
+        const uniqueBrands = Array.from(new Set(response.content.map(c => c.brandName).filter(Boolean)));
+        console.log('[Main] 전체 브랜드 목록:', uniqueBrands.length, '개');
+        setAllBrands(uniqueBrands);
+        setBrands(uniqueBrands); // 초기에는 전체 브랜드 표시
+      } catch (err) {
+        console.error('[Main] 브랜드 목록 조회 실패:', err);
+      } finally {
+        setLoading(false);
+      }
+    };
+    fetchAllBrands();
   }, []);
 
   // 추천 쿠폰 조회
@@ -224,10 +248,20 @@ const Main = () => {
           longitude: position.lon !== 0 ? position.lon : undefined,
         };
         
+        console.log('[Main] 판매 목록 조회 조건:', {
+          keyword: condition.keyword,
+          category: condition.category,
+          brand: condition.brand,
+          sort: condition.sort,
+        });
+        
         const response = await getSalesOnSale(condition, { page: 0, size: 100 });
+        console.log('[Main] 판매 목록 조회 결과:', response.content.length, '개');
         setCoupons(response.content);
-        const uniqueBrands = Array.from(new Set(response.content.map(c => c.brandName).filter(Boolean)));
-        setBrands(uniqueBrands);
+        // 브랜드 목록은 초기 로드 시 한 번만 설정하므로 여기서는 업데이트하지 않음
+        // 대신 필터링된 결과에 맞는 브랜드만 표시하려면 아래 주석 해제
+        // const filteredBrands = Array.from(new Set(response.content.map(c => c.brandName).filter(Boolean)));
+        // setBrands(filteredBrands.length > 0 ? filteredBrands : allBrands);
       } catch (err) {
         console.error('판매 중인 기프티콘 목록 조회 실패:', err);
       } finally {
@@ -346,7 +380,7 @@ const Main = () => {
           }}
         />
         <BrandFilterBar 
-          brands={brands}
+          brands={allBrands.length > 0 ? allBrands : brands}
           selectedBrand={selectedBrand}
           onBrandChange={setSelectedBrand}
         />
@@ -354,35 +388,41 @@ const Main = () => {
           selectedSort={selectedSort}
           onSortChange={setSelectedSort}
         />
-        <CouponContainer>
-          {coupons.map((sale) => (
-            <CouponWrapper key={sale.saleId}>
-              <CommonCouponCard
-                coupon={{
-                  gifticonId: sale.gifticonId,
-                  brandName: sale.brandName,
-                  productName: sale.productName,
-                  barcodeNumber: '',
-                  expiryDate: sale.expiryDate,
-                  status: 'NOT_USED' as const,
-                  imageUrl: sale.imageUrl,
-                  originalPrice: sale.salePrice, // 할인가(판매가)를 coupon.originalPrice에 전달
-                }}
-                discountRate={sale.originalPrice > 0 ? Math.round((1 - sale.salePrice / sale.originalPrice) * 100) : 0}
-                originalPrice={sale.originalPrice} // 원가를 originalPrice prop으로 전달
-                handleCardClickProps={() => {
-                  (navigation as any).navigate('PaymentDetail', { 
-                    coupon: {
-                      ...sale,
-                      gifticonType: 'PRODUCT' as const,
-                      originalPrice: sale.originalPrice,
-                    }
-                  });
-                }}
-              />
-            </CouponWrapper>
-          ))}
-        </CouponContainer>
+        {loading ? (
+          <EmptyState message="로딩 중..." />
+        ) : coupons.length === 0 ? (
+          <EmptyState message="판매 중인 기프티콘이 없습니다." />
+        ) : (
+          <CouponContainer>
+            {coupons.map((sale) => (
+              <CouponWrapper key={sale.saleId}>
+                <CommonCouponCard
+                  coupon={{
+                    gifticonId: sale.gifticonId,
+                    brandName: sale.brandName,
+                    productName: sale.productName,
+                    barcodeNumber: '',
+                    expiryDate: sale.expiryDate,
+                    status: 'NOT_USED' as const,
+                    imageUrl: sale.imageUrl,
+                    originalPrice: sale.salePrice, // 할인가(판매가)를 coupon.originalPrice에 전달
+                  }}
+                  discountRate={sale.originalPrice > 0 ? Math.round((1 - sale.salePrice / sale.originalPrice) * 100) : 0}
+                  originalPrice={sale.originalPrice} // 원가를 originalPrice prop으로 전달
+                  handleCardClickProps={() => {
+                    (navigation as any).navigate('PaymentDetail', { 
+                      coupon: {
+                        ...sale,
+                        gifticonType: 'PRODUCT' as const,
+                        originalPrice: sale.originalPrice,
+                      }
+                    });
+                  }}
+                />
+              </CouponWrapper>
+            ))}
+          </CouponContainer>
+        )}
       </ContentContainer>
     </ContentLayout>
     <SideMenu visible={menuVisible} onClose={() => setMenuVisible(false)} />

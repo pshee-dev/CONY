@@ -715,16 +715,32 @@ export const cancelAutoSale = async (gifticonId: number): Promise<void> => {
  * 카테고리 목록 조회
  */
 export const getCategories = async (): Promise<CategoryResponseDto[]> => {
-  const response = await apiCall<CategoryResponseDto[]>(
-    API_ENDPOINTS.GIFTCON_CATEGORIES,
-    { method: 'GET' }
-  );
-  // 응답 형식에 따라 body 또는 data에서 가져오기
-  if (response.body) {
-    return (response.body as CategoryResponseDto[]) || [];
+  try {
+    console.log('[getCategories] 카테고리 목록 조회 시작');
+    const response = await apiCall<CategoryResponseDto[]>(
+      API_ENDPOINTS.GIFTCON_CATEGORIES,
+      { method: 'GET' }
+    );
+    console.log('[getCategories] API 응답:', {
+      hasBody: !!response.body,
+      bodyType: typeof response.body,
+      bodyLength: Array.isArray(response.body) ? response.body.length : 'not array',
+      body: response.body,
+    });
+    
+    // 응답 형식에 따라 body 또는 data에서 가져오기
+    if (response.body) {
+      const categories = Array.isArray(response.body) ? response.body : [];
+      console.log('[getCategories] 카테고리 목록 반환:', categories.length, '개');
+      return categories;
+    }
+    
+    console.warn('[getCategories] response.body가 없습니다. 빈 배열 반환');
+    return [];
+  } catch (error: any) {
+    console.error('[getCategories] 카테고리 목록 조회 실패:', error);
+    throw error;
   }
-  // ApiResponseData 형식인 경우 (일반적으로는 body 사용)
-  return [];
 };
 
 /**
