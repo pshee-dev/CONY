@@ -71,5 +71,16 @@
       <meta-data
         android:name="com.google.firebase.messaging.default_notification_icon"
         android:resource="@mipmap/ic_launcher" />
+      
+      <!-- Geofence BroadcastReceiver -->
+      <receiver
+        android:name="com.conyapp.geofence.GeofenceBroadcastReceiver"
+        android:exported="false" />
+      
+      <!-- Geofence Headless JS Service -->
+      <service
+        android:name="com.conyapp.geofence.GeofenceEventService"
+        android:enabled="true"
+        android:exported="false" />
     </application>
 </manifest>
