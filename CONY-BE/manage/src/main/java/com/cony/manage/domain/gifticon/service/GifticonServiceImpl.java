@@ -489,6 +489,8 @@ public class GifticonServiceImpl implements GifticonService {
                 .roomId(g.getRoom() != null && !Boolean.TRUE.equals(g.getRoom().getIsDefault()) ? g.getRoom().getId()
                         : null)
                 .roomName(g.getRoom() != null ? g.getRoom().getName() : "기본 쿠폰함")
+                .scheduledSaleDate(g.getScheduledSaleDate())
+                .plannedSalePrice(g.getPlannedSalePrice())
                 .build());
     }
 

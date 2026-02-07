@@ -46,4 +46,11 @@ public class GifticonListResponseDto {
 
     @Schema(description = "방 이름", example = "가족 공유방")
     private String roomName;
+
+    // === 자동판매 설정 === //
+    @Schema(description = "판매 예정일 (자동판매 설정 시)", example = "2024-11-30")
+    private LocalDate scheduledSaleDate;
+
+    @Schema(description = "판매 예정 금액 (자동판매 설정 시)", example = "4000")
+    private Integer plannedSalePrice;
 }

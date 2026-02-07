@@ -151,9 +151,13 @@ const OAuthWebView = () => {
 
     // 결제 모드: 카카오페이 결제 완료 URL 감지 (더 강력한 패턴 매칭)
     if (paymentMode) {
+      // pg_token이 있는 URL 감지 (결제 완료)
       const hasPgToken = /pg_token[=:]/i.test(currentUrl) || currentUrl.includes('pg_token=') || currentUrl.includes('pg_token:');
       
-      if (hasPgToken) {
+      // 앱 전용 리다이렉트 경로 감지 (/payment/success)
+      const isPaymentSuccess = currentUrl.includes('/payment/success');
+      
+      if (hasPgToken || isPaymentSuccess) {
         console.log('[OAuthWebView] handleNavigationStateChange에서 결제 완료 URL 감지:', currentUrl);
         await handlePaymentSuccess(currentUrl);
         return;
