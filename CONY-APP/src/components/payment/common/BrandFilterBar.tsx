@@ -1,6 +1,7 @@
 import React, { useState } from 'react';
 import { View, StyleSheet, ScrollView } from 'react-native';
 import BrandButton from './atomic/BrandButton';
+import { getBrandImage } from '@/utils/brandImageMapper';
 
 const styles = StyleSheet.create({
   container: {
@@ -43,6 +44,7 @@ const BrandFilterBar = ({ brands, selectedBrand: initialBrand = null, onBrandCha
         <View key={brand} style={styles.buttonContainer}>
           <BrandButton
             label={brand}
+            iconSrc={getBrandImage(brand)}
             isSelected={selectedBrand === brand}
             onPress={() => selectButton(brand)}
           />

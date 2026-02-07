@@ -13,6 +13,7 @@ const styles = StyleSheet.create({
     borderRadius: 10,
     width: 180,
     minWidth: 180,
+    minHeight: 280,
     overflow: 'hidden',
   },
   containerDisabled: {
@@ -63,7 +64,8 @@ const styles = StyleSheet.create({
   },
   infoContainer: {
     backgroundColor: '#FFFFFF',
-    padding: 16,
+    padding: 20,
+    gap: 8,
   },
   priceContainer: {
     flexDirection: 'row',
@@ -190,14 +192,18 @@ const CommonCouponCard = ({
       </View>
       <View style={styles.infoContainer}>
         {coupon.brandName && typeof coupon.brandName === 'string' && coupon.brandName.trim() && (
-          <StyledText fontSize={13} fontWeight={600} color={COLORS.text.secondary}>
-            {coupon.brandName.trim()}
-          </StyledText>
+          <View style={{ marginBottom: 4 }}>
+            <StyledText fontSize={13} fontWeight={600} color={COLORS.text.secondary}>
+              {coupon.brandName.trim()}
+            </StyledText>
+          </View>
         )}
         {displayProductName && typeof displayProductName === 'string' && displayProductName.trim() && (
-          <StyledText fontSize={16} fontWeight={800} color={COLORS.text.primary}>
-            {displayProductName.trim()}
-          </StyledText>
+          <View style={{ marginBottom: 8 }}>
+            <StyledText fontSize={16} fontWeight={800} color={COLORS.text.primary}>
+              {displayProductName.trim()}
+            </StyledText>
+          </View>
         )}
         {hasValidDisplayPrice && (
           <View style={styles.priceContainer}>
