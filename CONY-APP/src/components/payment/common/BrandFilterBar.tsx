@@ -38,7 +38,7 @@ const BrandFilterBar = ({ brands, selectedBrand: initialBrand = null, onBrandCha
       horizontal 
       showsHorizontalScrollIndicator={false} 
       style={styles.container}
-      contentContainerStyle={{ gap: 12 }}
+      contentContainerStyle={{ gap: 12, paddingRight: 40 }}
     >
       {brands.map((brand) => (
         <View key={brand} style={styles.buttonContainer}>
