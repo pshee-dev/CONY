@@ -18,11 +18,18 @@ const styles = StyleSheet.create({
     borderColor: isSelected ? COLORS.primary : 'transparent',
     alignItems: 'center',
     justifyContent: 'center',
+    overflow: 'hidden',
   }),
+  iconWrapper: {
+    width: '100%',
+    height: '100%',
+    borderRadius: 12,
+    overflow: 'hidden',
+  },
   icon: {
-    width: 60,
-    height: 60,
-    resizeMode: 'contain',
+    width: '100%',
+    height: '100%',
+    resizeMode: 'cover',
   },
   labelContainer: {
     width: 60,
@@ -49,12 +56,17 @@ const BrandButton = ({
       <TouchableOpacity
         style={styles.iconButton(isSelected)}
         onPress={onPress}
+        activeOpacity={0.8}
       >
-        {iconSrc && (
-          <Image
-            source={typeof iconSrc === 'string' ? { uri: iconSrc } : iconSrc}
-            style={styles.icon}
-          />
+        {iconSrc ? (
+          <View style={styles.iconWrapper}>
+            <Image
+              source={typeof iconSrc === 'string' ? { uri: iconSrc } : iconSrc}
+              style={styles.icon}
+            />
+          </View>
+        ) : (
+          <View style={styles.iconWrapper} />
         )}
       </TouchableOpacity>
       <View style={styles.labelContainer}>

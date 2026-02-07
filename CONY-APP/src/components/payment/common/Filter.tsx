@@ -75,18 +75,6 @@ const Filter = ({
             기간순
           </StyledText>
         </TouchableOpacity>
-        <TouchableOpacity
-          style={getFilterButtonStyle(selectedSort === 'DISTANCE')}
-          onPress={() => handleSortClick('DISTANCE')}
-        >
-          <StyledText
-            fontSize={12}
-            fontWeight={500}
-            color={selectedSort === 'DISTANCE' ? COLORS.primary : COLORS.text.primary}
-          >
-            거리순
-          </StyledText>
-        </TouchableOpacity>
       </View>
     </View>
   );

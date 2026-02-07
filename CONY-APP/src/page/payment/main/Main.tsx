@@ -24,6 +24,29 @@ import { COLORS } from '@/constants/colors';
 const RECENT_SEARCHES_KEY = 'recentSearches_payment';
 const MAX_RECENT_SEARCHES = 10;
 
+// 허용된 브랜드 목록 (브랜드 필터에 표시될 브랜드만)
+const ALLOWED_BRANDS = [
+  '스타벅스',
+  '투썸플레이스',
+  '이디야커피',
+  '컴포즈커피',
+  '공차',
+  '배스킨라빈스',
+  '설빙',
+  '요거트아이스크림의정석',
+  '요거트월드',
+  '맥도날드',
+  'BHC',
+  'BBQ',
+  '교촌치킨',
+  '푸라닭',
+  '노랑통닭',
+  'GS25',
+  'CU',
+  '세븐일레븐',
+  '이마트24',
+];
+
 const screenWidth = Dimensions.get('window').width;
 const cardWidth = (screenWidth - 60) / 2; // 화면 너비에서 패딩과 gap 제외 후 2로 나눔
 const SWIPE_AREA_WIDTH = screenWidth * 0.1; // 좌측 10% 영역
@@ -136,24 +159,13 @@ const Main = () => {
     fetchCategories();
   }, []);
 
-  // 브랜드 목록 초기 로드 (필터링 전 모든 판매글에서 추출)
+  // 브랜드 목록 초기 로드 (허용된 브랜드만 표시)
   useEffect(() => {
-    const fetchAllBrands = async () => {
-      try {
-        setLoading(true);
-        // 필터링 없이 모든 판매글 조회하여 브랜드 목록 추출
-        const response = await getSalesOnSale({}, { page: 0, size: 1000 });
-        const uniqueBrands = Array.from(new Set(response.content.map(c => c.brandName).filter(Boolean)));
-        console.log('[Main] 전체 브랜드 목록:', uniqueBrands.length, '개');
-        setAllBrands(uniqueBrands);
-        setBrands(uniqueBrands); // 초기에는 전체 브랜드 표시
-      } catch (err) {
-        console.error('[Main] 브랜드 목록 조회 실패:', err);
-      } finally {
-        setLoading(false);
-      }
-    };
-    fetchAllBrands();
+    // 허용된 브랜드 목록만 사용 (API에서 받아오지 않고 고정 목록 사용)
+    const filteredBrands = ALLOWED_BRANDS.filter(brand => brand);
+    console.log('[Main] 허용된 브랜드 목록:', filteredBrands.length, '개');
+    setAllBrands(filteredBrands);
+    setBrands(filteredBrands);
   }, []);
 
   // 추천 쿠폰 조회
@@ -216,46 +228,11 @@ const Main = () => {
       try {
         setLoading(true);
         
-        // 현재 위치 가져오기
-        const getCurrentPosition = (): Promise<{ lat: number; lon: number }> => {
-          return new Promise((resolve) => {
-            Geolocation.getCurrentPosition(
-              (position) => {
-                resolve({
-                  lat: position.coords.latitude,
-                  lon: position.coords.longitude,
-                });
-              },
-              (error) => {
-                console.warn('위치 정보 가져오기 실패:', error);
-                resolve({ lat: 0, lon: 0 });
-              },
-              {
-                enableHighAccuracy: false,
-                timeout: 10000,
-                maximumAge: 300000,
-              }
-            );
-          });
-        };
-
-        const position = await getCurrentPosition();
-        
-        // 거리순 정렬일 때는 위치 정보가 필수
-        const hasValidPosition = position.lat !== 0 && position.lon !== 0;
-        const needsPosition = selectedSort === 'DISTANCE';
-        
-        if (needsPosition && !hasValidPosition) {
-          console.warn('[Main] 거리순 정렬을 위해 위치 정보가 필요하지만 위치 정보를 가져올 수 없습니다.');
-        }
-        
         const condition = {
           keyword: searchKeyword || undefined,
           category: selectedCategory || undefined,
           brand: selectedBrand || undefined,
           sort: selectedSort,
-          latitude: hasValidPosition ? position.lat : undefined,
-          longitude: hasValidPosition ? position.lon : undefined,
         };
         
         console.log('[Main] 판매 목록 조회 조건:', {
@@ -263,10 +240,6 @@ const Main = () => {
           category: condition.category,
           brand: condition.brand,
           sort: condition.sort,
-          latitude: condition.latitude,
-          longitude: condition.longitude,
-          hasValidPosition,
-          needsPosition,
         });
         
         const response = await getSalesOnSale(condition, { page: 0, size: 100 });
@@ -394,7 +367,7 @@ const Main = () => {
           }}
         />
         <BrandFilterBar 
-          brands={allBrands.length > 0 ? allBrands : brands}
+          brands={brands}
           selectedBrand={selectedBrand}
           onBrandChange={setSelectedBrand}
         />
