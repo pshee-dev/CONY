@@ -1,5 +1,6 @@
 import { API_BASE_URL, API_ENDPOINTS } from '@/constants/api';
 import AsyncStorage from '@react-native-async-storage/async-storage';
+import { Platform, NativeModules } from 'react-native';
 import type { ApiResponse } from '@/types/gifticon/gifticon';
 import type { TokenResponseDto } from '@/types/auth/auth';
 
@@ -140,6 +141,17 @@ export const handleOAuthCallback = async (code?: string, state?: string, accessT
       await AsyncStorage.setItem('refreshToken', refreshToken);
     }
     
+    // 위젯을 위한 토큰 및 API URL 저장
+    if (Platform.OS === 'android' && NativeModules.WidgetModule) {
+      try {
+        NativeModules.WidgetModule.saveAccessToken(accessToken);
+        NativeModules.WidgetModule.saveApiBaseUrl(API_BASE_URL);
+        console.log('[handleOAuthCallback] 위젯 토큰 저장 완료');
+      } catch (e) {
+        console.log('[handleOAuthCallback] 위젯 모듈 초기화 실패:', e);
+      }
+    }
+    
     return tokenData;
   }
 
@@ -197,6 +209,17 @@ export const handleOAuthCallback = async (code?: string, state?: string, accessT
     await AsyncStorage.setItem('accessToken', tokenData.accessToken);
     if (tokenData.refreshToken) {
       await AsyncStorage.setItem('refreshToken', tokenData.refreshToken);
+    }
+    
+    // 위젯을 위한 토큰 및 API URL 저장
+    if (Platform.OS === 'android' && NativeModules.WidgetModule) {
+      try {
+        NativeModules.WidgetModule.saveAccessToken(tokenData.accessToken);
+        NativeModules.WidgetModule.saveApiBaseUrl(API_BASE_URL);
+        console.log('[handleOAuthCallback] 위젯 토큰 저장 완료');
+      } catch (e) {
+        console.log('[handleOAuthCallback] 위젯 모듈 초기화 실패:', e);
+      }
     }
 
     return tokenData;

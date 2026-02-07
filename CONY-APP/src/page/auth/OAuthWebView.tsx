@@ -447,10 +447,13 @@ const OAuthWebView = () => {
           console.log('[OAuthWebView] 토큰 저장 완료, 메인 페이지로 이동');
           
           // WebView를 먼저 닫고 메인 페이지로 이동
-          // replace를 사용하여 스택을 완전히 교체
+          // reset을 사용하여 스택을 완전히 리셋
           setTimeout(() => {
-            console.log('[OAuthWebView] 네비게이션 실행');
-            (navigation as any).replace('MainPage');
+            console.log('[OAuthWebView] 네비게이션 실행 - 스택 리셋');
+            (navigation as any).reset({
+              index: 0,
+              routes: [{ name: 'MainPage' }],
+            });
           }, 200);
         } catch (tokenError) {
           console.error('[OAuthWebView] 토큰 저장 오류:', tokenError);

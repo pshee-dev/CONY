@@ -82,5 +82,33 @@
         android:name="com.conyapp.geofence.GeofenceEventService"
         android:enabled="true"
         android:exported="false" />
+      
+      <!-- 기프티콘 위젯 -->
+      <receiver
+        android:name="com.conyapp.widget.GifticonWidgetProvider"
+        android:exported="true">
+        <intent-filter>
+          <action android:name="android.appwidget.action.APPWIDGET_UPDATE" />
+        </intent-filter>
+        <meta-data
+          android:name="android.appwidget.provider"
+          android:resource="@xml/widget_info" />
+      </receiver>
+      
+      <!-- 위젯 설정 Activity -->
+      <activity
+        android:name="com.conyapp.widget.GifticonWidgetConfigActivity"
+        android:exported="true"
+        android:theme="@android:style/Theme.DeviceDefault.Dialog">
+        <intent-filter>
+          <action android:name="android.appwidget.action.APPWIDGET_CONFIGURE" />
+        </intent-filter>
+      </activity>
+      
+      <!-- 위젯 서비스 -->
+      <service
+        android:name="com.conyapp.widget.GifticonWidgetService"
+        android:permission="android.permission.BIND_REMOTEVIEWS"
+        android:exported="false" />
     </application>
 </manifest>
