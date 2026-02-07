@@ -46,6 +46,9 @@ target 'ConyApp' do
   pod 'PromisesObjC', :modular_headers => true
   # pod 'FBLPromises', :modular_headers => true
   pod 'nanopb', :modular_headers => true
+  
+  # ✅ Firebase Messaging (FCM) - use_native_modules!가 자동으로 설치하지만 modular headers를 위해 명시
+  pod 'FirebaseMessaging', :modular_headers => true
 
   # # ✅ Auth 쓰는 경우 (이번 에러 해결 핵심)
   # pod 'FirebaseAuth', :modular_headers => true

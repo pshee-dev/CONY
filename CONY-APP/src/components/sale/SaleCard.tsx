@@ -1,4 +1,4 @@
-import React from 'react';
+import React, { useState } from 'react';
 import { View } from 'react-native';
 import styled from 'styled-components/native';
 import { COLORS } from '@/constants/colors';
@@ -72,12 +72,28 @@ interface SaleCardProps {
 
 const SaleCard = ({ sale, showCancelButton = false, onCancel }: SaleCardProps) => {
   const daysLeft = calculateDaysUntilExpiration(sale.expiryDate);
+  const [imageError, setImageError] = useState(false);
+
+  // 이미지 URL 검증 및 정규화
+  const imageUrl = sale.imageUrl?.trim();
+  const hasValidImageUrl = imageUrl && imageUrl !== '' && !imageError;
+
+  const handleImageError = () => {
+    console.warn('[SaleCard] 이미지 로딩 실패:', {
+      saleId: sale.saleId,
+      imageUrl: sale.imageUrl,
+    });
+    setImageError(true);
+  };
 
   return (
     <Card>
       <ImageContainer>
-        {sale.imageUrl ? (
-          <ProductImage source={{ uri: sale.imageUrl }} />
+        {hasValidImageUrl ? (
+          <ProductImage 
+            source={{ uri: imageUrl }} 
+            onError={handleImageError}
+          />
         ) : (
           <View style={{ flex: 1, backgroundColor: COLORS.background.lightGray }} />
         )}

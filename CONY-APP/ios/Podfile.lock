@@ -3018,6 +3018,7 @@ DEPENDENCIES:
   - FirebaseCore
   - FirebaseCoreInternal
   - FirebaseInstallations
+  - FirebaseMessaging
   - FirebaseSharedSwift
   - fmt (from `../node_modules/react-native/third-party-podspecs/fmt.podspec`)
   - glog (from `../node_modules/react-native/third-party-podspecs/glog.podspec`)
@@ -3430,6 +3431,6 @@ SPEC CHECKSUMS:
   TOCropViewController: 797deaf39c90e6e9ddd848d88817f6b9a8a09888
   Yoga: 5456bb010373068fc92221140921b09d126b116e
 
-PODFILE CHECKSUM: 374d0f7971a49266d57e0907059fbe593012d435
+PODFILE CHECKSUM: 6f40df435f8b860ae826a46a2fcdf12b3e73c915
 
 COCOAPODS: 1.15.2

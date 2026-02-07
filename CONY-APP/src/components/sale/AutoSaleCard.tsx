@@ -1,4 +1,4 @@
-import React from 'react';
+import React, { useState } from 'react';
 import { View } from 'react-native';
 import styled from 'styled-components/native';
 import { COLORS } from '@/constants/colors';
@@ -73,12 +73,28 @@ const AutoSaleCard = ({ gifticon, onCancel }: AutoSaleCardProps) => {
   const daysLeft = calculateDaysUntilExpiration(gifticon.expiryDate);
   const autoSaleDate = gifticon.scheduledSaleDate || gifticon.autoSellDate;
   const autoSaleAmount = gifticon.plannedSalePrice || gifticon.autoSellAmount || 0;
+  const [imageError, setImageError] = useState(false);
+
+  // 이미지 URL 검증 및 정규화
+  const imageUrl = gifticon.imageUrl?.trim();
+  const hasValidImageUrl = imageUrl && imageUrl !== '' && !imageError;
+
+  const handleImageError = () => {
+    console.warn('[AutoSaleCard] 이미지 로딩 실패:', {
+      gifticonId: gifticon.gifticonId,
+      imageUrl: gifticon.imageUrl,
+    });
+    setImageError(true);
+  };
 
   return (
     <Card>
       <ImageContainer>
-        {gifticon.imageUrl ? (
-          <ProductImage source={{ uri: gifticon.imageUrl }} />
+        {hasValidImageUrl ? (
+          <ProductImage 
+            source={{ uri: imageUrl }} 
+            onError={handleImageError}
+          />
         ) : (
           <View style={{ flex: 1, backgroundColor: COLORS.background.lightGray }} />
         )}
