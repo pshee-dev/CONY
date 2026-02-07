@@ -7,6 +7,7 @@ import { AppRegistry } from 'react-native';
 import App from './App';
 import { name as appName } from './app.json';
 import { setupBackgroundMessageHandler } from './src/services/fcmService';
+import './src/tasks/GeofenceEventTask';
 
 // FCM 백그라운드 메시지 핸들러 등록
 // React Native Firebase는 setBackgroundMessageHandler를 index.js에서 호출해야 합니다.

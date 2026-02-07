@@ -117,4 +117,7 @@ dependencies {
     } else {
         implementation jscFlavor
     }
+    
+    // Google Play Services Location (Geofencing)
+    implementation("com.google.android.gms:play-services-location:21.0.1")
 }
