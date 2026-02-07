@@ -264,7 +264,7 @@ public class RoomService {
         Map<Long, String> imageMap = new java.util.HashMap<>(thumbnailMap);
         imageMap.putAll(originalMap);
 
-        return gifticons.map(g -> GifticonRoomResponseDto.from(g, imageMap.get(g.getId())));
+        return gifticons.map(g -> GifticonRoomResponseDto.from(g, imageMap.get(g.getId()), userId));
     }
 
     // 방 멤버 강퇴 (방장만 가능)
