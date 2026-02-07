@@ -21,7 +21,8 @@ const Content = styled.View`
   border-top-right-radius: 20px;
   padding-top: 12px;
   padding-bottom: 8px;
-  padding-horizontal: 20px;
+  padding-left: 20px;
+  padding-right: 20px;
   flex-direction: row;
   align-items: center;
   justify-content: space-around;
@@ -95,8 +96,7 @@ const OptionButton = styled.TouchableOpacity<{ $isVisible: boolean }>`
   align-items: center;
   justify-content: center;
   gap: 12px;
-  padding-vertical: 12px;
-  padding-horizontal: 20px;
+  padding: 12px 20px;
   min-width: 100px;
   background-color: ${COLORS.white};
   border-radius: 30px;

@@ -16,8 +16,7 @@ const SelectorButton = styled.TouchableOpacity`
   flex-direction: row;
   align-items: center;
   gap: 12px;
-  padding-vertical: 12px;
-  padding-horizontal: 16px;
+  padding: 12px 16px;
   background-color: ${COLORS.white};
   border-width: 1px;
   border-color: ${COLORS.background.lightGray};
@@ -63,8 +62,7 @@ const DropdownItem = styled.TouchableOpacity<{ hasBorder?: boolean; isSelected?:
   flex-direction: row;
   align-items: center;
   gap: 12px;
-  padding-vertical: 12px;
-  padding-horizontal: 16px;
+  padding: 12px 16px;
   background-color: ${(props) => props.isSelected ? COLORS.background.lightGray : COLORS.white};
   ${(props) => props.hasBorder && `
     border-top-width: 1px;

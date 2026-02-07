@@ -103,8 +103,7 @@ const FormField = styled.View`
 `;
 
 const Input = styled.TextInput`
-  padding-vertical: 12px;
-  padding-horizontal: 16px;
+  padding: 12px 16px;
   border-width: 1px;
   border-color: ${COLORS.background.lightGray};
   border-radius: 8px;
@@ -121,8 +120,7 @@ const ButtonGroup = styled.View`
 
 const TypeButton = styled.TouchableOpacity<{ $isSelected: boolean }>`
   flex: 1;
-  padding-vertical: 12px;
-  padding-horizontal: 16px;
+  padding: 12px 16px;
   border-width: 1px;
   border-color: ${props => props.$isSelected ? COLORS.primary : COLORS.background.lightGray};
   border-radius: 8px;

@@ -14,8 +14,7 @@ const Container = styled.View`
   background-color: ${COLORS.white};
   width: 90%;
   border-radius: 12px;
-  padding-vertical: 3%;
-  padding-horizontal: 5%;
+  padding: 3% 5%;
   flex-direction: row;
   align-items: center;
   gap: 16px;

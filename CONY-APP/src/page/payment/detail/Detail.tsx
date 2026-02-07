@@ -24,7 +24,8 @@ const Container = styled.View`
   align-items: center;
   justify-content: center;
   width: 100%;
-  padding-horizontal: 10%;
+  padding-left: 10%;
+  padding-right: 10%;
 `;
 
 const ButtonWrapper = styled.View`

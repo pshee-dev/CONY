@@ -87,8 +87,14 @@ const styles = StyleSheet.create({
 
 const MainGiftCard = ({ coupon }: { coupon: GifticonDetailResponseDto | GifticonListResponseDto }) => {
   const navigation = useNavigation();
-  const daysUntilExpiration = calculateDaysUntilExpiration(coupon.expiryDate);
-  const couponOriginalPrice = 'originalPrice' in coupon ? coupon.originalPrice : 0;
+  
+  // expiryDate 안전 처리
+  const expiryDate = coupon.expiryDate && typeof coupon.expiryDate === 'string' && coupon.expiryDate.trim()
+    ? coupon.expiryDate.trim()
+    : '';
+  const daysUntilExpiration = expiryDate ? calculateDaysUntilExpiration(expiryDate) : 0;
+  
+  const couponOriginalPrice = ('originalPrice' in coupon && coupon.originalPrice) ? coupon.originalPrice : 0;
   const hasValidPrice = couponOriginalPrice > 0;
   const formattedPrice = hasValidPrice ? couponOriginalPrice.toLocaleString('ko-KR') : '';
 
@@ -108,7 +114,7 @@ const MainGiftCard = ({ coupon }: { coupon: GifticonDetailResponseDto | Gifticon
       onPress={handleCardClick} 
       activeOpacity={0.8}
     >
-      {isDisabled && (
+      {isDisabled && badgeText && (
         <View style={styles.overlay}>
           <View style={styles.badge}>
             <StyledText fontSize={12} fontWeight={700} color={COLORS.white}>
@@ -136,15 +142,19 @@ const MainGiftCard = ({ coupon }: { coupon: GifticonDetailResponseDto | Gifticon
       </View>
       <View style={styles.infoContainer}>
         <View style={styles.textContainer}>
-          <StyledText fontSize={14} fontWeight={600} color={COLORS.text.secondary}>
-            {coupon.brandName}
-          </StyledText>
-          <StyledText fontSize={20} fontWeight={800} color={COLORS.text.primary}>
-            {coupon.productName}
-          </StyledText>
-          {hasValidPrice && (
+          {coupon.brandName && typeof coupon.brandName === 'string' && coupon.brandName.trim() && (
+            <StyledText fontSize={14} fontWeight={600} color={COLORS.text.secondary}>
+              {coupon.brandName.trim()}
+            </StyledText>
+          )}
+          {coupon.productName && typeof coupon.productName === 'string' && coupon.productName.trim() && (
+            <StyledText fontSize={20} fontWeight={800} color={COLORS.text.primary}>
+              {coupon.productName.trim()}
+            </StyledText>
+          )}
+          {hasValidPrice && formattedPrice && (
             <StyledText fontSize={16} fontWeight={700} color={COLORS.text.primary}>
-              {formattedPrice}원
+              {`${formattedPrice}원`}
             </StyledText>
           )}
         </View>

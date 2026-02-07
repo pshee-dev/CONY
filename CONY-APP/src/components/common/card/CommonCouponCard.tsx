@@ -120,9 +120,11 @@ const CommonCouponCard = ({
   const badgeText = isUsed ? '사용 완료' : isExpired ? '기간 만료' : '';
 
   // productName이 8글자 이상이면 말줄임 처리
-  const displayProductName = coupon.productName && coupon.productName.length > 8
-    ? `${coupon.productName.substring(0, 8)}...`
-    : coupon.productName || '';
+  const displayProductName = coupon.productName && typeof coupon.productName === 'string' && coupon.productName.trim()
+    ? (coupon.productName.trim().length > 8
+        ? `${coupon.productName.trim().substring(0, 8)}...`
+        : coupon.productName.trim())
+    : '';
 
   // Presigned URL을 React Native에서 안정적으로 로드하기 위해 정규화
   const imageUri = coupon.imageUrl ? coupon.imageUrl.trim() : null;
@@ -155,7 +157,7 @@ const CommonCouponCard = ({
       onPress={handleCardClick}
     >
       <View style={styles.imageContainer}>
-        {isDisabled && (
+        {isDisabled && badgeText && (
           <View style={styles.overlay}>
             <View style={styles.badge}>
               <StyledText fontSize={14} fontWeight={700} color={COLORS.white}>
@@ -187,12 +189,16 @@ const CommonCouponCard = ({
         )}
       </View>
       <View style={styles.infoContainer}>
-        <StyledText fontSize={13} fontWeight={600} color={COLORS.text.secondary}>
-          {coupon.brandName || ''}
-        </StyledText>
-        <StyledText fontSize={16} fontWeight={800} color={COLORS.text.primary}>
-          {displayProductName}
-        </StyledText>
+        {coupon.brandName && typeof coupon.brandName === 'string' && coupon.brandName.trim() && (
+          <StyledText fontSize={13} fontWeight={600} color={COLORS.text.secondary}>
+            {coupon.brandName.trim()}
+          </StyledText>
+        )}
+        {displayProductName && typeof displayProductName === 'string' && displayProductName.trim() && (
+          <StyledText fontSize={16} fontWeight={800} color={COLORS.text.primary}>
+            {displayProductName.trim()}
+          </StyledText>
+        )}
         {hasValidDisplayPrice && (
           <View style={styles.priceContainer}>
             {displayDiscountRate > 0 && (

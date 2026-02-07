@@ -18,8 +18,7 @@ const SelectorButton = styled.TouchableOpacity`
   flex-direction: row;
   align-items: center;
   gap: 12px;
-  padding-vertical: 8px;
-  padding-horizontal: 10px;
+  padding: 8px 10px;
   background-color: ${COLORS.white};
   border-width: 1px;
   border-color: ${COLORS.background.lightGray};
@@ -71,8 +70,7 @@ const DropdownItem = styled.TouchableOpacity<{ hasBorder?: boolean }>`
   flex-direction: row;
   align-items: center;
   gap: 12px;
-  padding-vertical: 12px;
-  padding-horizontal: 16px;
+  padding: 12px 16px;
   ${(props) => props.hasBorder && `
     border-top-width: 1px;
     border-top-color: ${COLORS.background.lightGray};
@@ -96,8 +94,7 @@ const RoomNameInput = styled.TextInput`
   border-width: 1px;
   border-color: ${COLORS.background.lightGray};
   border-radius: 8px;
-  padding-vertical: 12px;
-  padding-horizontal: 16px;
+  padding: 12px 16px;
   font-size: 14px;
   color: ${COLORS.text.primary};
   margin-bottom: 20px;
@@ -110,8 +107,7 @@ const CreateRoomButtonGroup = styled.View`
 `;
 
 const CreateRoomButton = styled.TouchableOpacity<{ variant?: 'cancel' | 'confirm' }>`
-  padding-vertical: 10px;
-  padding-horizontal: 20px;
+  padding: 10px 20px;
   border-radius: 8px;
   min-width: 80px;
   align-items: center;

@@ -53,8 +53,7 @@ const InfoTextContainer = styled.View`
 `;
 
 const ActionButton = styled.TouchableOpacity<{ variant?: 'cancel' | 'primary' }>`
-  padding-vertical: 8px;
-  padding-horizontal: 16px;
+  padding: 8px 16px;
   border-radius: 8px;
   background-color: ${(props) => 
     props.variant === 'cancel' ? COLORS.background.lightGray : COLORS.primary};

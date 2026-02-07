@@ -50,8 +50,7 @@ const RoomNameInput = styled.TextInput`
   border-width: 1px;
   border-color: ${COLORS.background.lightGray};
   border-radius: 8px;
-  padding-vertical: 12px;
-  padding-horizontal: 16px;
+  padding: 12px 16px;
   font-size: 14px;
   color: ${COLORS.text.primary};
   margin-bottom: 20px;
@@ -62,8 +61,7 @@ const RoomCodeInput = styled.TextInput`
   border-width: 1px;
   border-color: ${COLORS.background.lightGray};
   border-radius: 8px;
-  padding-vertical: 12px;
-  padding-horizontal: 16px;
+  padding: 12px 16px;
   font-size: 14px;
   color: ${COLORS.text.primary};
   margin-bottom: 20px;
@@ -78,8 +76,7 @@ const ButtonGroup = styled.View`
 `;
 
 const ModalButton = styled.TouchableOpacity<{ variant?: 'cancel' | 'confirm' }>`
-  padding-vertical: 5px;
-  padding-horizontal: 10px;
+  padding: 5px 10px;
   border-radius: 10px;
   align-items: center;
 `;
@@ -88,7 +85,8 @@ const OptionButton = styled.TouchableOpacity`
   flex-direction: row;
   align-items: center;
   gap: 12px;
-  padding-vertical: 8px;
+  padding-top: 8px;
+  padding-bottom: 8px;
   margin-bottom: 12px;
 `;
 

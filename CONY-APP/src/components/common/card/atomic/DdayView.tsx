@@ -23,8 +23,7 @@ const GiftContainer = styled.View<{ width: number; height: number }>`
   height: ${(props: { width: number; height: number }) => props.height}px;
   border-radius: ${(props: { width: number; height: number }) => props.height / 2}px;
   background-color: ${COLORS.primary};
-  padding-horizontal: 8px;
-  padding-vertical: 4px;
+  padding: 4px 8px;
   justify-content: center;
   align-items: center;
 `;

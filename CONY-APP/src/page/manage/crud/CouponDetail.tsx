@@ -18,7 +18,8 @@ import { calculateDaysUntilExpiration } from '@/utils/DayUtils';
 const Container = styled.View`
   align-items: center;
   padding-bottom: 60px;
-  padding-horizontal: 20px;
+  padding-left: 20px;
+  padding-right: 20px;
   gap: 20px;
 `;
 
@@ -32,8 +33,7 @@ const ButtonGroup = styled.View`
 
 const ActionButton = styled.TouchableOpacity<{ variant: 'used' | 'sell' }>`
   flex: 1;
-  padding-vertical: 14px;
-  padding-horizontal: 20px;
+  padding: 14px 20px;
   border-radius: 20px;
   align-items: center;
   justify-content: center;

@@ -142,13 +142,24 @@ export const getSalesOnSale = async (
   if (condition?.category) params.append('category', condition.category);
   if (condition?.brand) params.append('brand', condition.brand);
   if (condition?.sort) params.append('sort', condition.sort);
-  if (condition?.latitude !== undefined) params.append('latitude', condition.latitude.toString());
-  if (condition?.longitude !== undefined) params.append('longitude', condition.longitude.toString());
+  if (condition?.latitude !== undefined && condition.latitude !== null) {
+    params.append('latitude', condition.latitude.toString());
+  }
+  if (condition?.longitude !== undefined && condition.longitude !== null) {
+    params.append('longitude', condition.longitude.toString());
+  }
   if (pageable?.page !== undefined) params.append('page', pageable.page.toString());
   if (pageable?.size !== undefined) params.append('size', pageable.size.toString());
   if (pageable?.sort) {
     pageable.sort.forEach(sort => params.append('sort', sort));
   }
+
+  console.log('[saleApi] getSalesOnSale 요청:', {
+    sort: condition?.sort,
+    latitude: condition?.latitude,
+    longitude: condition?.longitude,
+    params: params.toString(),
+  });
 
   const response = await apiCall<PageSaleListResponseDto>(
     `${API_ENDPOINTS.SALES}?${params.toString()}`,

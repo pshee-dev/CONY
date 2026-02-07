@@ -36,7 +36,7 @@ export interface GifticonRoomResponseDto {
   expiryDate: string;
   dDay: string;
   status: 'NOT_USED' | 'IN_USE' | 'USED';
-  originalPrice: number;
+  originalPrice?: number; // 원가 (공유방 조회 시 포함, nullable)
   barcodeNumber: string;
   isOwner: boolean;
   roomId?: number;

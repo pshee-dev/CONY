@@ -80,8 +80,7 @@ const AddButtonWrapper = styled.View`
 
 const AddButton = styled.TouchableOpacity`
   border-radius: 8px;
-  padding-vertical: 12px;
-  padding-horizontal: 24px;
+  padding: 12px 24px;
   align-items: center;
   justify-content: center;
   background-color: transparent;
