@@ -238,14 +238,28 @@ public class RoomService {
                 .map(Gifticon::getId)
                 .collect(Collectors.toList());
 
-        // THUMBNAIL 이미지 조회
-        Map<Long, String> imageMap = gifticonImageRepository.findAllByGifticonIdIn(gifticonIds, ImageType.THUMBNAIL)
+        // THUMBNAIL 이미지 먼저 조회
+        Map<Long, String> thumbnailMap = gifticonImageRepository.findAllByGifticonIdIn(gifticonIds, ImageType.THUMBNAIL)
                 .stream()
                 .filter(img -> img.getS3Key() != null && !img.getS3Key().isEmpty())
                 .collect(Collectors.toMap(
                         img -> img.getGifticon().getId(),
                         img -> fileUploader.getPresignedUrl(img.getS3Key()),
                         (existing, replacement) -> existing));
+
+        // THUMBNAIL이 없는 경우 ORIGINAL 이미지 사용
+        Map<Long, String> originalMap = gifticonImageRepository.findAllByGifticonIdIn(gifticonIds, ImageType.ORIGINAL)
+                .stream()
+                .filter(img -> img.getS3Key() != null && !img.getS3Key().isEmpty())
+                .filter(img -> !thumbnailMap.containsKey(img.getGifticon().getId())) // THUMBNAIL이 없는 경우만
+                .collect(Collectors.toMap(
+                        img -> img.getGifticon().getId(),
+                        img -> fileUploader.getPresignedUrl(img.getS3Key()),
+                        (existing, replacement) -> existing));
+
+        // 두 맵을 합치기 (THUMBNAIL 우선)
+        Map<Long, String> imageMap = new java.util.HashMap<>(thumbnailMap);
+        imageMap.putAll(originalMap);
 
         return gifticons.map(g -> GifticonRoomResponseDto.from(g, imageMap.get(g.getId())));
     }
