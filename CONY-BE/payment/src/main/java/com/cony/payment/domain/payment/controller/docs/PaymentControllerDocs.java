@@ -38,6 +38,7 @@ public interface PaymentControllerDocs {
     void approve(
             @Parameter(description = "카카오페이 pg_token", required = true) @RequestParam("pg_token") String pgToken,
             @Parameter(description = "주문번호", required = true) @RequestParam("partner_order_id") String partnerOrderId,
+            @Parameter(description = "User-Agent (앱/웹 구분용)", required = false) @org.springframework.web.bind.annotation.RequestHeader(value = "User-Agent", required = false) String userAgent,
             HttpServletResponse response
     ) throws IOException;
 
@@ -48,6 +49,7 @@ public interface PaymentControllerDocs {
     })
     void cancel(
             @Parameter(description = "주문번호") @RequestParam(value = "partner_order_id", required = false) String partnerOrderId,
+            @Parameter(description = "User-Agent (앱/웹 구분용)", required = false) @org.springframework.web.bind.annotation.RequestHeader(value = "User-Agent", required = false) String userAgent,
             HttpServletResponse response
     ) throws IOException;
 
@@ -58,6 +60,7 @@ public interface PaymentControllerDocs {
     })
     void fail(
             @Parameter(description = "주문번호") @RequestParam(value = "partner_order_id", required = false) String partnerOrderId,
+            @Parameter(description = "User-Agent (앱/웹 구분용)", required = false) @org.springframework.web.bind.annotation.RequestHeader(value = "User-Agent", required = false) String userAgent,
             HttpServletResponse response
     ) throws IOException;
 }

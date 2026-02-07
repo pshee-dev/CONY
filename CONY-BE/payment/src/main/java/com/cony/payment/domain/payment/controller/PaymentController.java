@@ -44,20 +44,44 @@ public class PaymentController implements PaymentControllerDocs {
     public void approve(
             @RequestParam("pg_token") String pgToken,
             @RequestParam("partner_order_id") String partnerOrderId,
+            @RequestHeader(value = "User-Agent", required = false) String userAgent,
             HttpServletResponse response) throws IOException {
 
-        log.info("결제 승인 요청: pgToken={}, orderId={}", pgToken, partnerOrderId);
+        log.info("결제 승인 요청: pgToken={}, orderId={}, userAgent={}", pgToken, partnerOrderId, userAgent);
 
         try {
             KakaoPayApproveResponse approveResponse = paymentService.payApprove(pgToken, partnerOrderId);
             
-            // 성공 시 루트 페이지로 리다이렉트 (status=success)
-            response.sendRedirect(frontendUrl + "/?status=success&orderId=" + partnerOrderId + "&amount=" + approveResponse.getAmount().getTotal());
+            // 앱(React Native)인지 웹인지 구분
+            boolean isApp = userAgent != null && (userAgent.contains("ReactNative") || userAgent.contains("ConyApp"));
+            
+            if (isApp) {
+                // 앱 전용: 앱에서 감지 가능한 특정 경로로 리다이렉트 (pg_token 포함)
+                String appRedirectUrl = String.format("%s/payment/success?pg_token=%s&partner_order_id=%s&amount=%d",
+                        frontendUrl, pgToken, partnerOrderId, approveResponse.getAmount().getTotal());
+                log.info("앱 전용 리다이렉트: {}", appRedirectUrl);
+                response.sendRedirect(appRedirectUrl);
+            } else {
+                // 웹 전용: 루트 페이지로 리다이렉트 (status=success)
+                response.sendRedirect(frontendUrl + "/?status=success&orderId=" + partnerOrderId + "&amount=" + approveResponse.getAmount().getTotal());
+            }
             
         } catch (Exception e) {
             log.error("결제 승인 실패", e);
-            // 실패 시 루트 페이지로 리다이렉트 (status=fail)
-            response.sendRedirect(frontendUrl + "/?status=fail");
+            
+            // 앱인지 웹인지 구분
+            boolean isApp = userAgent != null && (userAgent.contains("ReactNative") || userAgent.contains("ConyApp"));
+            
+            if (isApp) {
+                // 앱 전용: 앱에서 감지 가능한 특정 경로로 리다이렉트
+                String appRedirectUrl = String.format("%s/payment/fail?partner_order_id=%s",
+                        frontendUrl, partnerOrderId != null ? partnerOrderId : "");
+                log.info("앱 전용 실패 리다이렉트: {}", appRedirectUrl);
+                response.sendRedirect(appRedirectUrl);
+            } else {
+                // 웹 전용: 루트 페이지로 리다이렉트 (status=fail)
+                response.sendRedirect(frontendUrl + "/?status=fail");
+            }
         }
     }
 
@@ -65,27 +89,53 @@ public class PaymentController implements PaymentControllerDocs {
     @GetMapping("/cancel")
     public void cancel(
             @RequestParam(value = "partner_order_id", required = false) String partnerOrderId,
+            @RequestHeader(value = "User-Agent", required = false) String userAgent,
             HttpServletResponse response) throws IOException {
-        log.info("결제 취소: orderId={}", partnerOrderId);
+        log.info("결제 취소: orderId={}, userAgent={}", partnerOrderId, userAgent);
 
         if (partnerOrderId != null) {
             paymentService.cancel(partnerOrderId);
         }
 
-        response.sendRedirect(frontendUrl + "/?status=cancel");
+        // 앱인지 웹인지 구분
+        boolean isApp = userAgent != null && (userAgent.contains("ReactNative") || userAgent.contains("ConyApp"));
+        
+        if (isApp) {
+            // 앱 전용: 앱에서 감지 가능한 특정 경로로 리다이렉트
+            String appRedirectUrl = String.format("%s/payment/cancel?partner_order_id=%s",
+                    frontendUrl, partnerOrderId != null ? partnerOrderId : "");
+            log.info("앱 전용 취소 리다이렉트: {}", appRedirectUrl);
+            response.sendRedirect(appRedirectUrl);
+        } else {
+            // 웹 전용: 루트 페이지로 리다이렉트
+            response.sendRedirect(frontendUrl + "/?status=cancel");
+        }
     }
 
     @Override
     @GetMapping("/fail")
     public void fail(
             @RequestParam(value = "partner_order_id", required = false) String partnerOrderId,
+            @RequestHeader(value = "User-Agent", required = false) String userAgent,
             HttpServletResponse response) throws IOException {
-        log.info("결제 실패: orderId={}", partnerOrderId);
+        log.info("결제 실패: orderId={}, userAgent={}", partnerOrderId, userAgent);
 
         if (partnerOrderId != null) {
             paymentService.fail(partnerOrderId);
         }
 
-        response.sendRedirect(frontendUrl + "/?status=fail");
+        // 앱인지 웹인지 구분
+        boolean isApp = userAgent != null && (userAgent.contains("ReactNative") || userAgent.contains("ConyApp"));
+        
+        if (isApp) {
+            // 앱 전용: 앱에서 감지 가능한 특정 경로로 리다이렉트
+            String appRedirectUrl = String.format("%s/payment/fail?partner_order_id=%s",
+                    frontendUrl, partnerOrderId != null ? partnerOrderId : "");
+            log.info("앱 전용 실패 리다이렉트: {}", appRedirectUrl);
+            response.sendRedirect(appRedirectUrl);
+        } else {
+            // 웹 전용: 루트 페이지로 리다이렉트
+            response.sendRedirect(frontendUrl + "/?status=fail");
+        }
     }
 }
