@@ -94,6 +94,33 @@ const styles = StyleSheet.create({
     right: 15,
     zIndex: 1,
   },
+  checkboxContainer: {
+    position: 'absolute',
+    top: 12,
+    left: 12,
+    zIndex: 10,
+    width: 24,
+    height: 24,
+    borderRadius: 4,
+    borderWidth: 2,
+    borderColor: COLORS.text.secondary,
+    backgroundColor: COLORS.white,
+    justifyContent: 'center',
+    alignItems: 'center',
+  },
+  checkboxChecked: {
+    backgroundColor: COLORS.primary,
+    borderColor: COLORS.primary,
+  },
+  checkboxIcon: {
+    color: COLORS.white,
+    fontSize: 16,
+    fontWeight: 'bold',
+  },
+  selectedOverlay: {
+    borderWidth: 2,
+    borderColor: COLORS.primary,
+  },
 });
 
 interface HorizontalGiftCardProps {
@@ -102,9 +129,20 @@ interface HorizontalGiftCardProps {
     initialSort?: string;
     initialExpiringSoon?: boolean;
   };
+  isSelectionMode?: boolean;
+  isSelected?: boolean;
+  onLongPress?: () => void;
+  onPress?: () => void;
 }
 
-const HorizontalGiftCard = ({ coupon, filter }: HorizontalGiftCardProps) => {
+const HorizontalGiftCard = ({ 
+  coupon, 
+  filter,
+  isSelectionMode = false,
+  isSelected = false,
+  onLongPress,
+  onPress,
+}: HorizontalGiftCardProps) => {
   const navigation = useNavigation();
   
   // expiryDate 안전 처리
@@ -150,18 +188,46 @@ const HorizontalGiftCard = ({ coupon, filter }: HorizontalGiftCardProps) => {
     : null;
 
   const handleCardClick = () => {
+    if (isSelectionMode && onPress) {
+      onPress();
+      return;
+    }
     (navigation as any).navigate('CouponDetail', { 
       id: coupon.gifticonId,
       ...(filter && { initialSort: filter.initialSort, initialExpiringSoon: filter.initialExpiringSoon })
     });
   };
 
+  const handleLongPress = () => {
+    if (onLongPress) {
+      onLongPress();
+    }
+  };
+
   return (
     <TouchableOpacity 
-      style={[styles.container, isDisabled && styles.containerDisabled]} 
+      style={[
+        styles.container, 
+        isDisabled && styles.containerDisabled,
+        isSelectionMode && isSelected && styles.selectedOverlay
+      ]} 
       onPress={handleCardClick}
+      onLongPress={handleLongPress}
       disabled={false} // 클릭은 가능하지만 시각적으로 비활성화 표시
     >
+      {isSelectionMode && (
+        <TouchableOpacity 
+          style={[styles.checkboxContainer, isSelected && styles.checkboxChecked]}
+          onPress={onPress}
+          activeOpacity={0.8}
+        >
+          {isSelected && (
+            <StyledText fontSize={16} fontWeight={700} color={COLORS.white}>
+              ✓
+            </StyledText>
+          )}
+        </TouchableOpacity>
+      )}
       {isDisabled && badgeText && (
         <View style={styles.overlay}>
           <View style={styles.badge}>

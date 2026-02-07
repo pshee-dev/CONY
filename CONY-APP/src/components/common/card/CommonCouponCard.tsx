@@ -13,7 +13,6 @@ const styles = StyleSheet.create({
     borderRadius: 10,
     width: 180,
     minWidth: 180,
-    minHeight: 280,
     overflow: 'hidden',
   },
   containerDisabled: {
@@ -65,12 +64,12 @@ const styles = StyleSheet.create({
   infoContainer: {
     backgroundColor: '#FFFFFF',
     padding: 20,
-    gap: 8,
+    gap: 4,
   },
   priceContainer: {
     flexDirection: 'row',
     alignItems: 'baseline',
-    gap: 4,
+    gap: 2,
     flexWrap: 'wrap',
   },
   discountBadge: {
@@ -192,14 +191,14 @@ const CommonCouponCard = ({
       </View>
       <View style={styles.infoContainer}>
         {coupon.brandName && typeof coupon.brandName === 'string' && coupon.brandName.trim() && (
-          <View style={{ marginBottom: 4 }}>
+          <View style={{ marginBottom: 2 }}>
             <StyledText fontSize={13} fontWeight={600} color={COLORS.text.secondary}>
               {coupon.brandName.trim()}
             </StyledText>
           </View>
         )}
         {displayProductName && typeof displayProductName === 'string' && displayProductName.trim() && (
-          <View style={{ marginBottom: 8 }}>
+          <View style={{ marginBottom: 4 }}>
             <StyledText fontSize={16} fontWeight={800} color={COLORS.text.primary}>
               {displayProductName.trim()}
             </StyledText>

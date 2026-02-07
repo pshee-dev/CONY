@@ -1,5 +1,5 @@
 import React, { useEffect, useState, useCallback, useRef } from 'react';
-import { ScrollView } from 'react-native';
+import { ScrollView, View, TouchableOpacity, Alert, StyleSheet } from 'react-native';
 import styled from 'styled-components/native';
 import { useRoute, useFocusEffect } from '@react-navigation/native';
 import Geolocation from '@react-native-community/geolocation';
@@ -10,13 +10,15 @@ import ShareCoupon from '@/components/couponBox/ShareCoupon';
 import Filter, { SortType } from '@/components/couponBox/filter/Filter';
 import AvailableFilter, { AvailableType } from '@/components/couponBox/filter/AvailableFilter';
 import HorizontalGiftCard from '@/components/common/card/atomic/HorizontalGiftCard';
-import { getMyGifticons } from '@/api/gifticon/gifticonApi';
+import { getMyGifticons, deleteGifticon } from '@/api/gifticon/gifticonApi';
 import { getMyRooms, getRoomDetail, getGifticonsInRoom } from '@/api/room/roomApi';
+import { createSale } from '@/api/sale/saleApi';
 import { GifticonListResponseDto, GifticonSearchCondition } from '@/types/gifticon/gifticon';
 import { RoomResponseDto } from '@/types/room/room';
 import RoomDetailModal from '@/components/couponBox/RoomDetailModal';
 import { StyledText } from '@/utils/StyledText';
 import { COLORS } from '@/constants/colors';
+import { DefaultButton } from '@/components/common/atomic/Button';
 
 const StyledScrollView = styled.ScrollView`
   margin-top: 10%;
@@ -48,6 +50,37 @@ const CouponsContainer = styled.View`
   padding-bottom: 6%;
 `;
 
+const SelectionBar = styled.View`
+  flex-direction: row;
+  justify-content: space-between;
+  align-items: center;
+  padding: 16px 20px;
+  padding-bottom: 20px;
+  background-color: ${COLORS.white};
+  border-radius: 20px;
+  position: absolute;
+  bottom: 60px;
+  left: 16px;
+  right: 16px;
+  z-index: 1000;
+  elevation: 10;
+  shadow-color: #000;
+  shadow-offset: 0px -2px;
+  shadow-opacity: 0.15;
+  shadow-radius: 12px;
+`;
+
+const SelectionInfo = styled.View`
+  flex-direction: row;
+  align-items: center;
+  gap: 8px;
+`;
+
+const ActionButtons = styled.View`
+  flex-direction: row;
+  gap: 12px;
+`;
+
 const CouponList = () => {
   const route = useRoute();
   const routeParams = route.params as { initialSort?: SortType; initialExpiringSoon?: boolean } | undefined;
@@ -66,6 +99,8 @@ const CouponList = () => {
   const [loadingRooms, setLoadingRooms] = useState(true);
   const [roomDetailModalVisible, setRoomDetailModalVisible] = useState(false);
   const [selectedRoomForDetail, setSelectedRoomForDetail] = useState<number | null>(null);
+  const [isSelectionMode, setIsSelectionMode] = useState(false);
+  const [selectedCouponIds, setSelectedCouponIds] = useState<Set<number>>(new Set());
 
   const fetchCoupons = useCallback(async () => {
     try {
@@ -398,85 +433,315 @@ const CouponList = () => {
     fetchCoupons();
   }, [fetchCoupons]);
 
+  // 선택 모드 종료 시 선택 초기화
+  useEffect(() => {
+    if (!isSelectionMode) {
+      setSelectedCouponIds(new Set());
+    }
+  }, [isSelectionMode]);
+
+  // 카드 길게 누르기 핸들러
+  const handleCardLongPress = useCallback((gifticonId: number) => {
+    if (!isSelectionMode) {
+      setIsSelectionMode(true);
+    }
+    setSelectedCouponIds(prev => {
+      const newSet = new Set(prev);
+      if (newSet.has(gifticonId)) {
+        newSet.delete(gifticonId);
+      } else {
+        newSet.add(gifticonId);
+      }
+      return newSet;
+    });
+  }, [isSelectionMode]);
+
+  // 카드 클릭 핸들러 (선택 모드일 때는 선택 토글)
+  const handleCardPress = useCallback((gifticonId: number) => {
+    if (isSelectionMode) {
+      setSelectedCouponIds(prev => {
+        const newSet = new Set(prev);
+        if (newSet.has(gifticonId)) {
+          newSet.delete(gifticonId);
+        } else {
+          newSet.add(gifticonId);
+        }
+        return newSet;
+      });
+    }
+  }, [isSelectionMode]);
+
+  // 선택 취소
+  const handleCancelSelection = useCallback(() => {
+    setIsSelectionMode(false);
+    setSelectedCouponIds(new Set());
+  }, []);
+
+  // 다중 삭제
+  const handleDeleteSelected = useCallback(async () => {
+    if (selectedCouponIds.size === 0) {
+      Alert.alert('알림', '삭제할 쿠폰을 선택해주세요.');
+      return;
+    }
+
+    Alert.alert(
+      '쿠폰 삭제',
+      `선택한 ${selectedCouponIds.size}개의 쿠폰을 삭제하시겠습니까?`,
+      [
+        { text: '취소', style: 'cancel' },
+        {
+          text: '삭제',
+          style: 'destructive',
+          onPress: async () => {
+            try {
+              const idsArray = Array.from(selectedCouponIds);
+              const deletePromises = idsArray.map(id => deleteGifticon(id));
+              await Promise.all(deletePromises);
+              
+              Alert.alert('알림', `${idsArray.length}개의 쿠폰이 삭제되었습니다.`);
+              setIsSelectionMode(false);
+              setSelectedCouponIds(new Set());
+              fetchCoupons();
+            } catch (error: any) {
+              console.error('[CouponList] 다중 삭제 실패:', error);
+              Alert.alert('오류', '쿠폰 삭제 중 오류가 발생했습니다.');
+            }
+          },
+        },
+      ]
+    );
+  }, [selectedCouponIds, fetchCoupons]);
+
+  // 다중 판매
+  const handleSellSelected = useCallback(async () => {
+    if (selectedCouponIds.size === 0) {
+      Alert.alert('알림', '판매할 쿠폰을 선택해주세요.');
+      return;
+    }
+
+    const selectedCoupons = coupons.filter(c => selectedCouponIds.has(c.gifticonId));
+    
+    // 판매 가능한 쿠폰만 필터링 (사용 완료, 만료된 쿠폰 제외)
+    const sellableCoupons = selectedCoupons.filter(c => {
+      const isUsed = c.status === 'USED';
+      const expiryDate = c.expiryDate && typeof c.expiryDate === 'string' ? c.expiryDate.trim() : '';
+      if (!expiryDate) return false;
+      
+      const today = new Date();
+      today.setHours(0, 0, 0, 0);
+      const expiry = new Date(expiryDate);
+      expiry.setHours(0, 0, 0, 0);
+      const isExpired = expiry < today;
+      
+      return !isUsed && !isExpired;
+    });
+
+    if (sellableCoupons.length === 0) {
+      Alert.alert('알림', '판매 가능한 쿠폰이 없습니다.');
+      return;
+    }
+
+    if (sellableCoupons.length < selectedCouponIds.size) {
+      Alert.alert(
+        '알림',
+        `선택한 쿠폰 중 ${sellableCoupons.length}개만 판매 가능합니다. 판매하시겠습니까?`,
+        [
+          { text: '취소', style: 'cancel' },
+          {
+            text: '판매하기',
+            onPress: async () => {
+              try {
+                const salePromises = sellableCoupons.map(async (coupon) => {
+                  const originalPrice = coupon.originalPrice || 0;
+                  const salePrice = Math.floor(originalPrice * 0.8); // 20% 할인
+                  
+                  return createSale({
+                    gifticonId: coupon.gifticonId,
+                    originalPrice: originalPrice,
+                    salePrice: salePrice,
+                  });
+                });
+                
+                await Promise.all(salePromises);
+                
+                Alert.alert('알림', `${sellableCoupons.length}개의 쿠폰이 판매 등록되었습니다.`);
+                setIsSelectionMode(false);
+                setSelectedCouponIds(new Set());
+                fetchCoupons();
+              } catch (error: any) {
+                console.error('[CouponList] 다중 판매 실패:', error);
+                Alert.alert('오류', '쿠폰 판매 등록 중 오류가 발생했습니다.');
+              }
+            },
+          },
+        ]
+      );
+      return;
+    }
+
+    Alert.alert(
+      '쿠폰 판매',
+      `선택한 ${sellableCoupons.length}개의 쿠폰을 판매하시겠습니까?`,
+      [
+        { text: '취소', style: 'cancel' },
+        {
+          text: '판매하기',
+          onPress: async () => {
+            try {
+              const salePromises = sellableCoupons.map(async (coupon) => {
+                const originalPrice = coupon.originalPrice || 0;
+                const salePrice = Math.floor(originalPrice * 0.8); // 20% 할인
+                
+                return createSale({
+                  gifticonId: coupon.gifticonId,
+                  originalPrice: originalPrice,
+                  salePrice: salePrice,
+                });
+              });
+              
+              await Promise.all(salePromises);
+              
+              Alert.alert('알림', `${sellableCoupons.length}개의 쿠폰이 판매 등록되었습니다.`);
+              setIsSelectionMode(false);
+              setSelectedCouponIds(new Set());
+              fetchCoupons();
+            } catch (error: any) {
+              console.error('[CouponList] 다중 판매 실패:', error);
+              Alert.alert('오류', '쿠폰 판매 등록 중 오류가 발생했습니다.');
+            }
+          },
+        },
+      ]
+    );
+  }, [selectedCouponIds, coupons, fetchCoupons]);
+
   return (
-    <ContentLayout headerTitle="내 쿠폰함">
-      <StyledScrollView>
-        <ContentContainer>
-          <StickyHeader>
-            <FolderList
-              folders={folders}
-              onFolderClick={handleFolderClick}
-              onFolderLongPress={handleFolderLongPress}
-              onRoomCreated={fetchRooms}
-            />
-          </StickyHeader>
-          {selectedRoomId !== null && (
-            <SharedCouponContainer>
-              <ShareCoupon
-                invitationCode={rooms.find(r => r.roomId === selectedRoomId)?.roomCode}
-                invitedCount={rooms.find(r => r.roomId === selectedRoomId)?.memberCount || 0}
-                onShareClick={() => {
-                  if (selectedRoomId) {
-                    const room = rooms.find(r => r.roomId === selectedRoomId);
-                    if (room) {
-                      setSelectedRoomForDetail(room.roomId);
-                      setRoomDetailModalVisible(true);
-                    }
-                  }
-                }}
-                onEditClick={() => {
-                  if (selectedRoomId) {
-                    const room = rooms.find(r => r.roomId === selectedRoomId);
-                    if (room) {
-                      setSelectedRoomForDetail(room.roomId);
-                      setRoomDetailModalVisible(true);
-                    }
-                  }
-                }}
-                onCopyClick={() => {
-                  // 복사 완료 알림은 ShareCoupon 내부에서 처리
-                }}
+    <>
+      <ContentLayout headerTitle="내 쿠폰함">
+        <StyledScrollView>
+          <ContentContainer>
+            <StickyHeader>
+              <FolderList
+                folders={folders}
+                onFolderClick={handleFolderClick}
+                onFolderLongPress={handleFolderLongPress}
+                onRoomCreated={fetchRooms}
               />
-            </SharedCouponContainer>
-          )}
-          <Filter
-            key={`filter-${selectedSort}`}
-            selectedSort={selectedSort}
-            onSortChange={setSelectedSort}
-            onSearch={(query) => setSearchKeyword(query)}
-          />
-          <AvailableFilter
-            selectedType={selectedType}
-            onTypeChange={setSelectedType}
-          />
-          <CouponsContainer>
-            {coupons.length > 0 ? (
-              coupons.map((coupon) => (
-                <HorizontalGiftCard
-                  key={coupon.gifticonId}
-                  coupon={coupon}
-                  filter={routeFilter}
+            </StickyHeader>
+            {selectedRoomId !== null && (
+              <SharedCouponContainer>
+                <ShareCoupon
+                  invitationCode={rooms.find(r => r.roomId === selectedRoomId)?.roomCode}
+                  invitedCount={rooms.find(r => r.roomId === selectedRoomId)?.memberCount || 0}
+                  onShareClick={() => {
+                    if (selectedRoomId) {
+                      const room = rooms.find(r => r.roomId === selectedRoomId);
+                      if (room) {
+                        setSelectedRoomForDetail(room.roomId);
+                        setRoomDetailModalVisible(true);
+                      }
+                    }
+                  }}
+                  onEditClick={() => {
+                    if (selectedRoomId) {
+                      const room = rooms.find(r => r.roomId === selectedRoomId);
+                      if (room) {
+                        setSelectedRoomForDetail(room.roomId);
+                        setRoomDetailModalVisible(true);
+                      }
+                    }
+                  }}
+                  onCopyClick={() => {
+                    // 복사 완료 알림은 ShareCoupon 내부에서 처리
+                  }}
                 />
-              ))
-            ) : (
-              <StyledText fontSize={14} fontWeight={400} color={COLORS.text.secondary}>
-                {selectedRoomId
-                  ? `이 폴더에 쿠폰이 없습니다`
-                  : `쿠폰이 없습니다`}
-              </StyledText>
+              </SharedCouponContainer>
             )}
-          </CouponsContainer>
-        </ContentContainer>
-      </StyledScrollView>
-      <RoomDetailModal
-        visible={roomDetailModalVisible}
-        roomId={selectedRoomForDetail}
-        onClose={() => {
-          setRoomDetailModalVisible(false);
-          setSelectedRoomForDetail(null);
-        }}
-      />
-    </ContentLayout>
+            <Filter
+              key={`filter-${selectedSort}`}
+              selectedSort={selectedSort}
+              onSortChange={setSelectedSort}
+              onSearch={(query) => setSearchKeyword(query)}
+            />
+            <AvailableFilter
+              selectedType={selectedType}
+              onTypeChange={setSelectedType}
+            />
+            <CouponsContainer>
+              {coupons.length > 0 ? (
+                coupons.map((coupon) => (
+                  <HorizontalGiftCard
+                    key={coupon.gifticonId}
+                    coupon={coupon}
+                    filter={routeFilter}
+                    isSelectionMode={isSelectionMode}
+                    isSelected={selectedCouponIds.has(coupon.gifticonId)}
+                    onLongPress={() => handleCardLongPress(coupon.gifticonId)}
+                    onPress={() => handleCardPress(coupon.gifticonId)}
+                  />
+                ))
+              ) : (
+                <StyledText fontSize={14} fontWeight={400} color={COLORS.text.secondary}>
+                  {selectedRoomId
+                    ? `이 폴더에 쿠폰이 없습니다`
+                    : `쿠폰이 없습니다`}
+                </StyledText>
+              )}
+            </CouponsContainer>
+          </ContentContainer>
+        </StyledScrollView>
+        <RoomDetailModal
+          visible={roomDetailModalVisible}
+          roomId={selectedRoomForDetail}
+          onClose={() => {
+            setRoomDetailModalVisible(false);
+            setSelectedRoomForDetail(null);
+          }}
+        />
+      </ContentLayout>
+      {isSelectionMode && (
+        <SelectionBar>
+          <SelectionInfo>
+            <StyledText fontSize={16} fontWeight={600} color={COLORS.text.primary}>
+              {selectedCouponIds.size}개 선택됨
+            </StyledText>
+            <TouchableOpacity onPress={handleCancelSelection}>
+              <StyledText fontSize={14} fontWeight={400} color={COLORS.text.secondary}>
+                취소
+              </StyledText>
+            </TouchableOpacity>
+          </SelectionInfo>
+          <ActionButtons>
+            <TouchableOpacity
+              onPress={handleDeleteSelected}
+              style={{
+                paddingHorizontal: 16,
+                paddingVertical: 8,
+                backgroundColor: COLORS.error,
+                borderRadius: 8,
+              }}
+            >
+              <StyledText fontSize={14} fontWeight={600} color={COLORS.white}>
+                삭제
+              </StyledText>
+            </TouchableOpacity>
+            <TouchableOpacity
+              onPress={handleSellSelected}
+              style={{
+                paddingHorizontal: 16,
+                paddingVertical: 8,
+                backgroundColor: COLORS.primary,
+                borderRadius: 8,
+              }}
+            >
+              <StyledText fontSize={14} fontWeight={600} color={COLORS.white}>
+                판매
+              </StyledText>
+            </TouchableOpacity>
+          </ActionButtons>
+        </SelectionBar>
+      )}
+    </>
   );
 };
 
