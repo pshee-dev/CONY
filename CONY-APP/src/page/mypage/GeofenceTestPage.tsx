@@ -9,7 +9,7 @@ import notifee, { AndroidImportance } from '@notifee/react-native';
 import { Platform } from 'react-native';
 import Geolocation from '@react-native-community/geolocation';
 import MainLayout from '@/components/layout/MainLayout';
-import { triggerExpiryNotifications } from '@/api/notification/notificationApi';
+import { triggerExpiryNotifications, triggerAutoSaleScheduler } from '@/api/notification/notificationApi';
 
 const GeofenceTestPage = () => {
   const navigation = useNavigation();
@@ -26,6 +26,7 @@ const GeofenceTestPage = () => {
   const [testLocation, setTestLocation] = useState<{ lat: number; lon: number } | null>(null);
   const [testingLocation, setTestingLocation] = useState(false);
   const [triggeringExpiry, setTriggeringExpiry] = useState(false);
+  const [triggeringAutoSale, setTriggeringAutoSale] = useState(false);
 
   // 테스트용 알림 전송 (실제 위치 없이)
   const sendTestNotification = async () => {
@@ -273,6 +274,22 @@ const GeofenceTestPage = () => {
     }
   };
 
+  // 자동 판매 스케줄러 트리거
+  const handleTriggerAutoSale = async () => {
+    if (triggeringAutoSale) return;
+    
+    setTriggeringAutoSale(true);
+    try {
+      const message = await triggerAutoSaleScheduler();
+      Alert.alert('성공', message || '자동 판매 스케줄러가 실행되었습니다.');
+    } catch (err: any) {
+      console.error('[GeofenceTestPage] 자동 판매 스케줄러 트리거 실패:', err);
+      Alert.alert('오류', err.message || '자동 판매 스케줄러 실행에 실패했습니다.');
+    } finally {
+      setTriggeringAutoSale(false);
+    }
+  };
+
   const handleBack = () => {
     (navigation as any).goBack();
   };
@@ -391,6 +408,16 @@ const GeofenceTestPage = () => {
                 {triggeringExpiry ? '유효기간 알림 전송 중...' : '유효기간 임박 알림 전송'}
               </StyledText>
             </TouchableOpacity>
+
+            <TouchableOpacity
+              style={[styles.button, styles.testButton, triggeringAutoSale && styles.disabledButton]}
+              onPress={handleTriggerAutoSale}
+              disabled={triggeringAutoSale || loading}
+            >
+              <StyledText fontSize={14} fontWeight={600} color={COLORS.primary}>
+                {triggeringAutoSale ? '자동 판매 실행 중...' : '자동 판매 스케줄러 실행'}
+              </StyledText>
+            </TouchableOpacity>
           </View>
 
           <View style={styles.infoContainer}>
@@ -408,6 +435,9 @@ const GeofenceTestPage = () => {
             </StyledText>
             <StyledText fontSize={12} fontWeight={400} color={COLORS.text.secondary} style={styles.infoText}>
               • 유효기간 임박 알림: 유효기간이 7일 또는 30일 남은 기프티콘에 대해 알림을 전송합니다.
+            </StyledText>
+            <StyledText fontSize={12} fontWeight={400} color={COLORS.text.secondary} style={styles.infoText}>
+              • 자동 판매 스케줄러: 자동 판매 설정된 기프티콘을 판매 등록하고, 예약 판매를 시작합니다.
             </StyledText>
           </View>
         </View>

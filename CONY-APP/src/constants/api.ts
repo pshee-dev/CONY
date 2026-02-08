@@ -101,4 +101,6 @@ export const API_ENDPOINTS = {
   NOTIFICATION_READ: (id: number) => `/v1/notifications/${id}/read`,
   NOTIFICATIONS_READ_ALL: '/v1/notifications/read-all',
   NOTIFICATION_EXPIRY_TRIGGER: '/v1/notifications/expiry/trigger',
+  // Test (Payment 서버)
+  TEST_AUTO_SALE_TRIGGER: '/v1/test/scheduler/auto-sale',
 } as const;
