@@ -1,4 +1,9 @@
-export type SaleCategory = 'ALL' | 'CAFE' | 'ICE_CREAM' | 'CHICKEN' | 'CONVENIENCE';
+export type SaleCategory =
+  | 'ALL'
+  | 'CAFE'
+  | 'ICE_CREAM'
+  | 'CHICKEN'
+  | 'CONVENIENCE';
 export type SaleSort = 'LATEST' | 'EXPIRY';
 export type SaleStatus = 'PENDING' | 'ON_SALE' | 'SOLD_OUT' | 'CANCELLED';
 
@@ -69,7 +74,7 @@ export interface RecommendGifticonSummaryDto {
   gifticonId: number;
   brandName: string;
   productName: string;
-  dDay: number;
+  dDay: number | null; // null일 수 있음
   originalPrice: number;
   discountRate?: number; // market만
   salePrice?: number; // market만

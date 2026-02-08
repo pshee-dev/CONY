@@ -64,6 +64,8 @@ const PriceBanner = styled.View`
   align-items: center;
   justify-content: space-between;
   width: 60%;
+  min-width: 200px;
+  max-width: 90%;
   background-color: #f5f5f5;
   border-radius: 12px;
   padding: 18px 18px;
@@ -73,9 +75,10 @@ const PriceBanner = styled.View`
 const PriceLeftSection = styled.View`
   flex-direction: row;
   align-items: flex-end;
-  
+  flex-wrap: wrap;
   gap: 12px;
   flex: 1;
+  min-width: 0; /* flex 아이템이 축소될 수 있도록 */
 `;
 
 const DiscountBadge = styled.View`
@@ -114,12 +117,15 @@ const DetailInfoCard = ({
   // salePrice가 있으면 할인된 가격, 없으면 coupon.originalPrice 사용
   const displaySalePrice = salePrice || coupon.originalPrice;
   const formattedPrice = displaySalePrice.toLocaleString('ko-KR');
-  const formattedOriginalPrice = originalPrice ? originalPrice.toLocaleString('ko-KR') : '';
+  const formattedOriginalPrice = originalPrice
+    ? originalPrice.toLocaleString('ko-KR')
+    : '';
   const displayDiscountRate = discountRate || 0;
 
   // 썸네일이 있으면 썸네일을, 없으면 원본 이미지를 표시
   const thumbnailUri = coupon.thumbnailUrl ? coupon.thumbnailUrl.trim() : null;
-  const displayImageUri = thumbnailUri || (coupon.imageUrl ? coupon.imageUrl.trim() : null);
+  const displayImageUri =
+    thumbnailUri || (coupon.imageUrl ? coupon.imageUrl.trim() : null);
   // 모달에는 항상 원본 이미지를 표시
   const originalImageUri = coupon.imageUrl ? coupon.imageUrl.trim() : null;
 
@@ -137,12 +143,16 @@ const DetailInfoCard = ({
           <DdayView type="gift" dday={daysUntilExpiration} size="Medium" />
         </DdayWrapper>
         {displayImageUri ? (
-          <ProductImage 
-            source={{ uri: displayImageUri }} 
-            resizeMode="cover" 
-          />
+          <ProductImage source={{ uri: displayImageUri }} resizeMode="cover" />
         ) : (
-          <View style={{ width: '100%', height: '100%', backgroundColor: COLORS.background.lightGray, borderRadius: 16 }} />
+          <View
+            style={{
+              width: '100%',
+              height: '100%',
+              backgroundColor: COLORS.background.lightGray,
+              borderRadius: 16,
+            }}
+          />
         )}
       </ImageContainer>
       <ImageFullscreenModal
@@ -153,27 +163,48 @@ const DetailInfoCard = ({
 
       <InfoContainer>
         <InfoTextContainer>
-          <StyledText fontSize={15} fontWeight={400} color={COLORS.text.secondary}>
+          <StyledText
+            fontSize={15}
+            fontWeight={400}
+            color={COLORS.text.secondary}
+          >
             {coupon.brandName}
           </StyledText>
-          <StyledText fontSize={20} fontWeight={900} color={COLORS.text.primary}>
+          <StyledText
+            fontSize={20}
+            fontWeight={900}
+            color={COLORS.text.primary}
+          >
             {coupon.productName}
           </StyledText>
-          <StyledText fontSize={13} fontWeight={400} color={COLORS.text.primary}>
+          <StyledText
+            fontSize={13}
+            fontWeight={400}
+            color={COLORS.text.primary}
+          >
             {formattedExpiration}
           </StyledText>
         </InfoTextContainer>
         <PriceBanner>
           <PriceLeftSection>
-            <StyledText fontSize={18} fontWeight={700} color={COLORS.text.primary}>
+            <StyledText
+              fontSize={18}
+              fontWeight={700}
+              color={COLORS.text.primary}
+              numberOfLines={1}
+              ellipsizeMode="tail"
+              style={{ flexShrink: 1 }}
+            >
               {formattedPrice}원
             </StyledText>
             {formattedOriginalPrice && (
-              <StyledText 
-                fontSize={12} 
-                fontWeight={400} 
+              <StyledText
+                fontSize={12}
+                fontWeight={400}
                 color={COLORS.text.secondary}
-                style={{ textDecorationLine: 'line-through' }}
+                style={{ textDecorationLine: 'line-through', flexShrink: 1 }}
+                numberOfLines={1}
+                ellipsizeMode="tail"
               >
                 {formattedOriginalPrice}원
               </StyledText>

@@ -1,5 +1,12 @@
 import React, { useEffect, useState, useCallback, useRef } from 'react';
-import { ScrollView, View, TouchableOpacity, Alert, StyleSheet, Modal } from 'react-native';
+import {
+  ScrollView,
+  View,
+  TouchableOpacity,
+  Alert,
+  StyleSheet,
+  Modal,
+} from 'react-native';
 import styled from 'styled-components/native';
 import { useRoute, useFocusEffect } from '@react-navigation/native';
 import Geolocation from '@react-native-community/geolocation';
@@ -8,12 +15,26 @@ import FolderList from '@/components/couponBox/FolderList';
 import { FolderData } from '@/types/coupon/coupon';
 import ShareCoupon from '@/components/couponBox/ShareCoupon';
 import Filter, { SortType } from '@/components/couponBox/filter/Filter';
-import AvailableFilter, { AvailableType } from '@/components/couponBox/filter/AvailableFilter';
+import AvailableFilter, {
+  AvailableType,
+} from '@/components/couponBox/filter/AvailableFilter';
 import HorizontalGiftCard from '@/components/common/card/atomic/HorizontalGiftCard';
-import { getMyGifticons, deleteGifticon, getGifticonDetail, updateGifticonInfo } from '@/api/gifticon/gifticonApi';
-import { getMyRooms, getRoomDetail, getGifticonsInRoom } from '@/api/room/roomApi';
+import {
+  getMyGifticons,
+  deleteGifticon,
+  getGifticonDetail,
+  updateGifticonInfo,
+} from '@/api/gifticon/gifticonApi';
+import {
+  getMyRooms,
+  getRoomDetail,
+  getGifticonsInRoom,
+} from '@/api/room/roomApi';
 import { createSale } from '@/api/sale/saleApi';
-import { GifticonListResponseDto, GifticonSearchCondition } from '@/types/gifticon/gifticon';
+import {
+  GifticonListResponseDto,
+  GifticonSearchCondition,
+} from '@/types/gifticon/gifticon';
 import { RoomResponseDto } from '@/types/room/room';
 import RoomDetailModal from '@/components/couponBox/RoomDetailModal';
 import { StyledText } from '@/utils/StyledText';
@@ -112,10 +133,11 @@ const FolderListContainer = styled.ScrollView`
 const FolderItem = styled.TouchableOpacity<{ isSelected: boolean }>`
   padding: 16px;
   border-radius: 12px;
-  background-color: ${props => props.isSelected ? COLORS.primary + '20' : COLORS.background.lightGray};
+  background-color: ${props =>
+    props.isSelected ? COLORS.primary + '20' : COLORS.background.lightGray};
   margin-bottom: 8px;
-  border-width: ${props => props.isSelected ? '2px' : '0px'};
-  border-color: ${props => props.isSelected ? COLORS.primary : 'transparent'};
+  border-width: ${props => (props.isSelected ? '2px' : '0px')};
+  border-color: ${props => (props.isSelected ? COLORS.primary : 'transparent')};
 `;
 
 const FolderItemText = styled.Text`
@@ -126,25 +148,38 @@ const FolderItemText = styled.Text`
 
 const CouponList = () => {
   const route = useRoute();
-  const routeParams = route.params as { initialSort?: SortType; initialExpiringSoon?: boolean } | undefined;
+  const routeParams = route.params as
+    | { initialSort?: SortType; initialExpiringSoon?: boolean }
+    | undefined;
 
   // MainPage에서 받은 filter 정보를 그대로 저장 (CouponDetail로 전달하기 위해)
-  const [routeFilter, setRouteFilter] = useState<{ initialSort?: SortType; initialExpiringSoon?: boolean } | undefined>(routeParams);
+  const [routeFilter, setRouteFilter] = useState<
+    { initialSort?: SortType; initialExpiringSoon?: boolean } | undefined
+  >(routeParams);
   console.log('[CouponList] routeFilter:', routeFilter);
 
   const [coupons, setCoupons] = useState<GifticonListResponseDto[]>([]);
-  const [selectedSort, setSelectedSort] = useState<SortType>(routeParams?.initialSort || 'period');
+  const [selectedSort, setSelectedSort] = useState<SortType>(
+    routeParams?.initialSort || 'period',
+  );
   const [selectedType, setSelectedType] = useState<AvailableType>('available');
-  const [expiringSoon, setExpiringSoon] = useState<boolean>(routeParams?.initialExpiringSoon || false);
+  const [expiringSoon, setExpiringSoon] = useState<boolean>(
+    routeParams?.initialExpiringSoon || false,
+  );
   const [searchKeyword, setSearchKeyword] = useState<string>('');
   const [rooms, setRooms] = useState<RoomResponseDto[]>([]);
   const [selectedRoomId, setSelectedRoomId] = useState<number | null>(null);
   const [loadingRooms, setLoadingRooms] = useState(true);
   const [roomDetailModalVisible, setRoomDetailModalVisible] = useState(false);
-  const [selectedRoomForDetail, setSelectedRoomForDetail] = useState<number | null>(null);
+  const [selectedRoomForDetail, setSelectedRoomForDetail] = useState<
+    number | null
+  >(null);
   const [isSelectionMode, setIsSelectionMode] = useState(false);
-  const [selectedCouponIds, setSelectedCouponIds] = useState<Set<number>>(new Set());
-  const [folderChangeModalVisible, setFolderChangeModalVisible] = useState(false);
+  const [selectedCouponIds, setSelectedCouponIds] = useState<Set<number>>(
+    new Set(),
+  );
+  const [folderChangeModalVisible, setFolderChangeModalVisible] =
+    useState(false);
 
   const fetchCoupons = useCallback(async () => {
     try {
@@ -172,7 +207,7 @@ const CouponList = () => {
           selectedRoomId,
           status,
           searchKeyword.trim() || undefined, // keyword
-          { page: 0, size: 50, sort }
+          { page: 0, size: 50, sort },
         );
 
         let filteredCoupons: GifticonListResponseDto[] = [];
@@ -190,17 +225,35 @@ const CouponList = () => {
                   dDayValue = `D-${item.dDay}`;
                 }
               }
-              
+
               return {
                 gifticonId: item.gifticonId,
-                brandName: (item.brandName && typeof item.brandName === 'string') ? item.brandName.trim() : '', // null/undefined 방지 및 trim
-                productName: (item.productName && typeof item.productName === 'string') ? item.productName.trim() : '', // null/undefined 방지 및 trim
-                barcodeNumber: (item.barcodeNumber && typeof item.barcodeNumber === 'string') ? item.barcodeNumber.trim() : '', // Room API에서 바코드 정보 제공
-                imageUrl: (item.imageUrl && typeof item.imageUrl === 'string') ? item.imageUrl.trim() : '', // null/undefined 방지 및 trim
-                expiryDate: (item.expiryDate && typeof item.expiryDate === 'string') ? item.expiryDate.trim() : '', // null/undefined 방지
+                brandName:
+                  item.brandName && typeof item.brandName === 'string'
+                    ? item.brandName.trim()
+                    : '', // null/undefined 방지 및 trim
+                productName:
+                  item.productName && typeof item.productName === 'string'
+                    ? item.productName.trim()
+                    : '', // null/undefined 방지 및 trim
+                barcodeNumber:
+                  item.barcodeNumber && typeof item.barcodeNumber === 'string'
+                    ? item.barcodeNumber.trim()
+                    : '', // Room API에서 바코드 정보 제공
+                imageUrl:
+                  item.imageUrl && typeof item.imageUrl === 'string'
+                    ? item.imageUrl.trim()
+                    : '', // null/undefined 방지 및 trim
+                expiryDate:
+                  item.expiryDate && typeof item.expiryDate === 'string'
+                    ? item.expiryDate.trim()
+                    : '', // null/undefined 방지
                 dDay: dDayValue,
                 status: item.status,
-                originalPrice: (item.originalPrice && typeof item.originalPrice === 'number') ? item.originalPrice : undefined, // Room API에서 가격 정보 포함 (optional)
+                originalPrice:
+                  item.originalPrice && typeof item.originalPrice === 'number'
+                    ? item.originalPrice
+                    : undefined, // Room API에서 가격 정보 포함 (optional)
                 currentBalance: 0,
                 type: 'PRODUCT' as const, // 기본값
               };
@@ -214,13 +267,19 @@ const CouponList = () => {
           filteredCoupons = filteredCoupons.filter(coupon => {
             const expiryDate = new Date(coupon.expiryDate);
             expiryDate.setHours(0, 0, 0, 0);
-            const daysDiff = Math.ceil((expiryDate.getTime() - today.getTime()) / (1000 * 60 * 60 * 24));
+            const daysDiff = Math.ceil(
+              (expiryDate.getTime() - today.getTime()) / (1000 * 60 * 60 * 24),
+            );
             return daysDiff >= 0 && daysDiff <= 7;
           });
         }
 
         setCoupons(filteredCoupons);
-        console.log('[CouponList] Room 쿠폰 목록 설정 완료:', filteredCoupons.length, '개');
+        console.log(
+          '[CouponList] Room 쿠폰 목록 설정 완료:',
+          filteredCoupons.length,
+          '개',
+        );
         return;
       }
 
@@ -240,25 +299,27 @@ const CouponList = () => {
       let position: { lat: number; lon: number } | null = null;
       if (selectedSort === 'distance') {
         try {
-          position = await new Promise<{ lat: number; lon: number }>((resolve) => {
-            Geolocation.getCurrentPosition(
-              (pos) => {
-                resolve({
-                  lat: pos.coords.latitude,
-                  lon: pos.coords.longitude,
-                });
-              },
-              (error) => {
-                console.warn('[CouponList] 위치 정보 가져오기 실패:', error);
-                resolve({ lat: 0, lon: 0 });
-              },
-              {
-                enableHighAccuracy: false,
-                timeout: 10000,
-                maximumAge: 300000, // 5분 캐시 허용
-              }
-            );
-          });
+          position = await new Promise<{ lat: number; lon: number }>(
+            resolve => {
+              Geolocation.getCurrentPosition(
+                pos => {
+                  resolve({
+                    lat: pos.coords.latitude,
+                    lon: pos.coords.longitude,
+                  });
+                },
+                error => {
+                  console.warn('[CouponList] 위치 정보 가져오기 실패:', error);
+                  resolve({ lat: 0, lon: 0 });
+                },
+                {
+                  enableHighAccuracy: false,
+                  timeout: 10000,
+                  maximumAge: 300000, // 5분 캐시 허용
+                },
+              );
+            },
+          );
         } catch (err) {
           console.error('[CouponList] 위치 정보 가져오기 중 오류:', err);
           position = { lat: 0, lon: 0 };
@@ -287,7 +348,12 @@ const CouponList = () => {
       }
 
       // 거리순 정렬일 때 위치 정보 추가
-      if (selectedSort === 'distance' && position && position.lat !== 0 && position.lon !== 0) {
+      if (
+        selectedSort === 'distance' &&
+        position &&
+        position.lat !== 0 &&
+        position.lon !== 0
+      ) {
         condition.latitude = position.lat;
         condition.longitude = position.lon;
         condition.radius = 10000; // 10km 반경 (백엔드에서 근처 브랜드 필터링)
@@ -297,17 +363,22 @@ const CouponList = () => {
           radius: condition.radius,
         });
       } else if (selectedSort === 'distance') {
-        console.warn('[CouponList] 거리순 정렬을 위해 위치 정보가 필요하지만 위치 정보를 가져올 수 없습니다.');
+        console.warn(
+          '[CouponList] 거리순 정렬을 위해 위치 정보가 필요하지만 위치 정보를 가져올 수 없습니다.',
+        );
       }
 
       const response = await getMyGifticons(
         { page: 0, size: 50, sort },
-        condition
+        condition,
       );
 
       console.log('[CouponList] API 응답:', JSON.stringify(response, null, 2));
       console.log('[CouponList] response.content:', response.content);
-      console.log('[CouponList] response.content 타입:', typeof response.content);
+      console.log(
+        '[CouponList] response.content 타입:',
+        typeof response.content,
+      );
 
       // 응답 구조 확인 및 안전 처리
       let filteredCoupons: GifticonListResponseDto[] = [];
@@ -321,14 +392,29 @@ const CouponList = () => {
       }
 
       // 사용완료만 보기 필터 (백엔드에 status 필터가 없어서 클라이언트에서 필터링)
+      // 사용 완료된 기프티콘 또는 기간 만료된 기프티콘 포함
       if (selectedType === 'used') {
-        filteredCoupons = filteredCoupons.filter(
-          coupon => coupon.status === 'USED'
-        );
+        filteredCoupons = filteredCoupons.filter(coupon => {
+          const isUsed = coupon.status === 'USED';
+          // 만료 여부 확인 (expiryDate가 오늘보다 이전이면 만료)
+          const isExpired = (() => {
+            if (!coupon.expiryDate) return false;
+            const today = new Date();
+            today.setHours(0, 0, 0, 0);
+            const expiryDate = new Date(coupon.expiryDate);
+            expiryDate.setHours(0, 0, 0, 0);
+            return expiryDate < today;
+          })();
+          return isUsed || isExpired;
+        });
       }
 
       setCoupons(filteredCoupons);
-      console.log('[CouponList] 쿠폰 목록 설정 완료:', filteredCoupons.length, '개');
+      console.log(
+        '[CouponList] 쿠폰 목록 설정 완료:',
+        filteredCoupons.length,
+        '개',
+      );
     } catch (err) {
       console.error('[CouponList] 기프티콘 목록 조회 실패:', err);
       if (err instanceof Error) {
@@ -342,14 +428,18 @@ const CouponList = () => {
 
   // route params 변경 감지 및 상태 업데이트
   // route.params를 JSON.stringify로 비교하여 변경 감지
-  const routeParamsString = route.params ? JSON.stringify(route.params) : 'null';
+  const routeParamsString = route.params
+    ? JSON.stringify(route.params)
+    : 'null';
   const prevRouteParamsString = useRef<string>(routeParamsString);
   const prevSelectedSort = useRef<SortType>(selectedSort);
   const prevExpiringSoon = useRef<boolean>(expiringSoon);
 
   // route params가 변경될 때만 상태 업데이트 (MainPage에서 navigate할 때)
   useEffect(() => {
-    const params = route.params as { initialSort?: SortType; initialExpiringSoon?: boolean } | undefined;
+    const params = route.params as
+      | { initialSort?: SortType; initialExpiringSoon?: boolean }
+      | undefined;
 
     // route params가 실제로 변경되었는지 확인
     if (prevRouteParamsString.current !== routeParamsString) {
@@ -379,10 +469,17 @@ const CouponList = () => {
   // 사용자가 필터를 변경하면 routeFilter도 업데이트 (CouponDetail로 전달하기 위해)
   useEffect(() => {
     // 이전 값과 비교하여 실제로 사용자가 변경한 경우만 업데이트
-    const isUserChange = prevSelectedSort.current !== selectedSort || prevExpiringSoon.current !== expiringSoon;
+    const isUserChange =
+      prevSelectedSort.current !== selectedSort ||
+      prevExpiringSoon.current !== expiringSoon;
 
     if (isUserChange) {
-      console.log('[CouponList] 사용자 필터 변경 감지 - selectedSort:', selectedSort, 'expiringSoon:', expiringSoon);
+      console.log(
+        '[CouponList] 사용자 필터 변경 감지 - selectedSort:',
+        selectedSort,
+        'expiringSoon:',
+        expiringSoon,
+      );
       prevSelectedSort.current = selectedSort;
       prevExpiringSoon.current = expiringSoon;
       setRouteFilter({
@@ -395,25 +492,33 @@ const CouponList = () => {
   // 화면이 포커스될 때마다 route params 확인하여 필터 상태 업데이트 및 데이터 리로드
   useFocusEffect(
     useCallback(() => {
-      const params = route.params as { initialSort?: SortType; initialExpiringSoon?: boolean } | undefined;
+      const params = route.params as
+        | { initialSort?: SortType; initialExpiringSoon?: boolean }
+        | undefined;
       console.log('[CouponList] useFocusEffect - route params:', params);
 
       // initialSort가 있으면 무조건 업데이트 (undefined가 아닌 경우만)
       if (params?.initialSort !== undefined) {
-        console.log('[CouponList] useFocusEffect에서 initialSort 설정:', params.initialSort);
+        console.log(
+          '[CouponList] useFocusEffect에서 initialSort 설정:',
+          params.initialSort,
+        );
         setSelectedSort(params.initialSort);
       }
 
       // initialExpiringSoon이 있으면 무조건 업데이트
       if (params?.initialExpiringSoon !== undefined) {
-        console.log('[CouponList] useFocusEffect에서 initialExpiringSoon 설정:', params.initialExpiringSoon);
+        console.log(
+          '[CouponList] useFocusEffect에서 initialExpiringSoon 설정:',
+          params.initialExpiringSoon,
+        );
         setExpiringSoon(params.initialExpiringSoon);
       }
 
       // 화면 포커스 시 데이터 다시 불러오기 (쿠폰 수정 후 돌아올 때 갱신)
       console.log('[CouponList] 화면 포커스됨, 데이터 다시 불러오기...');
       fetchCoupons();
-    }, [fetchCoupons])
+    }, [fetchCoupons]),
   );
 
   // Room 목록 가져오기
@@ -460,12 +565,16 @@ const CouponList = () => {
     {
       id: 'ALL',
       title: '전체',
-      type: (selectedRoomId === null ? 'selected' : 'unselected') as 'selected' | 'unselected',
+      type: (selectedRoomId === null ? 'selected' : 'unselected') as
+        | 'selected'
+        | 'unselected',
     },
     ...rooms.map(room => ({
       id: room.roomId.toString(),
       title: room.name,
-      type: (selectedRoomId === room.roomId ? 'selected' : 'unselected') as 'selected' | 'unselected',
+      type: (selectedRoomId === room.roomId ? 'selected' : 'unselected') as
+        | 'selected'
+        | 'unselected',
     })),
   ];
 
@@ -485,24 +594,11 @@ const CouponList = () => {
   }, [isSelectionMode]);
 
   // 카드 길게 누르기 핸들러
-  const handleCardLongPress = useCallback((gifticonId: number) => {
-    if (!isSelectionMode) {
-      setIsSelectionMode(true);
-    }
-    setSelectedCouponIds(prev => {
-      const newSet = new Set(prev);
-      if (newSet.has(gifticonId)) {
-        newSet.delete(gifticonId);
-      } else {
-        newSet.add(gifticonId);
+  const handleCardLongPress = useCallback(
+    (gifticonId: number) => {
+      if (!isSelectionMode) {
+        setIsSelectionMode(true);
       }
-      return newSet;
-    });
-  }, [isSelectionMode]);
-
-  // 카드 클릭 핸들러 (선택 모드일 때는 선택 토글)
-  const handleCardPress = useCallback((gifticonId: number) => {
-    if (isSelectionMode) {
       setSelectedCouponIds(prev => {
         const newSet = new Set(prev);
         if (newSet.has(gifticonId)) {
@@ -512,8 +608,27 @@ const CouponList = () => {
         }
         return newSet;
       });
-    }
-  }, [isSelectionMode]);
+    },
+    [isSelectionMode],
+  );
+
+  // 카드 클릭 핸들러 (선택 모드일 때는 선택 토글)
+  const handleCardPress = useCallback(
+    (gifticonId: number) => {
+      if (isSelectionMode) {
+        setSelectedCouponIds(prev => {
+          const newSet = new Set(prev);
+          if (newSet.has(gifticonId)) {
+            newSet.delete(gifticonId);
+          } else {
+            newSet.add(gifticonId);
+          }
+          return newSet;
+        });
+      }
+    },
+    [isSelectionMode],
+  );
 
   // 선택 취소
   const handleCancelSelection = useCallback(() => {
@@ -541,8 +656,11 @@ const CouponList = () => {
               const idsArray = Array.from(selectedCouponIds);
               const deletePromises = idsArray.map(id => deleteGifticon(id));
               await Promise.all(deletePromises);
-              
-              Alert.alert('알림', `${idsArray.length}개의 쿠폰이 삭제되었습니다.`);
+
+              Alert.alert(
+                '알림',
+                `${idsArray.length}개의 쿠폰이 삭제되었습니다.`,
+              );
               setIsSelectionMode(false);
               setSelectedCouponIds(new Set());
               fetchCoupons();
@@ -552,65 +670,82 @@ const CouponList = () => {
             }
           },
         },
-      ]
+      ],
     );
   }, [selectedCouponIds, fetchCoupons]);
 
   // 다중 폴더 변경
-  const handleChangeFolder = useCallback(async (targetRoomId: number | null) => {
-    if (selectedCouponIds.size === 0) {
-      Alert.alert('알림', '이동할 쿠폰을 선택해주세요.');
-      return;
-    }
+  const handleChangeFolder = useCallback(
+    async (targetRoomId: number | null) => {
+      if (selectedCouponIds.size === 0) {
+        Alert.alert('알림', '이동할 쿠폰을 선택해주세요.');
+        return;
+      }
 
-    const selectedCoupons = coupons.filter(c => selectedCouponIds.has(c.gifticonId));
-    
-    if (selectedCoupons.length === 0) {
-      Alert.alert('알림', '이동할 쿠폰을 찾을 수 없습니다.');
-      return;
-    }
+      const selectedCoupons = coupons.filter(c =>
+        selectedCouponIds.has(c.gifticonId),
+      );
 
-    try {
-      // 각 쿠폰의 상세 정보를 가져와서 roomId만 변경하여 업데이트
-      const updatePromises = selectedCoupons.map(async (coupon) => {
-        try {
-          // 쿠폰 상세 정보 가져오기
-          const detail = await getGifticonDetail(coupon.gifticonId);
-          
-          // roomId만 변경하여 업데이트
-          await updateGifticonInfo(coupon.gifticonId, {
-            brandName: detail.brandName,
-            productName: detail.productName,
-            categoryName: detail.categoryName,
-            expiryDate: detail.expiryDate,
-            originalPrice: detail.originalPrice,
-            scheduledSaleDate: detail.scheduledSaleDate || null,
-            plannedSalePrice: detail.plannedSalePrice || null,
-            roomId: targetRoomId, // 폴더 변경
-          });
-        } catch (error: any) {
-          console.error(`[CouponList] 쿠폰 ${coupon.gifticonId} 폴더 변경 실패:`, error);
-          throw error;
-        }
-      });
+      if (selectedCoupons.length === 0) {
+        Alert.alert('알림', '이동할 쿠폰을 찾을 수 없습니다.');
+        return;
+      }
 
-      await Promise.all(updatePromises);
-      
-      const folderName = targetRoomId === null 
-        ? '전체' 
-        : rooms.find(r => r.roomId === targetRoomId)?.name || '폴더';
-      
-      Alert.alert('알림', `${selectedCoupons.length}개의 쿠폰이 "${folderName}" 폴더로 이동되었습니다.`);
-      setIsSelectionMode(false);
-      setSelectedCouponIds(new Set());
-      setFolderChangeModalVisible(false);
-      fetchCoupons();
-      fetchRooms();
-    } catch (error: any) {
-      console.error('[CouponList] 다중 폴더 변경 실패:', error);
-      Alert.alert('오류', `쿠폰 폴더 변경 중 오류가 발생했습니다.\n${error?.message || '알 수 없는 오류가 발생했습니다.'}`);
-    }
-  }, [selectedCouponIds, coupons, rooms, fetchCoupons, fetchRooms]);
+      try {
+        // 각 쿠폰의 상세 정보를 가져와서 roomId만 변경하여 업데이트
+        const updatePromises = selectedCoupons.map(async coupon => {
+          try {
+            // 쿠폰 상세 정보 가져오기
+            const detail = await getGifticonDetail(coupon.gifticonId);
+
+            // roomId만 변경하여 업데이트
+            await updateGifticonInfo(coupon.gifticonId, {
+              brandName: detail.brandName,
+              productName: detail.productName,
+              categoryName: detail.categoryName,
+              expiryDate: detail.expiryDate,
+              originalPrice: detail.originalPrice,
+              scheduledSaleDate: detail.scheduledSaleDate || null,
+              plannedSalePrice: detail.plannedSalePrice || null,
+              roomId: targetRoomId, // 폴더 변경
+            });
+          } catch (error: any) {
+            console.error(
+              `[CouponList] 쿠폰 ${coupon.gifticonId} 폴더 변경 실패:`,
+              error,
+            );
+            throw error;
+          }
+        });
+
+        await Promise.all(updatePromises);
+
+        const folderName =
+          targetRoomId === null
+            ? '전체'
+            : rooms.find(r => r.roomId === targetRoomId)?.name || '폴더';
+
+        Alert.alert(
+          '알림',
+          `${selectedCoupons.length}개의 쿠폰이 "${folderName}" 폴더로 이동되었습니다.`,
+        );
+        setIsSelectionMode(false);
+        setSelectedCouponIds(new Set());
+        setFolderChangeModalVisible(false);
+        fetchCoupons();
+        fetchRooms();
+      } catch (error: any) {
+        console.error('[CouponList] 다중 폴더 변경 실패:', error);
+        Alert.alert(
+          '오류',
+          `쿠폰 폴더 변경 중 오류가 발생했습니다.\n${
+            error?.message || '알 수 없는 오류가 발생했습니다.'
+          }`,
+        );
+      }
+    },
+    [selectedCouponIds, coupons, rooms, fetchCoupons, fetchRooms],
+  );
 
   // 다중 판매
   const handleSellSelected = useCallback(async () => {
@@ -619,20 +754,25 @@ const CouponList = () => {
       return;
     }
 
-    const selectedCoupons = coupons.filter(c => selectedCouponIds.has(c.gifticonId));
-    
+    const selectedCoupons = coupons.filter(c =>
+      selectedCouponIds.has(c.gifticonId),
+    );
+
     // 판매 가능한 쿠폰만 필터링 (사용 완료, 만료된 쿠폰 제외)
     const sellableCoupons = selectedCoupons.filter(c => {
       const isUsed = c.status === 'USED';
-      const expiryDate = c.expiryDate && typeof c.expiryDate === 'string' ? c.expiryDate.trim() : '';
+      const expiryDate =
+        c.expiryDate && typeof c.expiryDate === 'string'
+          ? c.expiryDate.trim()
+          : '';
       if (!expiryDate) return false;
-      
+
       const today = new Date();
       today.setHours(0, 0, 0, 0);
       const expiry = new Date(expiryDate);
       expiry.setHours(0, 0, 0, 0);
       const isExpired = expiry < today;
-      
+
       return !isUsed && !isExpired;
     });
 
@@ -651,20 +791,23 @@ const CouponList = () => {
             text: '판매하기',
             onPress: async () => {
               try {
-                const salePromises = sellableCoupons.map(async (coupon) => {
+                const salePromises = sellableCoupons.map(async coupon => {
                   const originalPrice = coupon.originalPrice || 0;
                   const salePrice = Math.floor(originalPrice * 0.8); // 20% 할인
-                  
+
                   return createSale({
                     gifticonId: coupon.gifticonId,
                     originalPrice: originalPrice,
                     salePrice: salePrice,
                   });
                 });
-                
+
                 await Promise.all(salePromises);
-                
-                Alert.alert('알림', `${sellableCoupons.length}개의 쿠폰이 판매 등록되었습니다.`);
+
+                Alert.alert(
+                  '알림',
+                  `${sellableCoupons.length}개의 쿠폰이 판매 등록되었습니다.`,
+                );
                 setIsSelectionMode(false);
                 setSelectedCouponIds(new Set());
                 fetchCoupons();
@@ -674,7 +817,7 @@ const CouponList = () => {
               }
             },
           },
-        ]
+        ],
       );
       return;
     }
@@ -688,20 +831,23 @@ const CouponList = () => {
           text: '판매하기',
           onPress: async () => {
             try {
-              const salePromises = sellableCoupons.map(async (coupon) => {
+              const salePromises = sellableCoupons.map(async coupon => {
                 const originalPrice = coupon.originalPrice || 0;
                 const salePrice = Math.floor(originalPrice * 0.8); // 20% 할인
-                
+
                 return createSale({
                   gifticonId: coupon.gifticonId,
                   originalPrice: originalPrice,
                   salePrice: salePrice,
                 });
               });
-              
+
               await Promise.all(salePromises);
-              
-              Alert.alert('알림', `${sellableCoupons.length}개의 쿠폰이 판매 등록되었습니다.`);
+
+              Alert.alert(
+                '알림',
+                `${sellableCoupons.length}개의 쿠폰이 판매 등록되었습니다.`,
+              );
               setIsSelectionMode(false);
               setSelectedCouponIds(new Set());
               fetchCoupons();
@@ -711,7 +857,7 @@ const CouponList = () => {
             }
           },
         },
-      ]
+      ],
     );
   }, [selectedCouponIds, coupons, fetchCoupons]);
 
@@ -731,8 +877,13 @@ const CouponList = () => {
             {selectedRoomId !== null && (
               <SharedCouponContainer>
                 <ShareCoupon
-                  invitationCode={rooms.find(r => r.roomId === selectedRoomId)?.roomCode}
-                  invitedCount={rooms.find(r => r.roomId === selectedRoomId)?.memberCount || 0}
+                  invitationCode={
+                    rooms.find(r => r.roomId === selectedRoomId)?.roomCode
+                  }
+                  invitedCount={
+                    rooms.find(r => r.roomId === selectedRoomId)?.memberCount ||
+                    0
+                  }
                   onShareClick={() => {
                     if (selectedRoomId) {
                       const room = rooms.find(r => r.roomId === selectedRoomId);
@@ -761,7 +912,7 @@ const CouponList = () => {
               key={`filter-${selectedSort}`}
               selectedSort={selectedSort}
               onSortChange={setSelectedSort}
-              onSearch={(query) => setSearchKeyword(query)}
+              onSearch={query => setSearchKeyword(query)}
             />
             <AvailableFilter
               selectedType={selectedType}
@@ -769,7 +920,7 @@ const CouponList = () => {
             />
             <CouponsContainer>
               {coupons.length > 0 ? (
-                coupons.map((coupon) => (
+                coupons.map(coupon => (
                   <HorizontalGiftCard
                     key={coupon.gifticonId}
                     coupon={coupon}
@@ -781,7 +932,11 @@ const CouponList = () => {
                   />
                 ))
               ) : (
-                <StyledText fontSize={14} fontWeight={400} color={COLORS.text.secondary}>
+                <StyledText
+                  fontSize={14}
+                  fontWeight={400}
+                  color={COLORS.text.secondary}
+                >
                   {selectedRoomId
                     ? `이 폴더에 쿠폰이 없습니다`
                     : `쿠폰이 없습니다`}
@@ -802,11 +957,19 @@ const CouponList = () => {
       {isSelectionMode && (
         <SelectionBar>
           <SelectionInfo>
-            <StyledText fontSize={16} fontWeight={600} color={COLORS.text.primary}>
+            <StyledText
+              fontSize={16}
+              fontWeight={600}
+              color={COLORS.text.primary}
+            >
               {selectedCouponIds.size}개 선택됨
             </StyledText>
             <TouchableOpacity onPress={handleCancelSelection}>
-              <StyledText fontSize={14} fontWeight={400} color={COLORS.text.secondary}>
+              <StyledText
+                fontSize={14}
+                fontWeight={400}
+                color={COLORS.text.secondary}
+              >
                 취소
               </StyledText>
             </TouchableOpacity>
@@ -854,7 +1017,7 @@ const CouponList = () => {
           </ActionButtons>
         </SelectionBar>
       )}
-      
+
       {/* 폴더 변경 모달 */}
       <Modal
         visible={folderChangeModalVisible}
@@ -866,9 +1029,7 @@ const CouponList = () => {
           activeOpacity={1}
           onPress={() => setFolderChangeModalVisible(false)}
         >
-          <FolderModalContent
-            onStartShouldSetResponder={() => true}
-          >
+          <FolderModalContent onStartShouldSetResponder={() => true}>
             <FolderModalTitle>폴더 선택</FolderModalTitle>
             <FolderListContainer>
               {/* 전체 폴더 */}
@@ -879,9 +1040,9 @@ const CouponList = () => {
               >
                 <FolderItemText>전체</FolderItemText>
               </FolderItem>
-              
+
               {/* 공유방 폴더들 */}
-              {rooms.map((room) => (
+              {rooms.map(room => (
                 <FolderItem
                   key={room.roomId}
                   isSelected={false}
@@ -900,7 +1061,11 @@ const CouponList = () => {
                 alignItems: 'center',
               }}
             >
-              <StyledText fontSize={14} fontWeight={600} color={COLORS.text.secondary}>
+              <StyledText
+                fontSize={14}
+                fontWeight={600}
+                color={COLORS.text.secondary}
+              >
                 취소
               </StyledText>
             </TouchableOpacity>
