@@ -251,7 +251,7 @@ export const updateRoomName = async (
   const response = await apiCall<RoomResponseDto>(
     API_ENDPOINTS.ROOM_UPDATE(roomId),
     {
-      method: 'PATCH',
+      method: 'PUT',
       body: JSON.stringify({ name }),
     }
   );

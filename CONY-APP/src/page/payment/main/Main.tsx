@@ -243,6 +243,7 @@ const Main = () => {
             status: 'NOT_USED' as const,
             imageUrl: item.imageUrl,
             originalPrice: item.originalPrice,
+            salePrice: item.salePrice, // 할인가 포함
           }),
         );
         setRecommendedCoupons(converted);

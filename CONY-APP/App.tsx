@@ -6,11 +6,23 @@
  */
 
 import React, { useEffect, useState } from 'react';
-import { StatusBar, StyleSheet, useColorScheme, ActivityIndicator, View, Platform, PermissionsAndroid, Alert, NativeModules, AppState } from 'react-native';
 import {
-  SafeAreaProvider,
-} from 'react-native-safe-area-context';
-import { NavigationContainer, createNavigationContainerRef } from '@react-navigation/native';
+  StatusBar,
+  StyleSheet,
+  useColorScheme,
+  ActivityIndicator,
+  View,
+  Platform,
+  PermissionsAndroid,
+  Alert,
+  NativeModules,
+  AppState,
+} from 'react-native';
+import { SafeAreaProvider } from 'react-native-safe-area-context';
+import {
+  NavigationContainer,
+  createNavigationContainerRef,
+} from '@react-navigation/native';
 import { createStackNavigator } from '@react-navigation/stack';
 import AsyncStorage from '@react-native-async-storage/async-storage';
 import Geolocation from '@react-native-community/geolocation';
@@ -29,7 +41,11 @@ import AlertPage from './src/page/mypage/AlertPage';
 import MySalesPage from './src/page/sale/MySalesPage';
 import GeofenceTestPage from './src/page/mypage/GeofenceTestPage';
 import { COLORS } from './src/constants/colors';
-import { initializeFCM, setupFCMTokenRefresh, setupForegroundMessageHandler } from './src/services/fcmService';
+import {
+  initializeFCM,
+  setupFCMTokenRefresh,
+  setupForegroundMessageHandler,
+} from './src/services/fcmService';
 import notifee, { AndroidImportance } from '@notifee/react-native';
 import { Linking } from 'react-native';
 import { InAppBrowser } from 'react-native-inappbrowser-reborn';
@@ -46,10 +62,10 @@ function App() {
   const requestLocationPermission = async (): Promise<boolean> => {
     if (Platform.OS !== 'android') {
       // iOS는 Geolocation.requestAuthorization 사용
-      return new Promise((resolve) => {
+      return new Promise(resolve => {
         Geolocation.requestAuthorization(
           () => resolve(true),
-          () => resolve(false)
+          () => resolve(false),
         );
       });
     }
@@ -57,10 +73,10 @@ function App() {
     try {
       // 이미 권한이 있는지 확인
       const fineLocation = await PermissionsAndroid.check(
-        PermissionsAndroid.PERMISSIONS.ACCESS_FINE_LOCATION
+        PermissionsAndroid.PERMISSIONS.ACCESS_FINE_LOCATION,
       );
       const coarseLocation = await PermissionsAndroid.check(
-        PermissionsAndroid.PERMISSIONS.ACCESS_COARSE_LOCATION
+        PermissionsAndroid.PERMISSIONS.ACCESS_COARSE_LOCATION,
       );
 
       // 포그라운드 위치 권한이 없으면 먼저 요청
@@ -70,7 +86,7 @@ function App() {
           PermissionsAndroid.PERMISSIONS.ACCESS_COARSE_LOCATION,
         ]);
 
-        const hasForegroundPermission = 
+        const hasForegroundPermission =
           granted[PermissionsAndroid.PERMISSIONS.ACCESS_FINE_LOCATION] ===
             PermissionsAndroid.RESULTS.GRANTED ||
           granted[PermissionsAndroid.PERMISSIONS.ACCESS_COARSE_LOCATION] ===
@@ -83,7 +99,7 @@ function App() {
 
       // 포그라운드 위치 권한이 있으면 백그라운드 위치 권한 확인 및 요청
       const backgroundLocation = await PermissionsAndroid.check(
-        PermissionsAndroid.PERMISSIONS.ACCESS_BACKGROUND_LOCATION
+        PermissionsAndroid.PERMISSIONS.ACCESS_BACKGROUND_LOCATION,
       );
 
       if (!backgroundLocation) {
@@ -91,7 +107,7 @@ function App() {
         if (Platform.Version >= 29) {
           try {
             const bgGranted = await PermissionsAndroid.request(
-              PermissionsAndroid.PERMISSIONS.ACCESS_BACKGROUND_LOCATION
+              PermissionsAndroid.PERMISSIONS.ACCESS_BACKGROUND_LOCATION,
             );
             if (bgGranted === PermissionsAndroid.RESULTS.GRANTED) {
               console.log('[App] 백그라운드 위치 권한이 허용되었습니다.');
@@ -122,7 +138,7 @@ function App() {
         const accessToken = await AsyncStorage.getItem('accessToken');
         if (accessToken) {
           setInitialRoute('MainPage');
-          
+
           // 위젯을 위한 토큰 및 API URL 저장
           if (Platform.OS === 'android' && NativeModules.WidgetModule) {
             try {
@@ -133,7 +149,7 @@ function App() {
               console.log('[App] 위젯 모듈 초기화 실패:', e);
             }
           }
-          
+
           // 로그인된 사용자에게 위치 권한 요청
           // 약간의 지연을 두어 앱이 완전히 로드된 후 권한 요청
           setTimeout(async () => {
@@ -164,11 +180,11 @@ function App() {
       try {
         // FCM 토큰 새로고침 리스너 설정
         setupFCMTokenRefresh();
-        
+
         // 포그라운드 메시지 핸들러 설정 (앱이 열려있을 때 알림 표시)
-        setupForegroundMessageHandler(async (remoteMessage) => {
+        setupForegroundMessageHandler(async remoteMessage => {
           console.log('[App] 포그라운드 알림 수신:', remoteMessage);
-          
+
           // Android 알림 채널 생성
           if (Platform.OS === 'android') {
             const channelId = await notifee.createChannel({
@@ -191,7 +207,7 @@ function App() {
             });
           }
         });
-        
+
         // FCM 초기화 및 토큰 받기
         setTimeout(async () => {
           await initializeFCM();
@@ -234,14 +250,17 @@ function App() {
           const decodedAccessToken = decodeURIComponent(accessToken);
           const decodedRefreshToken = decodeURIComponent(refreshToken);
 
-          console.log('[App] 토큰 받음 - Access Token:', decodedAccessToken.substring(0, 20) + '...');
+          console.log(
+            '[App] 토큰 받음 - Access Token:',
+            decodedAccessToken.substring(0, 20) + '...',
+          );
 
           // AsyncStorage에 저장
           await AsyncStorage.multiSet([
             ['accessToken', decodedAccessToken],
             ['refreshToken', decodedRefreshToken],
           ]);
-          
+
           // 위젯을 위한 토큰 및 API URL 저장
           if (Platform.OS === 'android' && NativeModules.WidgetModule) {
             try {
@@ -277,19 +296,19 @@ function App() {
         console.error('[App] OAuth Deep Link 처리 오류:', error);
         Alert.alert('오류', '로그인 처리 중 오류가 발생했습니다.');
       }
-  };
+    };
 
     // Deep Link 처리
     const handleDeepLink = async (event: { url: string }) => {
       const { url } = event;
       console.log('[App] 포착된 딥링크 URL:', url);
-      
+
       // OAuth 콜백 처리
       if (url.includes('conyapp://oauth/callback')) {
         await handleOAuthDeepLink(url);
         return;
       }
-      
+
       // conyapp://oauth 주소인지 확인 (AndroidManifest.xml 설정과 일치해야 함)
       if (url.startsWith('conyapp://oauth')) {
         try {
@@ -307,19 +326,19 @@ function App() {
       }
     };
 
-  const subscription = Linking.addEventListener('url', handleDeepLink);
+    const subscription = Linking.addEventListener('url', handleDeepLink);
 
-  Linking.getInitialURL().then((url) => {
-    if (url) handleDeepLink({ url });
-  });
-  
-  checkAuth();
-  initFCM();
+    Linking.getInitialURL().then(url => {
+      if (url) handleDeepLink({ url });
+    });
 
-  return () => {
-    subscription.remove();
-  }
-}, []);
+    checkAuth();
+    initFCM();
+
+    return () => {
+      subscription.remove();
+    };
+  }, []);
 
   // 위젯에서 전달된 Intent 처리
   useEffect(() => {
@@ -337,11 +356,15 @@ function App() {
         };
 
         // MainActivity에서 저장한 gifticonId 읽기
-        const gifticonId = await new Promise<number | null>((resolve) => {
+        const gifticonId = await new Promise<number | null>(resolve => {
           if (RNModules.SharedPreferences) {
-            RNModules.SharedPreferences.getString('WidgetIntent', 'gifticonId', (value: string | null) => {
-              resolve(value ? parseInt(value, 10) : null);
-            });
+            RNModules.SharedPreferences.getString(
+              'WidgetIntent',
+              'gifticonId',
+              (value: string | null) => {
+                resolve(value ? parseInt(value, 10) : null);
+              },
+            );
           } else {
             resolve(null);
           }
@@ -350,7 +373,7 @@ function App() {
         if (gifticonId && gifticonId > 0 && navigationRef.isReady()) {
           // CouponDetail로 이동
           (navigationRef as any).navigate('CouponDetail', { id: gifticonId });
-          
+
           // Intent 데이터 초기화
           if (RNModules.SharedPreferences) {
             RNModules.SharedPreferences.remove('WidgetIntent', 'gifticonId');
@@ -362,7 +385,7 @@ function App() {
     };
 
     // 앱이 포그라운드로 올 때마다 확인
-    const subscription = AppState.addEventListener('change', (nextAppState) => {
+    const subscription = AppState.addEventListener('change', nextAppState => {
       if (nextAppState === 'active') {
         handleWidgetIntent();
       }
@@ -422,7 +445,7 @@ function App() {
 const styles = StyleSheet.create({
   container: {
     flex: 1,
-    backgroundColor: '#f5f5f5'
+    backgroundColor: '#f5f5f5',
   },
   loadingContainer: {
     flex: 1,
