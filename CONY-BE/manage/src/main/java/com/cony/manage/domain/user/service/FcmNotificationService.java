@@ -126,4 +126,13 @@ public class FcmNotificationService {
         String title = "기프티콘 만료 예정 알림";
         sendNotificationToUser(userId, title, summary, "EXPIRY");
     }
+
+    /**
+     * 자동판매 등록 알림 전송
+     */
+    public void sendAutoSaleNotification(Long userId, String gifticonName) {
+        String title = "자동판매 등록 알림";
+        String body = String.format("회원님의 [%s] 기프티콘이 자동 판매 등록되었습니다.", gifticonName);
+        sendNotificationToUser(userId, title, body, "AUTO_SALE");
+    }
 }
