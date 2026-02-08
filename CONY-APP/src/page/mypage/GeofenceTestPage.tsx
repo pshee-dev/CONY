@@ -76,7 +76,7 @@ const GeofenceTestPage = () => {
     }
 
     setTestingLocation(true);
-    
+
     try {
       // 위치 권한 확인 및 요청
       const hasLocationPermission = await geofenceNotificationServiceNative.requestLocationPermission();
@@ -121,25 +121,25 @@ const GeofenceTestPage = () => {
       };
 
       console.log('[GeofenceTestPage] 현재 위치 가져오는 중...');
-      
+
       // 여러 번 위치를 가져와서 일관성 확인 (최소 1개만 성공하면 진행)
       const locations: { lat: number; lon: number }[] = [];
       const maxAttempts = 3;
       let successCount = 0;
-      
+
       for (let i = 0; i < maxAttempts; i++) {
         try {
           const loc = await getCurrentPosition();
           locations.push(loc);
           successCount++;
           console.log(`[GeofenceTestPage] 위치 ${i + 1}:`, loc);
-          
+
           // 최소 1개만 성공하면 진행 (에뮬레이터나 GPS 신호 약한 경우 대비)
           if (successCount >= 1 && i < maxAttempts - 1) {
             console.log('[GeofenceTestPage] 위치 1개 이상 획득, 추가 시도 생략');
             break;
           }
-          
+
           // 각 위치 사이에 짧은 대기
           if (i < maxAttempts - 1) {
             await new Promise<void>(resolve => setTimeout(() => resolve(), 1000));
@@ -152,68 +152,124 @@ const GeofenceTestPage = () => {
           }
         }
       }
-      
+
       if (locations.length === 0) {
         Alert.alert(
-          '위치 정보 획득 실패', 
+          '위치 정보 획득 실패',
           '위치 정보를 가져올 수 없습니다.\n\n다음을 확인해주세요:\n• GPS가 켜져 있는지\n• 실외에서 시도해보세요\n• 위치 권한이 허용되어 있는지'
         );
         setTestingLocation(false);
         return;
       }
-      
+
       // 평균 위치 계산
       const avgLocation = {
         lat: locations.reduce((sum, loc) => sum + loc.lat, 0) / locations.length,
         lon: locations.reduce((sum, loc) => sum + loc.lon, 0) / locations.length,
       };
-      
+
       // 위치 일관성 확인 (각 위치가 평균에서 0.01도 이내인지 확인)
-      const isConsistent = locations.every(loc => 
-        Math.abs(loc.lat - avgLocation.lat) < 0.01 && 
+      const isConsistent = locations.every(loc =>
+        Math.abs(loc.lat - avgLocation.lat) < 0.01 &&
         Math.abs(loc.lon - avgLocation.lon) < 0.01
       );
-      
+
       const location = avgLocation;
       console.log('[GeofenceTestPage] 평균 위치:', location);
       console.log('[GeofenceTestPage] 위치 일관성:', isConsistent ? '일관됨' : '불일치');
-      
+
       // 위치 정보 표시
       let locationInfo = `위치 획득: ${locations.length}회\n`;
       locations.forEach((loc, idx) => {
         locationInfo += `${idx + 1}. 위도: ${loc.lat.toFixed(6)}, 경도: ${loc.lon.toFixed(6)}\n`;
       });
       locationInfo += `\n평균 위치:\n위도: ${location.lat.toFixed(6)}\n경도: ${location.lon.toFixed(6)}`;
-      
+
       if (!isConsistent) {
         locationInfo += `\n\n⚠️ 위치가 일관되지 않습니다. GPS 신호를 확인해주세요.`;
       }
-      
+
       // 위치가 유효하면 정보 표시 후 계속 진행
       if (!isConsistent) {
         Alert.alert('위치 확인', `${locationInfo}\n\n위치가 약간 불일치하지만 계속 진행합니다.`);
       }
-      
+
       setTestLocation(location);
 
-      // Entry API만 호출 (nearby 호출 없음)
-      const { handleEntryEvent } = await import('@/api/geofence/geofenceApi');
+      // 지오펜스 API 호출
+      const { getNearbyStores, handleEntryEvent } = await import('@/api/geofence/geofenceApi');
 
-      console.log('[GeofenceTestPage] Entry 요청 전송 중...');
-      try {
-        await handleEntryEvent({
-          geofenceId: '1',
-          lat: location.lat,
-          lon: location.lon,
-        });
-        console.log('[GeofenceTestPage] Entry 요청 성공');
-        Alert.alert(
-          'Entry 완료',
-          `위도: ${location.lat.toFixed(6)}\n경도: ${location.lon.toFixed(6)}\n\nEntry 요청이 전송되었습니다.`
+      console.log('[GeofenceTestPage] 주변 매장 검색 중...');
+      const response = await getNearbyStores({
+        lat: location.lat,
+        lon: location.lon,
+        radius: 2000, // 2km 반경
+      });
+
+      console.log('[GeofenceTestPage] 검색 결과:', response);
+
+      if (response.points && response.points.length > 0) {
+        // 거리 계산 함수 (Haversine formula)
+        const getDistance = (lat1: number, lon1: number, lat2: number, lon2: number) => {
+          const R = 6371e3; // 지구 반지름 (미터)
+          const φ1 = lat1 * Math.PI / 180;
+          const φ2 = lat2 * Math.PI / 180;
+          const Δφ = (lat2 - lat1) * Math.PI / 180;
+          const Δλ = (lon2 - lon1) * Math.PI / 180;
+
+          const a = Math.sin(Δφ / 2) * Math.sin(Δφ / 2) +
+            Math.cos(φ1) * Math.cos(φ2) *
+            Math.sin(Δλ / 2) * Math.sin(Δλ / 2);
+          const c = 2 * Math.atan2(Math.sqrt(a), Math.sqrt(1 - a));
+
+          return R * c;
+        };
+
+        // 가장 가까운 매장 찾기
+        let closestPoint = response.points[0];
+        let minDistance = getDistance(
+          location.lat, location.lon,
+          closestPoint.lat, closestPoint.lon
         );
-      } catch (error: any) {
-        console.error('[GeofenceTestPage] Entry 요청 실패:', error);
-        Alert.alert('Entry 실패', error?.message || 'Entry 요청에 실패했습니다.');
+
+        for (let i = 1; i < response.points.length; i++) {
+          const point = response.points[i];
+          const distance = getDistance(
+            location.lat, location.lon,
+            point.lat, point.lon
+          );
+
+          if (distance < minDistance) {
+            minDistance = distance;
+            closestPoint = point;
+          }
+        }
+
+        console.log(`[GeofenceTestPage] 가장 가까운 매장: ${closestPoint.name} (${Math.round(minDistance)}m)`);
+
+        // 진입 이벤트 전송
+        console.log('[GeofenceTestPage] Entry 요청 전송 중...');
+        try {
+          await handleEntryEvent({
+            geofenceId: closestPoint.id,
+            lat: location.lat,
+            lon: location.lon,
+          });
+
+          console.log('[GeofenceTestPage] Entry 요청 성공');
+          Alert.alert(
+            'Entry 완료',
+            `위도: ${location.lat.toFixed(6)}\n경도: ${location.lon.toFixed(6)}\n\n가장 가까운 매장: ${closestPoint.name}\n거리: 약 ${Math.round(minDistance)}m\n\nEntry 요청이 전송되었습니다.`
+          );
+        } catch (error: any) {
+          console.error('[GeofenceTestPage] Entry 요청 실패:', error);
+          Alert.alert('Entry 실패', error?.message || 'Entry 요청에 실패했습니다.');
+        }
+      } else {
+        Alert.alert(
+          '검색 결과',
+          `위도: ${location.lat.toFixed(6)}\n경도: ${location.lon.toFixed(6)}\n\n주변 2km 내에 매장이 없습니다.\nEntry 요청을 보낼 수 없습니다.`
+        );
       }
     } catch (err: any) {
       console.error('[GeofenceTestPage] 위치 테스트 오류:', err);
@@ -232,7 +288,7 @@ const GeofenceTestPage = () => {
   // 유효기간 임박 알림 트리거
   const handleTriggerExpiryNotifications = async () => {
     if (triggeringExpiry) return;
-    
+
     setTriggeringExpiry(true);
     try {
       const message = await triggerExpiryNotifications();
@@ -248,7 +304,7 @@ const GeofenceTestPage = () => {
   // 자동 판매 스케줄러 트리거
   const handleTriggerAutoSale = async () => {
     if (triggeringAutoSale) return;
-    
+
     setTriggeringAutoSale(true);
     try {
       const message = await triggerAutoSaleScheduler();
@@ -356,7 +412,7 @@ const GeofenceTestPage = () => {
               disabled={testingLocation || loading}
             >
               <StyledText fontSize={14} fontWeight={600} color={COLORS.text.primary}>
-                {testingLocation ? 'Entry 중...' : 'Entry'}
+                {testingLocation ? 'Entry Test 중...' : 'Entry Test'}
               </StyledText>
             </TouchableOpacity>
 
