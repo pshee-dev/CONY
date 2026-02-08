@@ -149,12 +149,12 @@ const FolderItemText = styled.Text`
 const CouponList = () => {
   const route = useRoute();
   const routeParams = route.params as
-    | { initialSort?: SortType; initialExpiringSoon?: boolean }
+    | { initialSort?: SortType; initialExpiringSoon?: boolean; initialType?: AvailableType }
     | undefined;
 
   // MainPage에서 받은 filter 정보를 그대로 저장 (CouponDetail로 전달하기 위해)
   const [routeFilter, setRouteFilter] = useState<
-    { initialSort?: SortType; initialExpiringSoon?: boolean } | undefined
+    { initialSort?: SortType; initialExpiringSoon?: boolean; initialType?: AvailableType } | undefined
   >(routeParams);
   console.log('[CouponList] routeFilter:', routeFilter);
 
@@ -162,7 +162,9 @@ const CouponList = () => {
   const [selectedSort, setSelectedSort] = useState<SortType>(
     routeParams?.initialSort || 'period',
   );
-  const [selectedType, setSelectedType] = useState<AvailableType>('available');
+  const [selectedType, setSelectedType] = useState<AvailableType>(
+    routeParams?.initialType || 'available',
+  );
   const [expiringSoon, setExpiringSoon] = useState<boolean>(
     routeParams?.initialExpiringSoon || false,
   );
@@ -438,7 +440,7 @@ const CouponList = () => {
   // route params가 변경될 때만 상태 업데이트 (MainPage에서 navigate할 때)
   useEffect(() => {
     const params = route.params as
-      | { initialSort?: SortType; initialExpiringSoon?: boolean }
+      | { initialSort?: SortType; initialExpiringSoon?: boolean; initialType?: AvailableType }
       | undefined;
 
     // route params가 실제로 변경되었는지 확인
@@ -461,6 +463,11 @@ const CouponList = () => {
         if (params.initialExpiringSoon !== undefined) {
           setExpiringSoon(params.initialExpiringSoon);
           prevExpiringSoon.current = params.initialExpiringSoon;
+        }
+
+        // initialType이 있으면 업데이트 (사용 완료 페이지로 이동 시)
+        if (params.initialType !== undefined) {
+          setSelectedType(params.initialType);
         }
       }
     }
@@ -493,7 +500,7 @@ const CouponList = () => {
   useFocusEffect(
     useCallback(() => {
       const params = route.params as
-        | { initialSort?: SortType; initialExpiringSoon?: boolean }
+        | { initialSort?: SortType; initialExpiringSoon?: boolean; initialType?: AvailableType }
         | undefined;
       console.log('[CouponList] useFocusEffect - route params:', params);
 
@@ -513,6 +520,11 @@ const CouponList = () => {
           params.initialExpiringSoon,
         );
         setExpiringSoon(params.initialExpiringSoon);
+      }
+
+      // initialType이 있으면 무조건 업데이트 (사용 완료 후 이동 시)
+      if (params?.initialType !== undefined) {
+        setSelectedType(params.initialType);
       }
 
       // 화면 포커스 시 데이터 다시 불러오기 (쿠폰 수정 후 돌아올 때 갱신)

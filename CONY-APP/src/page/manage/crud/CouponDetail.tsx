@@ -282,15 +282,15 @@ const CouponDetail = () => {
               // 백엔드가 자동으로 사용자 닉네임을 조회하여 저장함
               // API 호출
               await useGifticon(id, { amount: useAmount });
-              
-              // 성공 메시지
+
+              // 성공 시 사용 완료 목록으로 이동 후 자동 리로드
               Alert.alert('알림', '사용 완료 처리되었습니다.', [
                 {
                   text: '확인',
-                  onPress: async () => {
-                    // 쿠폰 정보 다시 불러오기
-                    const updatedCoupon = await getGifticonDetail(id);
-                    setCoupon(updatedCoupon);
+                  onPress: () => {
+                    (navigation as any).navigate('CouponList', {
+                      initialType: 'used',
+                    });
                   },
                 },
               ]);

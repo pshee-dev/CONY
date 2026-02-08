@@ -193,54 +193,25 @@ const GeofenceTestCard = () => {
       }
       
       setTestLocation(location);
-      
-      // 지오펜스 API 호출
-      const { getNearbyStores, handleEntryEvent } = await import('@/api/geofence/geofenceApi');
-      
-      console.log('[GeofenceTestCard] 주변 매장 검색 중...');
-      const response = await getNearbyStores({
-        lat: location.lat,
-        lon: location.lon,
-        radius: 2000, // 2km 반경
-      });
 
-      console.log('[GeofenceTestCard] 검색 결과:', response);
+      // Entry API만 호출 (nearby 호출 없음)
+      const { handleEntryEvent } = await import('@/api/geofence/geofenceApi');
 
-      if (response.points && response.points.length > 0) {
-        const storeCount = response.points.filter(p => p.type === 'STORE').length;
-        const clusterCount = response.points.filter(p => p.type === 'CLUSTER').length;
-        
-        // 진입 이벤트 테스트: 각 매장/클러스터에 대해 진입 이벤트 전송
-        console.log('[GeofenceTestCard] 진입 이벤트 테스트 시작...');
-        let successCount = 0;
-        let failCount = 0;
-        const results: string[] = [];
-
-        for (const point of response.points) {
-          try {
-            await handleEntryEvent({
-              geofenceId: point.id,
-              lat: location.lat,
-              lon: location.lon,
-            });
-            successCount++;
-            results.push(`✓ ${point.name} (${point.type})`);
-            console.log(`[GeofenceTestCard] 진입 이벤트 성공: ${point.name} (${point.id})`);
-          } catch (error: any) {
-            failCount++;
-            results.push(`✗ ${point.name} (${point.type}): ${error.message || '실패'}`);
-            console.error(`[GeofenceTestCard] 진입 이벤트 실패: ${point.name}`, error);
-          }
-        }
-
-        const resultMessage = `위도: ${location.lat.toFixed(6)}\n경도: ${location.lon.toFixed(6)}\n\n주변에 ${response.points.length}개의 매장/클러스터를 찾았습니다.\n- 매장: ${storeCount}개\n- 클러스터: ${clusterCount}개\n\n진입 이벤트 테스트 결과:\n- 성공: ${successCount}개\n- 실패: ${failCount}개\n\n${results.slice(0, 5).join('\n')}${results.length > 5 ? `\n... 외 ${results.length - 5}개` : ''}`;
-
-        Alert.alert('진입 이벤트 테스트 완료', resultMessage);
-      } else {
+      console.log('[GeofenceTestCard] Entry 요청 전송 중...');
+      try {
+        await handleEntryEvent({
+          geofenceId: '1',
+          lat: location.lat,
+          lon: location.lon,
+        });
+        console.log('[GeofenceTestCard] Entry 요청 성공');
         Alert.alert(
-          '검색 결과',
-          `위도: ${location.lat.toFixed(6)}\n경도: ${location.lon.toFixed(6)}\n\n주변에 매장이 없습니다.\n진입 이벤트를 테스트할 수 없습니다.`
+          'Entry 완료',
+          `위도: ${location.lat.toFixed(6)}\n경도: ${location.lon.toFixed(6)}\n\nEntry 요청이 전송되었습니다.`
         );
+      } catch (error: any) {
+        console.error('[GeofenceTestCard] Entry 요청 실패:', error);
+        Alert.alert('Entry 실패', error?.message || 'Entry 요청에 실패했습니다.');
       }
     } catch (err: any) {
       console.error('[GeofenceTestCard] 위치 테스트 오류:', err);
@@ -349,7 +320,7 @@ const GeofenceTestCard = () => {
           disabled={testingLocation || loading}
         >
           <StyledText fontSize={14} fontWeight={600} color={COLORS.text.primary}>
-            {testingLocation ? '진입 이벤트 테스트 중...' : '진입 이벤트 테스트'}
+            {testingLocation ? 'Entry 중...' : 'Entry'}
           </StyledText>
         </TouchableOpacity>
 
@@ -372,7 +343,7 @@ const GeofenceTestCard = () => {
           • 백그라운드 알림: 실제 위치 기반으로 매장 근처 접근 시 알림을 받습니다.
         </StyledText>
         <StyledText fontSize={12} fontWeight={400} color={COLORS.text.secondary} style={styles.infoText}>
-          • 진입 이벤트 테스트: 현재 위치 기준 주변 매장을 찾아 진입 이벤트를 전송합니다.
+          • Entry: 현재 위치로 Entry 요청만 전송합니다. (nearby 호출 없음)
         </StyledText>
         <StyledText fontSize={12} fontWeight={400} color={COLORS.text.secondary} style={styles.infoText}>
           • 알림 상태 초기화: 같은 매장에 대해 다시 알림을 받을 수 있도록 합니다.
