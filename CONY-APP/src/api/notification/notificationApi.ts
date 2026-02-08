@@ -1,4 +1,4 @@
-import { API_ENDPOINTS, API_BASE_URL } from '@/constants/api';
+import { API_ENDPOINTS, API_BASE_URL, PAYMENT_API_BASE_URL } from '@/constants/api';
 import AsyncStorage from '@react-native-async-storage/async-storage';
 import type { NotificationResponseDto } from '@/types/notification/notification';
 import type { ApiResponse } from '@/types/gifticon/gifticon';
@@ -249,5 +249,75 @@ export const triggerExpiryNotifications = async (): Promise<string> => {
       throw error;
     }
     throw new Error('유효기간 임박 알림 트리거 중 오류가 발생했습니다.');
+  }
+};
+
+/**
+ * 자동 판매 스케줄러 수동 트리거 (테스트용)
+ */
+export const triggerAutoSaleScheduler = async (): Promise<string> => {
+  const token = await AsyncStorage.getItem('accessToken');
+  
+  const headers: Record<string, string> = {
+    'Content-Type': 'application/json',
+  };
+  
+  if (token) {
+    headers['Authorization'] = `Bearer ${token}`;
+  }
+  
+  const url = `${PAYMENT_API_BASE_URL}${API_ENDPOINTS.TEST_AUTO_SALE_TRIGGER}`;
+  console.log(`[notificationApi] POST ${url}`);
+  
+  try {
+    const response = await fetch(url, {
+      method: 'POST',
+      headers,
+    });
+    
+    console.log(`[notificationApi] 응답 상태: ${response.status} ${response.statusText}`);
+    
+    if (!response.ok) {
+      let errorMessage = `HTTP ${response.status}: ${response.statusText}`;
+      try {
+        const errorText = await response.text();
+        if (errorText) {
+          try {
+            const errorJson = JSON.parse(errorText);
+            if (errorJson.message) {
+              errorMessage = errorJson.message;
+            } else if (errorJson.status) {
+              errorMessage = errorJson.status;
+            }
+            console.error('[notificationApi] 에러 응답:', errorJson);
+          } catch {
+            if (errorText.length < 200) {
+              errorMessage = errorText;
+            }
+          }
+        }
+      } catch {
+        // 에러 처리 실패
+      }
+      throw new Error(errorMessage);
+    }
+    
+    const responseData: any = await response.json();
+    console.log('[notificationApi] 응답 데이터:', JSON.stringify(responseData, null, 2));
+    
+    // 백엔드 ApiResponse 형식: { status: "SUCCESS", message: "...", data: "..." }
+    if (responseData.status === 'SUCCESS' && responseData.message) {
+      return responseData.message;
+    } else if (responseData.message) {
+      return responseData.message;
+    } else {
+      console.error('[notificationApi] 예상치 못한 응답 형식:', responseData);
+      throw new Error('서버 응답 형식이 올바르지 않습니다.');
+    }
+  } catch (error) {
+    if (error instanceof Error) {
+      throw error;
+    }
+    throw new Error('자동 판매 스케줄러 트리거 중 오류가 발생했습니다.');
   }
 };
