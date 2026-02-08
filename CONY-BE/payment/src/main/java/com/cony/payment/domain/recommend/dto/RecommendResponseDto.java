@@ -25,6 +25,9 @@ public class RecommendResponseDto {
     @Builder
     @Schema(description = "추천 기프티콘 요약 정보")
     public static class GifticonSummaryDto {
+        @Schema(description = "판매 ID (MARKET 전용, 구매 상세 이동 시 필요)", example = "1")
+        private Long saleId;
+
         @Schema(description = "기프티콘 ID", example = "123")
         private Long gifticonId;
 

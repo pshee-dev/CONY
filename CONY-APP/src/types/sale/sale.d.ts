@@ -71,6 +71,7 @@ export interface RecommendRequestDto {
 }
 
 export interface RecommendGifticonSummaryDto {
+  saleId?: number; // MARKET 전용, 구매 상세 이동 시 필요
   gifticonId: number;
   brandName: string;
   productName: string;
