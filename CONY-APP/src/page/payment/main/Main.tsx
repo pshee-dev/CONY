@@ -1,5 +1,5 @@
 import React, { useEffect, useState, useRef, useCallback } from 'react';
-import { View, StyleSheet, Dimensions } from 'react-native';
+import { View, StyleSheet, Dimensions, ScrollView } from 'react-native';
 import { useNavigation, useFocusEffect } from '@react-navigation/native';
 import styled from 'styled-components/native';
 import {
@@ -17,6 +17,7 @@ import CouponList from '@/components/common/card/CouponList';
 import SearchBar from '@/components/payment/common/SearchBar';
 import BrandFilterBar from '@/components/payment/common/BrandFilterBar';
 import CommonCouponCard from '@/components/common/card/CommonCouponCard';
+import RecommendCouponCard from '@/components/common/card/RecommendCouponCard';
 import RecentSearch from '@/components/common/RecentSearch';
 import EmptyState from '@/components/sale/EmptyState';
 import { getSalesOnSale, getRecommendations } from '@/api/sale/saleApi';
@@ -32,6 +33,7 @@ import {
   CategoryResponseDto,
 } from '@/types/gifticon/gifticon';
 import { COLORS } from '@/constants/colors';
+import { StyledText } from '@/utils/StyledText';
 
 const RECENT_SEARCHES_KEY = 'recentSearches_payment';
 const MAX_RECENT_SEARCHES = 10;
@@ -105,7 +107,7 @@ const Main = () => {
   const navigation = useNavigation();
   const [coupons, setCoupons] = useState<SaleListResponseDto[]>([]);
   const [recommendedCoupons, setRecommendedCoupons] = useState<
-    GifticonListResponseDto[]
+    RecommendGifticonSummaryDto[]
   >([]);
   const [brands, setBrands] = useState<string[]>([]);
   const [allBrands, setAllBrands] = useState<string[]>([]); // 모든 브랜드 목록 (필터링 전)
@@ -232,21 +234,37 @@ const Main = () => {
           lat: position.lat !== 0 ? position.lat : undefined,
           lon: position.lon !== 0 ? position.lon : undefined,
         });
-        // RecommendGifticonSummaryDto를 GifticonListResponseDto 형식으로 변환
-        const converted: GifticonListResponseDto[] = response.items.map(
-          item => ({
-            gifticonId: item.gifticonId,
-            brandName: item.brandName,
-            productName: item.productName,
-            barcodeNumber: '',
-            expiryDate: '', // 추천 API에는 expiryDate가 없으므로 빈 문자열
-            status: 'NOT_USED' as const,
-            imageUrl: item.imageUrl,
-            originalPrice: item.originalPrice,
-            salePrice: item.salePrice, // 할인가 포함
-          }),
+
+        console.log(
+          '[Main] 추천 API 응답 전체:',
+          JSON.stringify(response, null, 2),
         );
-        setRecommendedCoupons(converted);
+        console.log('[Main] response.items:', response.items);
+        console.log('[Main] response.items 길이:', response.items?.length);
+        if (response.items && response.items.length > 0) {
+          console.log(
+            '[Main] 첫 번째 아이템 전체:',
+            JSON.stringify(response.items[0], null, 2),
+          );
+          console.log(
+            '[Main] 첫 번째 아이템 dDay:',
+            response.items[0].dDay,
+            typeof response.items[0].dDay,
+          );
+          console.log(
+            '[Main] 첫 번째 아이템 키 목록:',
+            Object.keys(response.items[0]),
+          );
+        }
+
+        // RecommendGifticonSummaryDto를 그대로 사용
+        setRecommendedCoupons(response.items);
+
+        // 상태 설정 후 확인
+        console.log(
+          '[Main] setRecommendedCoupons 호출 후, 첫 번째 아이템:',
+          response.items[0],
+        );
       } catch (err) {
         console.error('추천 쿠폰 조회 실패:', err);
       }
@@ -393,14 +411,46 @@ const Main = () => {
             )}
             <ContentContainer>
               {recommendedCoupons.length > 0 && (
-                <CouponList
-                  coupons={recommendedCoupons}
-                  title="추천 쿠폰"
-                  onMoreClick={() => {
-                    // 더보기 클릭 시 추천 쿠폰 전체 목록으로 이동하거나 검색어 초기화
-                    setSearchKeyword('');
-                  }}
-                />
+                <View style={{ width: '100%', marginBottom: 24 }}>
+                  <View
+                    style={{
+                      flexDirection: 'row',
+                      alignItems: 'center',
+                      justifyContent: 'space-between',
+                      marginBottom: 16,
+                      paddingHorizontal: '7%',
+                    }}
+                  >
+                    <StyledText
+                      fontSize={18}
+                      fontWeight={900}
+                      color={COLORS.primary}
+                    >
+                      추천 쿠폰
+                    </StyledText>
+                  </View>
+                  <ScrollView
+                    horizontal
+                    showsHorizontalScrollIndicator={false}
+                    contentContainerStyle={{
+                      paddingLeft: '7%',
+                      paddingRight: '7%',
+                    }}
+                  >
+                    {recommendedCoupons.map((coupon, index) => (
+                      <View
+                        key={coupon.gifticonId}
+                        style={{
+                          width: 200,
+                          marginRight:
+                            index < recommendedCoupons.length - 1 ? 10 : 0,
+                        }}
+                      >
+                        <RecommendCouponCard coupon={coupon} />
+                      </View>
+                    ))}
+                  </ScrollView>
+                </View>
               )}
               <BarFilter
                 categories={categories}
