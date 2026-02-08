@@ -1050,11 +1050,11 @@ public class GifticonServiceImpl implements GifticonService {
     @Transactional
     public void sendExpirationNotifications() {
         LocalDate today = LocalDate.now();
-        List<LocalDate> targetDates = List.of(today.plusDays(7), today.plusDays(30));
+        LocalDate targetDate = today.plusMonths(1);
 
-        // 30일 전, 7일 전인 기프티콘 조회
-        List<Gifticon> expiringGifticons = gifticonRepository.findByExpiryDateInAndStatus(
-                targetDates, GifticonStatus.NOT_USED);
+        // 유효기간이 1달 이하로 남은 기프티콘들 조회
+        List<Gifticon> expiringGifticons = gifticonRepository.findByExpiryDateBetweenAndStatus(
+                today, targetDate, GifticonStatus.NOT_USED);
 
         if (expiringGifticons.isEmpty()) {
             log.info("만료 임박 기프티콘 없음");
