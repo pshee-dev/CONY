@@ -194,6 +194,7 @@ public class RecommendServiceImpl implements RecommendService {
                 .map(sale -> {
                     GifticonResponse detailedInfo = gifticonMap.get(sale.getGifticonId());
                     return RecommendResponseDto.GifticonSummaryDto.builder()
+                            .saleId(sale.getId())
                             .gifticonId(sale.getGifticonId())
                             .brandName(detailedInfo != null ? detailedInfo.getBrandName() : null)
                             .productName(detailedInfo != null ? detailedInfo.getProductName() : null)

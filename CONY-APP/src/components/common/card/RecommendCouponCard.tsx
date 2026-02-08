@@ -147,9 +147,11 @@ const RecommendCouponCard = ({
     if (handleCardClickProps) {
       handleCardClickProps();
     } else {
-      // 추천 쿠폰은 PaymentDetail로 이동
+      // 추천 쿠폰은 PaymentDetail로 이동 (saleId 필수 - 구매 시 사용)
+      const saleId = coupon.saleId ?? (coupon as any).saleId;
       (navigation as any).navigate('PaymentDetail', {
         coupon: {
+          saleId,
           gifticonId: coupon.gifticonId,
           brandName: coupon.brandName,
           productName: coupon.productName,
