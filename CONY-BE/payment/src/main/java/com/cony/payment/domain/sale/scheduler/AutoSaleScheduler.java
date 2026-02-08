@@ -23,7 +23,7 @@ import java.util.List;
  * 2. 판매 예정일 도래 PENDING Sale → ON_SALE로 변경
  *
  * ※ 유효기간 1달 이내 기프티콘은 자동 등록하지 않음
- *   → 프론트에서 GET /v1/sales/suggestions로 조회 후 사용자 승인 시 등록
+ * → 프론트에서 GET /v1/sales/suggestions로 조회 후 사용자 승인 시 등록
  */
 @Slf4j
 @Component
@@ -153,6 +153,14 @@ public class AutoSaleScheduler {
                         .build();
 
                 saleRepository.save(sale);
+
+                // Manage 서버 상태 변경 (ON_SALE)
+                try {
+                    manageClient.updateGifticonStatus(target.getGifticonId(), "ON_SALE");
+                } catch (Exception e) {
+                    log.error("자동판매 등록 후 Manage 서버 상태 변경(ON_SALE) 실패: gifticonId={}", target.getGifticonId(), e);
+                    // 상태 변경 실패해도 판매 등록은 유지 (추후 배치 등으로 보정 필요할 수 있음)
+                }
 
                 // Manage 서버에 자동판매 처리 완료 표시
                 manageClient.markAutoSaleProcessed(target.getGifticonId());

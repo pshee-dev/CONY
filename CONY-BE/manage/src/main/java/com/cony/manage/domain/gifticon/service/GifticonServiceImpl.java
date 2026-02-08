@@ -584,7 +584,7 @@ public class GifticonServiceImpl implements GifticonService {
 
         gifticon.updateInformation(brand, category, request.getProductName(), request.getExpiryDate(),
                 request.getOriginalPrice());
-        
+
         // 바코드 번호 업데이트
         if (request.getBarcodeNumber() != null && !request.getBarcodeNumber().trim().isEmpty()) {
             gifticon.updateBarcodeNumber(request.getBarcodeNumber());
@@ -848,9 +848,6 @@ public class GifticonServiceImpl implements GifticonService {
         return convertToAutoSaleTargetDtos(gifticons);
     }
 
-    /**
-     * 자동판매 처리 완료 표시 (판매 등록 후 설정 초기화)
-     */
     @Override
     @Transactional
     public void markAutoSaleProcessed(Long gifticonId) {
@@ -860,6 +857,9 @@ public class GifticonServiceImpl implements GifticonService {
         if (gifticon.isDeleted()) {
             throw new CustomException(ErrorCode.GIFTICON_NOT_FOUND);
         }
+
+        // 알림 전송
+        fcmNotificationService.sendAutoSaleNotification(gifticon.getUser().getId(), gifticon.getProductName());
 
         gifticon.clearAutoSaleSetting();
     }
