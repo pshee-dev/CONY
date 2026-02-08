@@ -106,13 +106,25 @@ const CommonCouponCard = ({
   const navigation = useNavigation();
   const daysUntilExpiration = calculateDaysUntilExpiration(coupon.expiryDate);
   const couponOriginalPrice = 'originalPrice' in coupon ? coupon.originalPrice : 0;
-  const hasValidPrice = couponOriginalPrice && couponOriginalPrice > 0;
-  const formattedPrice = hasValidPrice ? couponOriginalPrice.toLocaleString('ko-KR') : '';
-  const formattedOriginalPrice = originalPrice && originalPrice > 0 ? originalPrice.toLocaleString('ko-KR') : '';
-
-  const displayDiscountRate = discountRate || 0;
-  const displayOriginalPrice = originalPrice || couponOriginalPrice || 0;
-  const hasValidDisplayPrice = displayOriginalPrice && displayOriginalPrice > 0;
+  const couponSalePrice = 'salePrice' in coupon ? coupon.salePrice : undefined;
+  
+  // salePrice가 있으면 할인가를 메인 가격으로 사용, 없으면 originalPrice 사용
+  const displayPrice = couponSalePrice || couponOriginalPrice || 0;
+  const displayOriginalPrice = originalPrice || (couponSalePrice ? couponOriginalPrice : 0);
+  
+  // 할인율 계산: salePrice가 있고 originalPrice도 있으면 계산
+  const calculatedDiscountRate = couponSalePrice && couponOriginalPrice && couponOriginalPrice > 0
+    ? Math.round((1 - couponSalePrice / couponOriginalPrice) * 100)
+    : 0;
+  const displayDiscountRate = discountRate || calculatedDiscountRate;
+  
+  const hasValidPrice = displayPrice > 0;
+  const formattedPrice = hasValidPrice ? displayPrice.toLocaleString('ko-KR') : '';
+  const formattedOriginalPrice = displayOriginalPrice > 0 && displayOriginalPrice !== displayPrice
+    ? displayOriginalPrice.toLocaleString('ko-KR')
+    : '';
+  
+  const hasValidDisplayPrice = displayPrice > 0;
 
   // 사용 완료 또는 만료 여부 확인
   const isUsed = coupon.status === 'USED' || ('isUsed' in coupon && coupon.isUsed === true);
