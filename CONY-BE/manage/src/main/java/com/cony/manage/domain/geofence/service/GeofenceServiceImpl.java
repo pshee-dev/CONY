@@ -397,6 +397,8 @@ public class GeofenceServiceImpl implements GeofenceService {
     private void setCooldown(Long userId, Integer brandId) {
         String key = COOLDOWN_KEY_PREFIX + userId + ":" + brandId;
         // 3시간 = 3 * 60 * 60 * 1000 ms
-        redisUtilService.setData(key, "1", 3 * 60 * 60 * 1000L);
+//        redisUtilService.setData(key, "1", 3 * 60 * 60 * 1000L);
+        // 시연을 위해 쿨다운 시간 1분으로 수정.
+        redisUtilService.setData(key, "1", 1 * 60 * 1000L);
     }
 }
