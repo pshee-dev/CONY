@@ -1,9 +1,10 @@
-# 🐰 CONY - 기프티콘 관리 서비스
+# 🍿 CONY - 기프티콘 관리 서비스
 
 <div align="center">
 
 ![Version](https://img.shields.io/badge/version-0.0.1-blue)
 ![Java](https://img.shields.io/badge/Java-17-orange)
+![Python](https://img.shields.io/badge/Python-3.10.11-yellow)
 ![Spring Boot](https://img.shields.io/badge/Spring%20Boot-3.5.9-brightgreen)
 ![React Native](https://img.shields.io/badge/React%20Native-0.83.1-61DAFB)
 
@@ -30,7 +31,7 @@
 **CONY**는 기프티콘을 효율적으로 관리하고 공유할 수 있는 모바일 서비스입니다.
 
 - 📱 **모바일 앱** (React Native)으로 언제 어디서나 기프티콘 관리
-- 🤖 **AI 기능**으로 기프티콘 자동 인식 및 분류
+- 🤖 **OCR**로 기프티콘 자동 인식 및 분류
 - 💳 **카카오페이 연동**으로 간편한 포인트 충전/결제
 
 > 💡 **Note**: 초기에는 웹 서비스(Next.js PWA)도 함께 개발하였으나, 모바일 앱에 집중하기 위해 웹 개발은 중단하고 앱 중심으로 전환하였습니다.
@@ -59,6 +60,7 @@
 ### 🔔 알림
 - Firebase Cloud Messaging(FCM) 푸시 알림
 - 유효기간 만료 알림
+- 자동 판매 등록 알림
 
 ---
 
@@ -71,7 +73,7 @@
 | Spring Boot | 3.5.9 | 백엔드 프레임워크 |
 | MySQL | 8.0 | 관계형 데이터베이스 |
 | Redis | - | 세션/캐시 저장소 |
-| Python | - | AI 서비스 |
+| Python | 3.10.11 | AI 서비스 |
 
 ### Frontend (Mobile)
 | 기술 | 버전 | 설명 |
@@ -212,7 +214,7 @@ Jenkins를 통해 자동 배포가 구성되어 있습니다:
 
 | 이름 | 역할 | 담당 |
 |:---:|:---:|:---|
-| 👑 박형주 | 팀장 | Backend, Infra |
+| 박형주 | 팀장 | Backend, Infra |
 | 박지유 | 팀원 | Frontend, PM |
 | 홍여경 | 팀원 | Frontend, Backend |
 | 정혜원 | 팀원 | Backend |
